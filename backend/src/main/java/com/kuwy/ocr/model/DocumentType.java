@@ -34,3 +34,4 @@ public enum DocumentType {
         return OTHERS;
     }
 }
+

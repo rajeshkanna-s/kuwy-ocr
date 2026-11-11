@@ -35,6 +35,7 @@ public class DocumentProcessingService {
     private final OcrPageRepository ocrPageRepository;
     private final ExtractorFactory extractorFactory;
     private final DocumentFieldParser documentFieldParser;
+    private final com.kuwy.ocr.validator.DocumentValidator documentValidator;
     private final DocumentStorageService storageService;
     private final AuditService auditService;
     private final OcrProperties ocrProperties;
@@ -45,6 +46,7 @@ public class DocumentProcessingService {
                                      OcrPageRepository ocrPageRepository,
                                      ExtractorFactory extractorFactory,
                                      DocumentFieldParser documentFieldParser,
+                                     com.kuwy.ocr.validator.DocumentValidator documentValidator,
                                      DocumentStorageService storageService,
                                      AuditService auditService,
                                      OcrProperties ocrProperties,
@@ -54,6 +56,7 @@ public class DocumentProcessingService {
         this.ocrPageRepository = ocrPageRepository;
         this.extractorFactory = extractorFactory;
         this.documentFieldParser = documentFieldParser;
+        this.documentValidator = documentValidator;
         this.storageService = storageService;
         this.auditService = auditService;
         this.ocrProperties = ocrProperties;
@@ -98,6 +101,11 @@ public class DocumentProcessingService {
             com.kuwy.ocr.dto.ExtractedFieldsDto extractedFields = documentFieldParser.parse(ocrResultDto.getFullText(), doc.getDocumentType());
             ocrResultDto.setExtractedFields(extractedFields);
             ocrResultDto.setDocumentType(extractedFields.getDocumentType());
+
+            // Run validation rules & review checks
+            com.kuwy.ocr.validator.DocumentValidator.ValidationResult valResult = documentValidator.validate(extractedFields, ocrResultDto.getAverageConfidence());
+            ocrResultDto.setRequiresReview(valResult.isRequiresReview());
+            ocrResultDto.setWarnings(valResult.getWarnings());
 
             // Save OCR result to DB
             OcrResult ocrResult = new OcrResult();

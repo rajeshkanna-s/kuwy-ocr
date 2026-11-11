@@ -120,6 +120,34 @@ public class DocumentRepository {
         return jdbcTemplate.query(sql, rowMapper);
     }
 
+    public List<Document> search(String query, String documentType, String status) {
+        StringBuilder sql = new StringBuilder("""
+            SELECT DISTINCT d.* FROM documents d
+            LEFT JOIN ocr_results r ON d.id = r.document_id
+            WHERE 1=1
+        """);
+        java.util.List<Object> params = new java.util.ArrayList<>();
+
+        if (query != null && !query.isBlank()) {
+            sql.append(" AND (d.original_file_name LIKE ? OR r.full_text LIKE ? OR r.extracted_fields_json LIKE ?)");
+            String q = "%" + query.trim() + "%";
+            params.add(q);
+            params.add(q);
+            params.add(q);
+        }
+        if (documentType != null && !documentType.isBlank() && !"ALL".equalsIgnoreCase(documentType)) {
+            sql.append(" AND d.document_type = ?");
+            params.add(documentType.toUpperCase());
+        }
+        if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status)) {
+            sql.append(" AND d.status = ?");
+            params.add(status.toUpperCase());
+        }
+        sql.append(" ORDER BY d.created_at DESC");
+
+        return jdbcTemplate.query(sql.toString(), rowMapper, params.toArray());
+    }
+
     public boolean deleteById(Long id) {
         String sql = "DELETE FROM documents WHERE id = ?";
         return jdbcTemplate.update(sql, id) > 0;

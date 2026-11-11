@@ -1,3 +1,4 @@
+com\kuwy\ocr\validator\DocumentValidator$ValidationResult.class
 com\kuwy\ocr\repository\OcrPageRepository$1.class
 com\kuwy\ocr\config\OpenApiConfig.class
 com\kuwy\ocr\dto\DocumentResponse.class
@@ -13,6 +14,7 @@ com\kuwy\ocr\repository\OcrPageRepository.class
 com\kuwy\ocr\service\DocumentService$1.class
 com\kuwy\ocr\controller\AuditController.class
 com\kuwy\ocr\model\DocumentType.class
+com\kuwy\ocr\validator\DocumentValidator$1.class
 com\kuwy\ocr\ocr\TesseractOcrEngine.class
 com\kuwy\ocr\extractor\WordExtractor.class
 com\kuwy\ocr\service\DocumentService.class
@@ -32,6 +34,7 @@ com\kuwy\ocr\extractor\DocumentExtractor.class
 com\kuwy\ocr\model\DocumentStatus.class
 com\kuwy\ocr\service\DocumentStorageService.class
 com\kuwy\ocr\dto\DocumentStatusResponse.class
+com\kuwy\ocr\validator\DocumentValidator.class
 com\kuwy\ocr\exception\OcrProcessingException.class
 com\kuwy\ocr\repository\OcrResultRepository.class
 com\kuwy\ocr\exception\ResourceNotFoundException.class

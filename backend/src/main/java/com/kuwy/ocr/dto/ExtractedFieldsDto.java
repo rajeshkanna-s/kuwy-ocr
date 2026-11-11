@@ -118,3 +118,4 @@ public class ExtractedFieldsDto {
         this.extraFields = extraFields != null ? extraFields : new HashMap<>();
     }
 }
+

@@ -45,9 +45,17 @@ export const api = {
     return response.data;
   },
 
-  // List all uploaded documents
-  async listDocuments(): Promise<DocumentItem[]> {
-    const response = await apiClient.get<DocumentItem[]>('/documents');
+  // List all uploaded documents with optional search & filters
+  async listDocuments(query?: string, documentType?: string, status?: string): Promise<DocumentItem[]> {
+    const response = await apiClient.get<DocumentItem[]>('/documents', {
+      params: { query, documentType, status }
+    });
+    return response.data;
+  },
+
+  // Update and save user corrected standardized fields
+  async updateExtractedFields(id: number, fields: any): Promise<OcrResult> {
+    const response = await apiClient.put<OcrResult>(`/documents/${id}/fields`, fields);
     return response.data;
   },
 

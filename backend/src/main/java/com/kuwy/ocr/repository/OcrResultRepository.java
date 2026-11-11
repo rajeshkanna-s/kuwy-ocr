@@ -84,6 +84,11 @@ public class OcrResultRepository {
         return list.isEmpty() ? Optional.empty() : Optional.of(list.get(0));
     }
 
+    public void updateExtractedFields(Long documentId, String extractedFieldsJson, String updatedResultJson) {
+        String sql = "UPDATE ocr_results SET extracted_fields_json = ?, result_json = ?, requires_review = false WHERE document_id = ?";
+        jdbcTemplate.update(sql, extractedFieldsJson, updatedResultJson, documentId);
+    }
+
     public void deleteByDocumentId(Long documentId) {
         String sql = "DELETE FROM ocr_results WHERE document_id = ?";
         jdbcTemplate.update(sql, documentId);

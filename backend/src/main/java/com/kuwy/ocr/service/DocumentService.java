@@ -95,11 +95,40 @@ public class DocumentService {
         );
     }
 
-    public List<DocumentResponse> listDocuments(String source, HttpServletRequest request) {
-        auditService.logEvent(null, "LIST_DOCUMENTS", source, "SUCCESS", "Listed all documents", request);
-        return documentRepository.findAll().stream()
+    public List<DocumentResponse> listDocuments(String query, String documentType, String status, String source, HttpServletRequest request) {
+        auditService.logEvent(null, "LIST_DOCUMENTS", source, "SUCCESS", "Listed documents with filters", request);
+        return documentRepository.search(query, documentType, status).stream()
                 .map(this::mapToDocumentResponse)
                 .collect(Collectors.toList());
+    }
+
+    public OcrResultDto updateExtractedFields(Long id, com.kuwy.ocr.dto.ExtractedFieldsDto fields, String source, HttpServletRequest request) {
+        Document doc = documentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Document not found with ID: " + id));
+
+        OcrResult result = ocrResultRepository.findByDocumentId(id)
+                .orElseThrow(() -> new ResourceNotFoundException("OCR result not yet available for document ID: " + id));
+
+        try {
+            OcrResultDto dto = getOcrResult(id, source, request);
+            dto.setExtractedFields(fields);
+            dto.setRequiresReview(false);
+            if (fields.getDocumentType() != null) {
+                dto.setDocumentType(fields.getDocumentType());
+            }
+
+            String fieldsJson = objectMapper.writeValueAsString(fields);
+            String resultJson = objectMapper.writeValueAsString(dto);
+
+            ocrResultRepository.updateExtractedFields(id, fieldsJson, resultJson);
+
+            auditService.logEvent(id, "FIELD_CORRECTIONS_SAVED", source, "SUCCESS",
+                    "User manually reviewed and updated standardized extracted fields", request);
+
+            return dto;
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to update extracted fields: " + e.getMessage(), e);
+        }
     }
 
     public DocumentResponse getDocument(Long id, String source, HttpServletRequest request) {

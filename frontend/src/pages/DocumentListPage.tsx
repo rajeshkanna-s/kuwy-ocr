@@ -17,14 +17,14 @@ export const DocumentListPage: React.FC = () => {
 
   const fetchDocuments = useCallback(async () => {
     try {
-      const data = await api.listDocuments();
+      const data = await api.listDocuments(searchQuery, typeFilter !== 'ALL' ? typeFilter : undefined, statusFilter !== 'ALL' ? statusFilter : undefined);
       setDocuments(data);
     } catch (err) {
       console.error('Failed to load documents', err);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [searchQuery, typeFilter, statusFilter]);
 
   useEffect(() => {
     fetchDocuments();
@@ -35,12 +35,12 @@ export const DocumentListPage: React.FC = () => {
     if (!autoRefresh) return;
     const interval = setInterval(() => {
       fetchDocuments();
-    }, 3000);
+    }, 3500);
     return () => clearInterval(interval);
   }, [autoRefresh, fetchDocuments]);
 
   const handleDelete = async (id: number, name: string) => {
-    if (!window.confirm(`Are you sure you want to delete "${name}"?`)) return;
+    if (!window.confirm(`Permanently remove document record "${name}" from MySQL?`)) return;
     try {
       setActionLoadingId(id);
       await api.deleteDocument(id);
@@ -80,225 +80,329 @@ export const DocumentListPage: React.FC = () => {
     }
   };
 
-  const filteredDocs = documents.filter((doc) => {
-    const matchesSearch = doc.originalFileName.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesStatus = statusFilter === 'ALL' || doc.status === statusFilter;
-    const matchesType = typeFilter === 'ALL' || doc.documentType === typeFilter;
-    return matchesSearch && matchesStatus && matchesType;
-  });
+  // Metrics
+  const totalDocs = documents.length;
+  const completedDocs = documents.filter((d) => d.status === 'COMPLETED').length;
+  const processingDocs = documents.filter((d) => d.status === 'PROCESSING' || d.status === 'QUEUED').length;
+  const totalHits = documents.reduce((acc, d) => acc + (d.apiAccessCount || 0) + (d.frontendAccessCount || 0), 0);
+
+  const getFormatBadge = (filename: string) => {
+    const ext = filename.split('.').pop()?.toUpperCase() || 'FILE';
+    let bg = '#64748b';
+    let icon = 'bi-file-earmark';
+    if (ext === 'PDF') { bg = '#ef4444'; icon = 'bi-file-earmark-pdf'; }
+    if (['JPG', 'JPEG', 'PNG'].includes(ext)) { bg = '#3b82f6'; icon = 'bi-file-earmark-image'; }
+    if (['DOC', 'DOCX'].includes(ext)) { bg = '#2563eb'; icon = 'bi-file-earmark-word'; }
+    if (ext === 'TXT') { bg = '#10b981'; icon = 'bi-file-earmark-text'; }
+
+    return (
+      <div
+        style={{
+          width: '36px',
+          height: '36px',
+          borderRadius: '8px',
+          background: `${bg}15`,
+          color: bg,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: '1.1rem',
+          flexShrink: 0
+        }}
+      >
+        <i className={`bi ${icon}`}></i>
+      </div>
+    );
+  };
 
   return (
-    <div className="container py-4">
+    <div className="container-fluid px-lg-5 px-3 py-4">
+      {/* Top Header */}
       <div className="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
         <div>
-          <h2 className="fw-bold mb-1">Document Processing History</h2>
+          <h2 className="fw-bolder mb-1 text-slate-900">Document Repository & History</h2>
           <p className="text-muted small mb-0">
-            Track OCR jobs, view extracted text, inspect confidence, and download output.
+            Search, filter, and inspect processed OCR extractions, standardized entities, and telemetry.
           </p>
         </div>
+
         <div className="d-flex align-items-center gap-2">
+          {/* Auto Refresh Toggle */}
+          <div className="d-flex align-items-center gap-2 px-3 py-1.5 rounded-pill border bg-white small me-2">
+            <span className={`live-dot ${autoRefresh ? '' : 'opacity-25'}`}></span>
+            <span className="text-muted">Auto-Refresh:</span>
+            <button
+              className={`btn btn-sm py-0 px-1.5 ${autoRefresh ? 'btn-primary' : 'btn-outline-secondary'}`}
+              style={{ fontSize: '0.75rem', fontWeight: 600 }}
+              onClick={() => setAutoRefresh(!autoRefresh)}
+            >
+              {autoRefresh ? 'ON' : 'OFF'}
+            </button>
+          </div>
+
           <button
-            className={`btn btn-sm ${autoRefresh ? 'btn-outline-success' : 'btn-outline-secondary'}`}
-            onClick={() => setAutoRefresh(!autoRefresh)}
-          >
-            <i className={`bi bi-${autoRefresh ? 'arrow-repeat' : 'pause-circle'} me-1`}></i>
-            Auto-refresh {autoRefresh ? 'ON' : 'OFF'}
-          </button>
-          <button
-            className="btn btn-sm btn-primary"
+            className="btn btn-primary fw-semibold d-flex align-items-center gap-2 shadow-sm"
             onClick={() => navigate('/')}
+            style={{ background: 'linear-gradient(135deg, #2563eb, #4f46e5)', border: 'none', borderRadius: '10px' }}
           >
-            <i className="bi bi-cloud-arrow-up me-1"></i> Upload New
+            <i className="bi bi-cloud-arrow-up-fill"></i>
+            <span>Upload Documents</span>
           </button>
         </div>
       </div>
 
-      {/* Filter Toolbar */}
-      <div className="card card-custom p-3 mb-4">
+      {/* KPI Stats Row */}
+      <div className="row g-3 mb-4">
+        <div className="col-xl-3 col-sm-6">
+          <div className="metric-card">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <span className="text-muted small text-uppercase fw-bold">Total Documents</span>
+              <div className="metric-icon" style={{ background: '#eff6ff', color: '#2563eb' }}>
+                <i className="bi bi-folder2"></i>
+              </div>
+            </div>
+            <div className="fs-3 fw-bolder text-slate-900">{totalDocs}</div>
+            <div className="text-muted small mt-1">Saved in MySQL <code>kuwy_ocr_db</code></div>
+          </div>
+        </div>
+
+        <div className="col-xl-3 col-sm-6">
+          <div className="metric-card">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <span className="text-muted small text-uppercase fw-bold">Extracted Successfully</span>
+              <div className="metric-icon" style={{ background: '#f0fdf4', color: '#16a34a' }}>
+                <i className="bi bi-check2-circle"></i>
+              </div>
+            </div>
+            <div className="fs-3 fw-bolder text-slate-900">{completedDocs}</div>
+            <div className="text-muted small mt-1">
+              {totalDocs > 0 ? ((completedDocs / totalDocs) * 100).toFixed(0) : 100}% Completion rate
+            </div>
+          </div>
+        </div>
+
+        <div className="col-xl-3 col-sm-6">
+          <div className="metric-card">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <span className="text-muted small text-uppercase fw-bold">In-Progress / Queue</span>
+              <div className="metric-icon" style={{ background: '#fffbeb', color: '#d97706' }}>
+                <i className="bi bi-hourglass-split"></i>
+              </div>
+            </div>
+            <div className="fs-3 fw-bolder text-slate-900">{processingDocs}</div>
+            <div className="text-muted small mt-1">Asynchronous OCR workers</div>
+          </div>
+        </div>
+
+        <div className="col-xl-3 col-sm-6">
+          <div className="metric-card">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <span className="text-muted small text-uppercase fw-bold">Access Telemetry</span>
+              <div className="metric-icon" style={{ background: '#eef2ff', color: '#6366f1' }}>
+                <i className="bi bi-bar-chart-line"></i>
+              </div>
+            </div>
+            <div className="fs-3 fw-bolder text-slate-900">{totalHits} Hits</div>
+            <div className="text-muted small mt-1">Combined REST API & Frontend requests</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter & Search Toolbar */}
+      <div className="card-enterprise p-3 mb-4">
         <div className="row g-2 align-items-center">
-          <div className="col-md-5">
-            <div className="input-group input-group-sm">
-              <span className="input-group-text bg-white">
-                <i className="bi bi-search text-muted"></i>
+          {/* Full text search */}
+          <div className="col-lg-5 col-md-6">
+            <div className="input-group">
+              <span className="input-group-text bg-white border-end-0 text-muted">
+                <i className="bi bi-search"></i>
               </span>
               <input
                 type="text"
-                className="form-control"
-                placeholder="Search by file name..."
+                className="form-control border-start-0"
+                placeholder="Search by file name, document ID, extracted text..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
               {searchQuery && (
                 <button className="btn btn-outline-secondary" onClick={() => setSearchQuery('')}>
-                  Clear
+                  <i className="bi bi-x"></i>
                 </button>
               )}
             </div>
           </div>
-          <div className="col-md-3">
-            <div className="d-flex align-items-center gap-1">
-              <label className="small text-muted mb-0 text-nowrap">Doc Type:</label>
-              <select
-                className="form-select form-select-sm"
-                value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value)}
-              >
-                <option value="ALL">All Types</option>
-                {Object.entries(DOCUMENT_TYPE_LABELS).map(([val, label]) => (
-                  <option key={val} value={val}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
+
+          {/* Document Type Filter */}
+          <div className="col-lg-4 col-md-3">
+            <select
+              className="form-select"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+            >
+              <option value="ALL">All Document Types</option>
+              {Object.entries(DOCUMENT_TYPE_LABELS).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
           </div>
-          <div className="col-md-2">
-            <div className="d-flex align-items-center gap-1">
-              <label className="small text-muted mb-0 text-nowrap">Status:</label>
-              <select
-                className="form-select form-select-sm"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-              >
-                <option value="ALL">All ({documents.length})</option>
-                <option value="COMPLETED">Completed</option>
-                <option value="PROCESSING">Processing</option>
-                <option value="QUEUED">Queued</option>
-                <option value="FAILED">Failed</option>
-                <option value="UPLOADED">Uploaded</option>
-              </select>
-            </div>
+
+          {/* Status Filter */}
+          <div className="col-lg-2 col-md-3">
+            <select
+              className="form-select"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="COMPLETED">Completed</option>
+              <option value="PROCESSING">Processing</option>
+              <option value="QUEUED">QueUED</option>
+              <option value="FAILED">Failed</option>
+            </select>
           </div>
-          <div className="col-md-2 text-md-end text-muted small">
-            Showing {filteredDocs.length} of {documents.length}
+
+          {/* Refresh Action */}
+          <div className="col-lg-1 text-end">
+            <button
+              className="btn btn-outline-secondary w-100"
+              onClick={fetchDocuments}
+              title="Refresh list"
+            >
+              <i className="bi bi-arrow-clockwise"></i>
+            </button>
           </div>
         </div>
       </div>
 
-      {/* Documents Table */}
-      <div className="card card-custom overflow-hidden">
+      {/* Repository Table Card */}
+      <div className="card-enterprise overflow-hidden">
         {loading ? (
-          <div className="text-center py-5">
+          <div className="p-5 text-center text-muted">
             <div className="spinner-border text-primary" role="status"></div>
-            <p className="mt-2 text-muted small">Loading documents...</p>
+            <div className="mt-2 fw-semibold">Loading documents...</div>
           </div>
-        ) : filteredDocs.length === 0 ? (
-          <div className="text-center py-5">
-            <i className="bi bi-folder-x fs-1 text-muted"></i>
-            <h5 className="mt-2">No documents found</h5>
-            <p className="text-muted small">
-              {searchQuery || statusFilter !== 'ALL'
-                ? 'Try adjusting your search query or filter.'
-                : 'Upload your first document to begin text extraction and OCR.'}
-            </p>
-            <button className="btn btn-primary btn-sm mt-2" onClick={() => navigate('/')}>
-              Upload Document
+        ) : documents.length === 0 ? (
+          <div className="p-5 text-center text-muted">
+            <i className="bi bi-inbox fs-1 text-secondary opacity-50 mb-3 d-block"></i>
+            <h5 className="fw-bold text-slate-800">No documents found</h5>
+            <p className="small mb-3">Upload your first document or modify search filters.</p>
+            <button className="btn btn-primary btn-sm" onClick={() => navigate('/')}>
+              Upload a Document
             </button>
           </div>
         ) : (
           <div className="table-responsive">
-            <table className="table table-hover align-middle mb-0">
-              <thead className="table-light">
+            <table className="table-enterprise">
+              <thead>
                 <tr>
-                  <th style={{ width: '40px' }}>#</th>
-                  <th>Document Name</th>
-                  <th>Document Type</th>
-                  <th>Format & Size</th>
+                  <th>Document</th>
+                  <th>Classification</th>
                   <th>Status</th>
-                  <th>Extractions</th>
-                  <th>API / Web Hits</th>
-                  <th>Uploaded At</th>
+                  <th>Size / Lang</th>
+                  <th>Telemetry Hits</th>
+                  <th>Created</th>
                   <th className="text-end">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredDocs.map((doc) => (
+                {documents.map((doc) => (
                   <tr key={doc.id}>
-                    <td className="text-muted small">{doc.id}</td>
+                    {/* Document Name + ID */}
                     <td>
-                      <div className="d-flex align-items-center gap-2">
-                        <i className="bi bi-file-earmark-text text-primary fs-5"></i>
-                        <span
-                          className="fw-semibold text-primary"
-                          style={{ cursor: 'pointer' }}
-                          onClick={() => navigate(`/documents/${doc.id}`)}
-                        >
-                          {doc.originalFileName}
-                        </span>
+                      <div className="d-flex align-items-center gap-3">
+                        {getFormatBadge(doc.originalFileName)}
+                        <div>
+                          <div
+                            className="fw-bold text-slate-900 text-truncate"
+                            style={{ maxWidth: '280px', cursor: 'pointer' }}
+                            onClick={() => navigate(`/documents/${doc.id}`)}
+                            title={doc.originalFileName}
+                          >
+                            {doc.originalFileName}
+                          </div>
+                          <div className="text-muted small font-monospace">
+                            ID: #{doc.id}
+                          </div>
+                        </div>
                       </div>
                     </td>
+
+                    {/* Classification */}
                     <td>
-                      <span className="badge bg-primary-subtle text-primary border border-primary-subtle">
-                        {DOCUMENT_TYPE_LABELS[doc.documentType] || doc.documentType || 'Others'}
+                      <span
+                        className="badge px-2.5 py-1.5"
+                        style={{
+                          background: '#eef2ff',
+                          color: '#4338ca',
+                          border: '1px solid #c7d2fe',
+                          fontSize: '0.8rem',
+                          fontWeight: 600,
+                          borderRadius: '6px'
+                        }}
+                      >
+                        <i className="bi bi-tag-fill me-1"></i>
+                        {DOCUMENT_TYPE_LABELS[doc.documentType] || doc.documentType}
                       </span>
                     </td>
-                    <td>
-                      <span className="badge bg-light text-dark border me-1">
-                        {doc.originalFileName.split('.').pop()?.toUpperCase()}
-                      </span>
-                      <span className="text-muted small">{formatFileSize(doc.fileSize)}</span>
-                    </td>
+
+                    {/* Status */}
                     <td>
                       <StatusBadge status={doc.status} />
                     </td>
+
+                    {/* Format / Size */}
                     <td>
-                      <span className="badge bg-secondary-subtle text-secondary border">
-                        {doc.extractionCount}x
-                      </span>
+                      <div className="small fw-semibold text-slate-800">{formatFileSize(doc.fileSize)}</div>
+                      <div className="small text-muted font-monospace">{doc.language.toUpperCase()}</div>
                     </td>
+
+                    {/* Hit Counters */}
                     <td>
-                      <span className="small text-muted" title="API calls / Frontend clicks">
-                        <i className="bi bi-terminal text-info me-1"></i>{doc.apiAccessCount}
-                        {' / '}
-                        <i className="bi bi-browser-chrome text-primary me-1"></i>{doc.frontendAccessCount}
-                      </span>
+                      <div className="d-flex gap-1.5 flex-wrap">
+                        <span className="badge bg-light text-dark border font-monospace" title="API accesses">
+                          {doc.apiAccessCount} API
+                        </span>
+                        <span className="badge bg-light text-dark border font-monospace" title="Web UI accesses">
+                          {doc.frontendAccessCount} Web
+                        </span>
+                        <span className="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace" title="Extraction run count">
+                          {doc.extractionCount}x run
+                        </span>
+                      </div>
                     </td>
-                    <td className="small text-muted">{formatDate(doc.createdAt)}</td>
+
+                    {/* Created */}
+                    <td>
+                      <div className="small text-muted">
+                        {formatDate(doc.createdAt)}
+                      </div>
+                    </td>
+
+                    {/* Actions */}
                     <td className="text-end">
                       <div className="btn-group btn-group-sm">
                         <button
                           className="btn btn-outline-primary"
                           onClick={() => navigate(`/documents/${doc.id}`)}
-                          title="View OCR Results"
+                          title="View OCR Result"
                         >
                           <i className="bi bi-eye"></i> View
                         </button>
-
-                        {doc.status === 'FAILED' && (
-                          <button
-                            className="btn btn-outline-warning"
-                            onClick={() => handleRetry(doc.id)}
-                            disabled={actionLoadingId === doc.id}
-                            title="Retry OCR Processing"
-                          >
-                            <i className="bi bi-arrow-clockwise"></i> Retry
-                          </button>
-                        )}
-
-                        {doc.status === 'COMPLETED' && (
-                          <>
-                            <button
-                              className="btn btn-outline-secondary"
-                              onClick={() => api.downloadResult(doc.id, 'txt', doc.originalFileName)}
-                              title="Download Text"
-                            >
-                              <i className="bi bi-file-text"></i>
-                            </button>
-                            <button
-                              className="btn btn-outline-secondary"
-                              onClick={() => api.downloadResult(doc.id, 'json', doc.originalFileName)}
-                              title="Download JSON"
-                            >
-                              <i className="bi bi-braces"></i>
-                            </button>
-                          </>
-                        )}
-
+                        <button
+                          className="btn btn-outline-secondary"
+                          onClick={() => handleRetry(doc.id)}
+                          disabled={actionLoadingId === doc.id}
+                          title="Reprocess OCR"
+                        >
+                          <i className={`bi bi-arrow-clockwise ${actionLoadingId === doc.id ? 'spin' : ''}`}></i>
+                        </button>
                         <button
                           className="btn btn-outline-danger"
                           onClick={() => handleDelete(doc.id, doc.originalFileName)}
                           disabled={actionLoadingId === doc.id}
-                          title="Delete Document"
+                          title="Delete from MySQL"
                         >
                           <i className="bi bi-trash"></i>
                         </button>

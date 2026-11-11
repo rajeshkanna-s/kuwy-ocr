@@ -65,13 +65,31 @@ public class DocumentController {
     }
 
     @GetMapping
-    @Operation(summary = "List all documents with processing status and timestamps")
+    @Operation(summary = "List and search documents with multi-criteria filters")
     public ResponseEntity<List<DocumentResponse>> listDocuments(
+            @Parameter(description = "Full-text search query across file name, extracted text, and fields")
+            @RequestParam(value = "query", required = false) String query,
+            @Parameter(description = "Document type filter (e.g. AADHAR_CARD, PAN_CARD, RC_COPY)")
+            @RequestParam(value = "documentType", required = false) String documentType,
+            @Parameter(description = "Processing status filter (e.g. COMPLETED, FAILED, PROCESSING)")
+            @RequestParam(value = "status", required = false) String status,
             @RequestHeader(value = "X-Client-Source", required = false) String sourceHeader,
             HttpServletRequest request) {
 
         String source = resolveSource(request, sourceHeader);
-        return ResponseEntity.ok(documentService.listDocuments(source, request));
+        return ResponseEntity.ok(documentService.listDocuments(query, documentType, status, source, request));
+    }
+
+    @PutMapping("/{id}/fields")
+    @Operation(summary = "Update and save user-corrected standardized extracted fields")
+    public ResponseEntity<OcrResultDto> updateFields(
+            @PathVariable("id") Long id,
+            @RequestBody com.kuwy.ocr.dto.ExtractedFieldsDto fields,
+            @RequestHeader(value = "X-Client-Source", required = false) String sourceHeader,
+            HttpServletRequest request) {
+
+        String source = resolveSource(request, sourceHeader);
+        return ResponseEntity.ok(documentService.updateExtractedFields(id, fields, source, request));
     }
 
     @GetMapping("/{id}")

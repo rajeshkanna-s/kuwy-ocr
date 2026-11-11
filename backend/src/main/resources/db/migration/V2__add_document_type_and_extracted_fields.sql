@@ -7,3 +7,4 @@ ALTER TABLE documents
 
 ALTER TABLE ocr_results
     ADD COLUMN extracted_fields_json LONGTEXT NULL AFTER warnings_json;
+
