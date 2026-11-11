@@ -1,17 +1,17 @@
 server:
-  port: 8085
+  port: ${SERVER_PORT:8085}
 
 spring:
   application:
     name: kuwy-ocr-backend
   datasource:
-    url: jdbc:mysql://localhost:3306/kuwy_ocr_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
-    username: root
-    password: root
+    url: ${DB_URL:jdbc:mysql://localhost:3306/kuwy_ocr_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
-      maximum-pool-size: 10
-      minimum-idle: 2
+      maximum-pool-size: ${DB_POOL_MAX:10}
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
       idle-timeout: 30000
       connection-timeout: 20000
       max-lifetime: 1800000
@@ -21,8 +21,8 @@ spring:
     locations: classpath:db/migration
   servlet:
     multipart:
-      max-file-size: 50MB
-      max-request-size: 50MB
+      max-file-size: ${MAX_FILE_SIZE:50MB}
+      max-request-size: ${MAX_REQUEST_SIZE:50MB}
   task:
     execution:
       pool:
@@ -41,10 +41,10 @@ springdoc:
 
 kuwy:
   ocr:
-    upload-dir: ${user.home}/.kuwy-ocr/uploads
-    delete-file-after-extraction: false
-    tessdata-path: src/main/resources/tessdata
-    default-language: eng
+    upload-dir: ${OCR_UPLOAD_DIR:${user.home}/.kuwy-ocr/uploads}
+    delete-file-after-extraction: ${OCR_DELETE_AFTER_EXTRACTION:false}
+    tessdata-path: ${OCR_TESSDATA_PATH:src/main/resources/tessdata}
+    default-language: ${OCR_DEFAULT_LANG:eng}
     render-dpi: 300
     low-confidence-threshold: 70.0
     allowed-extensions:

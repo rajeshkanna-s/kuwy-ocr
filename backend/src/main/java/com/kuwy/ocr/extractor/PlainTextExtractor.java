@@ -4,6 +4,8 @@ import com.kuwy.ocr.dto.OcrPageDto;
 import com.kuwy.ocr.dto.OcrResultDto;
 import com.kuwy.ocr.dto.TextBlockDto;
 import com.kuwy.ocr.exception.OcrProcessingException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.io.File;
@@ -17,6 +19,8 @@ import java.util.List;
 
 @Component
 public class PlainTextExtractor implements DocumentExtractor {
+
+    private static final Logger log = LoggerFactory.getLogger(PlainTextExtractor.class);
 
     @Override
     public boolean supports(String mimeType, String fileExtension) {
@@ -32,6 +36,7 @@ public class PlainTextExtractor implements DocumentExtractor {
             try {
                 content = Files.readString(file.toPath(), StandardCharsets.UTF_8);
             } catch (Exception e) {
+                log.debug("Falling back to ISO-8859-1 encoding for {}: {}", file.getName(), e.getMessage());
                 content = Files.readString(file.toPath(), StandardCharsets.ISO_8859_1);
             }
         } catch (IOException e) {

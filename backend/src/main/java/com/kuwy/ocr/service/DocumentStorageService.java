@@ -15,12 +15,30 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class DocumentStorageService {
 
     private static final Logger log = LoggerFactory.getLogger(DocumentStorageService.class);
+    private static final Set<String> ALLOWED_MIME_TYPES = Set.of(
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "image/tiff",
+            "image/bmp",
+            "image/gif",
+            "application/pdf",
+            "application/msword",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/x-tika-msoffice",
+            "application/x-tika-ooxml",
+            "text/plain",
+            "text/csv",
+            "text/tab-separated-values"
+    );
+
     private final Path rootStorageLocation;
     private final OcrProperties ocrProperties;
     private final Tika tika = new Tika();
@@ -80,10 +98,38 @@ public class DocumentStorageService {
 
         try (InputStream inputStream = file.getInputStream()) {
             Files.copy(inputStream, destinationFile, StandardCopyOption.REPLACE_EXISTING);
-            return destinationFile;
         } catch (IOException e) {
             throw new StorageException("Failed to store uploaded file " + cleanName, e);
         }
+
+        // True binary MIME / magic byte inspection using Apache Tika
+        String detectedMime = detectMimeType(destinationFile);
+        boolean isValidMime = ALLOWED_MIME_TYPES.contains(detectedMime)
+                || detectedMime.startsWith("image/")
+                || detectedMime.startsWith("text/");
+
+        if (!isValidMime) {
+            deleteFile(destinationFile);
+            throw new InvalidFileException("File content does not match allowed document types. Detected binary MIME: " + detectedMime);
+        }
+
+        // Cross-verify extension vs binary magic bytes to prevent masquerading
+        if ("pdf".equals(ext) && !"application/pdf".equals(detectedMime)) {
+            deleteFile(destinationFile);
+            throw new InvalidFileException("File has .pdf extension but binary header is not valid PDF (detected: " + detectedMime + ").");
+        }
+        if (("doc".equals(ext) || "docx".equals(ext))
+                && !detectedMime.contains("word") && !detectedMime.contains("officedocument") && !detectedMime.contains("msoffice")) {
+            deleteFile(destinationFile);
+            throw new InvalidFileException("File has Word extension but binary header is not valid Word document (detected: " + detectedMime + ").");
+        }
+        if (("jpg".equals(ext) || "jpeg".equals(ext) || "png".equals(ext))
+                && !detectedMime.startsWith("image/")) {
+            deleteFile(destinationFile);
+            throw new InvalidFileException("File has image extension but binary header is not valid image (detected: " + detectedMime + ").");
+        }
+
+        return destinationFile;
     }
 
     public void deleteFile(Path filePath) {

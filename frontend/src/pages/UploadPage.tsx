@@ -367,7 +367,7 @@ export const UploadPage: React.FC = () => {
                         </div>
                       ) : item.status === 'completed' ? (
                         <span className="badge bg-success-subtle text-success border border-success-subtle">
-                          <i className="bi bi-check-circle-fill me-1"></i> Extracted
+                          <i className="bi bi-cloud-check-fill me-1"></i> Uploaded
                         </span>
                       ) : item.status === 'error' ? (
                         <span className="badge bg-danger-subtle text-danger border border-danger-subtle" title={item.errorMessage}>
@@ -384,7 +384,7 @@ export const UploadPage: React.FC = () => {
                           style={{ fontSize: '0.76rem' }}
                           onClick={() => navigate(`/documents/${item.documentId}`)}
                         >
-                          Open Result <i className="bi bi-arrow-right ms-1"></i>
+                          View Result <i className="bi bi-arrow-right ms-1"></i>
                         </button>
                       ) : (
                         <button

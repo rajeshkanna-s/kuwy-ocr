@@ -10,6 +10,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
@@ -27,6 +29,8 @@ import java.util.Map;
 @RequestMapping("/api/documents")
 @Tag(name = "Document OCR Controller", description = "Endpoints for uploading documents, polling status, and retrieving OCR results")
 public class DocumentController {
+
+    private static final Logger log = LoggerFactory.getLogger(DocumentController.class);
 
     private final DocumentService documentService;
     private final ObjectMapper objectMapper;
@@ -155,6 +159,7 @@ public class DocumentController {
             try {
                 data = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(resultDto);
             } catch (Exception e) {
+                log.error("Failed to serialize OCR result JSON for download of document #{}: {}", id, e.getMessage(), e);
                 data = "{}".getBytes(StandardCharsets.UTF_8);
             }
             contentType = MediaType.APPLICATION_JSON_VALUE;

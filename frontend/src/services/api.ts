@@ -8,7 +8,10 @@ import type {
   AuditLog
 } from '../types';
 
-const API_BASE = 'http://localhost:8085/api';
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8085/api';
+export const SWAGGER_URL =
+  import.meta.env.VITE_SWAGGER_URL ||
+  (API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE) + '/swagger-ui.html';
 
 export const apiClient = axios.create({
   baseURL: API_BASE,

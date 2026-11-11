@@ -18,6 +18,8 @@ import com.kuwy.ocr.repository.DocumentRepository;
 import com.kuwy.ocr.repository.OcrPageRepository;
 import com.kuwy.ocr.repository.OcrResultRepository;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -32,6 +34,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class DocumentService {
+
+    private static final Logger log = LoggerFactory.getLogger(DocumentService.class);
 
     private final DocumentRepository documentRepository;
     private final OcrResultRepository ocrResultRepository;
@@ -201,7 +205,8 @@ public class DocumentService {
                 OcrResultDto dto = objectMapper.readValue(result.getResultJson(), OcrResultDto.class);
                 return enrichExtractedFieldsIfMissing(id, doc, dto);
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.warn("Failed to parse cached OCR result JSON for document #{}, reconstructing from database: {}", id, e.getMessage());
         }
 
         // Fallback assembly if resultJson wasn't parsed directly
@@ -222,7 +227,8 @@ public class DocumentService {
         if (result.getExtractedFieldsJson() != null) {
             try {
                 dto.setExtractedFields(objectMapper.readValue(result.getExtractedFieldsJson(), com.kuwy.ocr.dto.ExtractedFieldsDto.class));
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.warn("Failed to parse extractedFieldsJson for document #{}: {}", id, e.getMessage());
             }
         }
 
@@ -237,7 +243,8 @@ public class DocumentService {
                 if (p.getBlocksJson() != null) {
                     pDto.setBlocks(objectMapper.readValue(p.getBlocksJson(), new TypeReference<List<TextBlockDto>>() {}));
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.warn("Failed to parse word blocks JSON for document #{} page {}: {}", id, p.getPageNumber(), e.getMessage());
             }
             pageDtos.add(pDto);
         }
@@ -307,7 +314,8 @@ public class DocumentService {
                 String resultJson = objectMapper.writeValueAsString(dto);
                 ocrResultRepository.updateExtractedFields(id, fieldsJson, resultJson);
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.warn("Could not enrich extracted fields for document #{}: {}", id, e.getMessage());
         }
         return dto;
     }

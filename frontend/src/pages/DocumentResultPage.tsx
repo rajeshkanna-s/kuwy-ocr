@@ -72,10 +72,11 @@ export const DocumentResultPage: React.FC = () => {
   }, [docId]);
 
   useEffect(() => {
-    if (!document || (document.status !== 'QUEUED' && document.status !== 'PROCESSING')) return;
+    // Poll continuously while document is in any non-terminal state (UPLOADED, QUEUED, PROCESSING)
+    if (!document || document.status === 'COMPLETED' || document.status === 'FAILED') return;
     const interval = setInterval(() => {
       loadData();
-    }, 2500);
+    }, 2000);
     return () => clearInterval(interval);
   }, [document?.status]);
 
@@ -356,6 +357,55 @@ export const DocumentResultPage: React.FC = () => {
         <div className="alert alert-success py-2 px-3 mb-3 small d-flex align-items-center gap-2">
           <i className="bi bi-check-circle-fill"></i>
           <span>Standardized fields updated and saved to database.</span>
+        </div>
+      )}
+
+      {/* Live Processing / Polling Card when OCR is active */}
+      {document.status !== 'COMPLETED' && document.status !== 'FAILED' && (
+        <div
+          className="card border-0 shadow-sm p-4 text-center mb-4"
+          style={{ background: 'linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%)', borderRadius: '12px' }}
+        >
+          <div className="spinner-border text-primary mb-3" style={{ width: '2.5rem', height: '2.5rem' }} role="status">
+            <span className="visually-hidden">Processing...</span>
+          </div>
+          <h5 className="fw-bold text-slate-800 mb-1">OCR Processing in Progress</h5>
+          <p className="text-muted small mb-3">
+            Your file was uploaded successfully. High-precision OCR is running in the background. This page updates automatically when extraction completes.
+          </p>
+          <div className="d-flex justify-content-center align-items-center gap-2">
+            <span className="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace px-3 py-2">
+              Status: {document.status} • Polling live every 2s
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Failure Notification with Retry when FAILED */}
+      {document.status === 'FAILED' && (
+        <div
+          className="alert alert-danger border-0 shadow-sm p-4 mb-4"
+          style={{ borderRadius: '12px' }}
+        >
+          <div className="d-flex align-items-center justify-content-between flex-wrap gap-3">
+            <div>
+              <div className="d-flex align-items-center gap-2 mb-1">
+                <i className="bi bi-exclamation-triangle-fill fs-5 text-danger"></i>
+                <h6 className="fw-bold text-danger mb-0">OCR Processing Failed</h6>
+              </div>
+              <p className="text-danger small mb-0 opacity-85">
+                {document.errorMessage || 'An error occurred during OCR extraction. You can retry processing below.'}
+              </p>
+            </div>
+            <button
+              className="btn btn-danger btn-sm d-inline-flex align-items-center gap-2 px-3 fw-semibold shadow-sm"
+              onClick={handleRetry}
+              disabled={retrying}
+            >
+              <i className="bi bi-arrow-clockwise"></i>
+              <span>{retrying ? 'Retrying...' : 'Retry OCR Extraction'}</span>
+            </button>
+          </div>
         </div>
       )}
 

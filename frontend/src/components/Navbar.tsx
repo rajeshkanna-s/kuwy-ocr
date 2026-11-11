@@ -1,5 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
+import { SWAGGER_URL } from '../services/api';
 
 export const Navbar: React.FC = () => {
   return (
@@ -51,7 +52,7 @@ export const Navbar: React.FC = () => {
 
           <div className="d-flex align-items-center gap-2">
             <a
-              href="http://localhost:8085/swagger-ui.html"
+              href={SWAGGER_URL}
               target="_blank"
               rel="noreferrer"
               className="btn btn-sm d-inline-flex align-items-center gap-2 text-white text-decoration-none"

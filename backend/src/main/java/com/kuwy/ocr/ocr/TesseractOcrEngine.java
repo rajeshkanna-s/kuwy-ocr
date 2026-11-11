@@ -228,7 +228,9 @@ public class TesseractOcrEngine implements OcrEngine {
                             if (!l.isBlank()) sectorLines.add(l.trim());
                         }
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception e) {
+                    log.debug("Sector pass 1 OCR exception: {}", e.getMessage());
+                }
                 tessEng.setPageSegMode(ITessAPI.TessPageSegMode.PSM_SINGLE_BLOCK);
                 try {
                     String t2 = tessEng.doOCR(infoBox);
@@ -237,7 +239,9 @@ public class TesseractOcrEngine implements OcrEngine {
                             if (!l.isBlank()) sectorLines.add(l.trim());
                         }
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception e) {
+                    log.debug("Sector pass 2 OCR exception: {}", e.getMessage());
+                }
             }
 
             // Sector B: Bottom ID Box
@@ -255,7 +259,9 @@ public class TesseractOcrEngine implements OcrEngine {
                             if (!l.isBlank()) sectorLines.add(l.trim());
                         }
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception e) {
+                    log.debug("Bottom ID box OCR exception: {}", e.getMessage());
+                }
             }
         }
 
@@ -463,7 +469,8 @@ public class TesseractOcrEngine implements OcrEngine {
                         fullPageText = fullPageText + "\n" + directOcr.trim();
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.debug("Direct secondary OCR fallback exception: {}", e.getMessage());
             }
 
             pageDto.setText(fullPageText);
