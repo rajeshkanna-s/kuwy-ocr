@@ -20,9 +20,9 @@ export const App: React.FC = () => {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
-        <footer className="bg-white border-top py-3 text-center text-muted small mt-auto">
-          <div className="container">
-            &copy; 2026  Kuwy technology
+        <footer className="bg-white border-top py-2 text-center text-muted small mt-auto" style={{ fontSize: '0.78rem' }}>
+          <div className="container-fluid px-3">
+            &copy; 2026 Kuwy technology • High-Precision OCR & Intelligent Document Processing
           </div>
         </footer>
       </div>
