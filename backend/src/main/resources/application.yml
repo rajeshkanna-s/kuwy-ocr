@@ -42,7 +42,7 @@ springdoc:
 kuwy:
   ocr:
     upload-dir: ${user.home}/.kuwy-ocr/uploads
-    delete-file-after-extraction: true
+    delete-file-after-extraction: false
     tessdata-path: src/main/resources/tessdata
     default-language: eng
     render-dpi: 300

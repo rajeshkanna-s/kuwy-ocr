@@ -37,6 +37,8 @@ public class DocumentService {
     private final OcrPageRepository ocrPageRepository;
     private final DocumentStorageService storageService;
     private final DocumentProcessingService processingService;
+    private final com.kuwy.ocr.extractor.DocumentFieldParser documentFieldParser;
+    private final com.kuwy.ocr.validator.DocumentValidator documentValidator;
     private final AuditService auditService;
     private final ObjectMapper objectMapper;
 
@@ -45,6 +47,8 @@ public class DocumentService {
                            OcrPageRepository ocrPageRepository,
                            DocumentStorageService storageService,
                            DocumentProcessingService processingService,
+                           com.kuwy.ocr.extractor.DocumentFieldParser documentFieldParser,
+                           com.kuwy.ocr.validator.DocumentValidator documentValidator,
                            AuditService auditService,
                            ObjectMapper objectMapper) {
         this.documentRepository = documentRepository;
@@ -52,6 +56,8 @@ public class DocumentService {
         this.ocrPageRepository = ocrPageRepository;
         this.storageService = storageService;
         this.processingService = processingService;
+        this.documentFieldParser = documentFieldParser;
+        this.documentValidator = documentValidator;
         this.auditService = auditService;
         this.objectMapper = objectMapper;
     }
@@ -175,7 +181,8 @@ public class DocumentService {
 
         try {
             if (result.getResultJson() != null && !result.getResultJson().isBlank()) {
-                return objectMapper.readValue(result.getResultJson(), OcrResultDto.class);
+                OcrResultDto dto = objectMapper.readValue(result.getResultJson(), OcrResultDto.class);
+                return enrichExtractedFieldsIfMissing(id, doc, dto);
             }
         } catch (Exception ignored) {
         }
@@ -219,6 +226,72 @@ public class DocumentService {
         }
         dto.setPages(pageDtos);
 
+        return enrichExtractedFieldsIfMissing(id, doc, dto);
+    }
+
+    private OcrResultDto enrichExtractedFieldsIfMissing(Long id, Document doc, OcrResultDto dto) {
+        try {
+            com.kuwy.ocr.dto.ExtractedFieldsDto current = dto.getExtractedFields();
+            com.kuwy.ocr.dto.ExtractedFieldsDto reParsed = documentFieldParser.parse(
+                    dto.getFullText(),
+                    dto.getPages(),
+                    doc.getDocumentType()
+            );
+
+            boolean updated = false;
+            if (current == null) {
+                current = reParsed;
+                updated = true;
+            } else {
+                if ((current.getId() == null || current.getId().isBlank()) && reParsed.getId() != null) {
+                    current.setId(reParsed.getId());
+                    updated = true;
+                }
+                if ((current.getName() == null || current.getName().isBlank()) && reParsed.getName() != null) {
+                    current.setName(reParsed.getName());
+                    current.setFirstName(reParsed.getFirstName());
+                    current.setLastName(reParsed.getLastName());
+                    updated = true;
+                }
+                if ((current.getFatherName() == null || current.getFatherName().isBlank()) && reParsed.getFatherName() != null) {
+                    current.setFatherName(reParsed.getFatherName());
+                    updated = true;
+                }
+                if ((current.getDob() == null || current.getDob().isBlank()) && reParsed.getDob() != null) {
+                    current.setDob(reParsed.getDob());
+                    updated = true;
+                }
+                if ((current.getGender() == null || current.getGender().isBlank()) && reParsed.getGender() != null) {
+                    current.setGender(reParsed.getGender());
+                    updated = true;
+                }
+                if ((current.getAddress() == null || current.getAddress().isBlank()) && reParsed.getAddress() != null) {
+                    current.setAddress(reParsed.getAddress());
+                    updated = true;
+                }
+                if ((current.getIssueDate() == null || current.getIssueDate().isBlank()) && reParsed.getIssueDate() != null) {
+                    current.setIssueDate(reParsed.getIssueDate());
+                    updated = true;
+                }
+                if ((current.getExpiryDate() == null || current.getExpiryDate().isBlank()) && reParsed.getExpiryDate() != null) {
+                    current.setExpiryDate(reParsed.getExpiryDate());
+                    updated = true;
+                }
+            }
+
+            if (updated) {
+                dto.setExtractedFields(current);
+                com.kuwy.ocr.validator.DocumentValidator.ValidationResult valResult =
+                        documentValidator.validate(current, dto.getAverageConfidence());
+                dto.setRequiresReview(valResult.isRequiresReview());
+                dto.setWarnings(valResult.getWarnings());
+
+                String fieldsJson = objectMapper.writeValueAsString(current);
+                String resultJson = objectMapper.writeValueAsString(dto);
+                ocrResultRepository.updateExtractedFields(id, fieldsJson, resultJson);
+            }
+        } catch (Exception ignored) {
+        }
         return dto;
     }
 

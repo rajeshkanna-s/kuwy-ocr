@@ -78,15 +78,38 @@ public class DocumentProcessingService {
                 "Extraction started for " + doc.getOriginalFileName(), null);
 
         try {
-            if (doc.getStoragePath() == null) {
+            if (doc.getStoragePath() == null || !Paths.get(doc.getStoragePath()).toFile().exists()) {
+                // Physical file was cleaned up previously; re-run field extraction & validation from stored OCR result
+                OcrResult existing = ocrResultRepository.findByDocumentId(documentId).orElse(null);
+                if (existing != null && existing.getResultJson() != null) {
+                    OcrResultDto dto = objectMapper.readValue(existing.getResultJson(), OcrResultDto.class);
+                    com.kuwy.ocr.dto.ExtractedFieldsDto extractedFields = documentFieldParser.parse(
+                            dto.getFullText(), dto.getPages(), doc.getDocumentType()
+                    );
+                    dto.setExtractedFields(extractedFields);
+                    dto.setDocumentType(extractedFields.getDocumentType());
+                    dto.setStatus(DocumentStatus.COMPLETED.name());
+
+                    com.kuwy.ocr.validator.DocumentValidator.ValidationResult valResult =
+                            documentValidator.validate(extractedFields, dto.getAverageConfidence());
+                    dto.setRequiresReview(valResult.isRequiresReview());
+                    dto.setWarnings(valResult.getWarnings());
+
+                    String fieldsJson = objectMapper.writeValueAsString(extractedFields);
+                    String resultJson = objectMapper.writeValueAsString(dto);
+                    ocrResultRepository.updateExtractedFields(documentId, fieldsJson, resultJson);
+
+                    documentRepository.incrementExtractionCount(documentId);
+                    documentRepository.updateStatus(documentId, DocumentStatus.COMPLETED, null);
+                    auditService.logEvent(documentId, "OCR_PROCESSING_COMPLETED", source, "SUCCESS",
+                            "Re-parsed standardized fields from stored OCR blocks for " + doc.getOriginalFileName(), null);
+                    return;
+                }
                 throw new IllegalStateException("Storage path is missing for document " + documentId);
             }
 
             Path filePath = Paths.get(doc.getStoragePath());
             File file = filePath.toFile();
-            if (!file.exists()) {
-                throw new IllegalStateException("Physical file not found at " + filePath);
-            }
 
             String ext = storageService.getFileExtension(doc.getOriginalFileName());
             DocumentExtractor extractor = extractorFactory.getExtractor(doc.getFileType(), ext);
@@ -98,7 +121,7 @@ public class DocumentProcessingService {
             ocrResultDto.setStatus(DocumentStatus.COMPLETED.name());
 
             // Extract standardized key fields (id, name, firstName, lastName, fatherName, dob, etc.)
-            com.kuwy.ocr.dto.ExtractedFieldsDto extractedFields = documentFieldParser.parse(ocrResultDto.getFullText(), doc.getDocumentType());
+            com.kuwy.ocr.dto.ExtractedFieldsDto extractedFields = documentFieldParser.parse(ocrResultDto.getFullText(), ocrResultDto.getPages(), doc.getDocumentType());
             ocrResultDto.setExtractedFields(extractedFields);
             ocrResultDto.setDocumentType(extractedFields.getDocumentType());
 

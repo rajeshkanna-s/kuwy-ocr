@@ -169,24 +169,49 @@ public class TesseractOcrEngine implements OcrEngine {
             double wordConfidenceSum = 0;
             int lowConfidenceWordCount = 0;
 
+            int lastCenterY = -1;
+            int lastHeight = 0;
+            int lastX = -1;
+
             for (Word word : words) {
                 String wordText = word.getText();
                 if (wordText == null || wordText.isBlank()) {
                     continue;
                 }
+                String trimmedWord = wordText.trim();
                 float conf = word.getConfidence();
                 Rectangle rect = word.getBoundingBox();
 
+                int x = rect != null ? rect.x : 0;
+                int y = rect != null ? rect.y : 0;
+                int w = rect != null ? rect.width : 0;
+                int h = rect != null ? rect.height : 0;
+                int centerY = y + (h / 2);
+
                 blocks.add(new TextBlockDto(
-                        wordText.trim(),
-                        rect != null ? rect.x : 0,
-                        rect != null ? rect.y : 0,
-                        rect != null ? rect.width : 0,
-                        rect != null ? rect.height : 0,
+                        trimmedWord,
+                        x,
+                        y,
+                        w,
+                        h,
                         Math.round(conf * 10.0) / 10.0
                 ));
 
-                textBuilder.append(wordText).append(" ");
+                if (textBuilder.length() > 0) {
+                    int tolerance = Math.max(18, (int) (Math.max(h, lastHeight) * 0.65));
+                    boolean isNewLine = lastCenterY >= 0 && (Math.abs(centerY - lastCenterY) > tolerance || x < lastX - 40);
+                    if (isNewLine) {
+                        textBuilder.append("\n");
+                    } else {
+                        textBuilder.append(" ");
+                    }
+                }
+
+                textBuilder.append(trimmedWord);
+                lastCenterY = centerY;
+                lastHeight = h;
+                lastX = x + w;
+
                 wordConfidenceSum += conf;
 
                 if (conf < ocrProperties.getLowConfidenceThreshold()) {
@@ -224,4 +249,3 @@ public class TesseractOcrEngine implements OcrEngine {
         }
     }
 }
-
