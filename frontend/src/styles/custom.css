@@ -9,7 +9,7 @@
   --primary-500: #3b82f6;
   --primary-600: #2563eb;
   --primary-700: #1d4ed8;
-  
+
   --indigo-50: #eef2ff;
   --indigo-500: #6366f1;
   --indigo-600: #4f46e5;
@@ -147,7 +147,8 @@ body {
   position: relative;
 }
 
-.dropzone-enterprise:hover, .dropzone-enterprise.dragging {
+.dropzone-enterprise:hover,
+.dropzone-enterprise.dragging {
   border-color: var(--indigo-600);
   background: linear-gradient(180deg, #eff6ff 0%, #eef2ff 100%);
   box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.12), var(--shadow-md);
@@ -353,9 +354,20 @@ body {
 }
 
 @keyframes pulse-green {
-  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-  70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
-  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+  }
+
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
+  }
+
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
 }
 
 /* Highlight Search */

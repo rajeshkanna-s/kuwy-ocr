@@ -93,10 +93,35 @@ public class DocumentFieldParser {
 
     private void parseAadhar(String text, ExtractedFieldsDto dto, Map<String, Object> extra) {
         dto.setId(findMatch(AADHAR_PATTERN, text));
-        dto.setDob(findMatch(Pattern.compile("(?i)(?:dob|birth|year of birth)[:\\s]*([0-9]{2}[/-][0-9]{2}[/-][0-9]{4}|[0-9]{4})"), text));
+        String dob = findMatch(Pattern.compile("(?i)(?:dob|birth|year of birth)[:\\s]*([0-9]{2}[/-][0-9]{2}[/-][0-9]{4}|[0-9]{4})"), text);
+        if (dob == null) {
+            dob = findMatch(DATE_PATTERN, text);
+        }
+        dto.setDob(dob);
         dto.setGender(findMatch(GENDER_PATTERN, text));
         dto.setFatherName(findMatch(FATHER_PATTERN, text));
         dto.setName(findMatch(NAME_LINE_PATTERN, text));
+        if (dto.getName() == null) {
+            String[] lines = text.split("\\r?\\n");
+            for (String rawLine : lines) {
+                String line = rawLine.trim();
+                String upper = line.toUpperCase();
+                if (line.matches("^[A-Za-z][A-Za-z .]{3,35}$")
+                        && line.contains(" ")
+                        && !upper.contains("GOVERNMENT")
+                        && !upper.contains("INDIA")
+                        && !upper.contains("AADHAAR")
+                        && !upper.contains("AADHAR")
+                        && !upper.contains("UNIQUE")
+                        && !upper.contains("AUTHORITY")
+                        && !upper.contains("MALE")
+                        && !upper.contains("FEMALE")
+                        && !upper.contains("PEHCHAN")) {
+                    dto.setName(line);
+                    break;
+                }
+            }
+        }
         dto.setAddress(findMatch(Pattern.compile("(?i)(?:address|to)[:\\s]*([^\\n\\r]+)"), text));
     }
 
