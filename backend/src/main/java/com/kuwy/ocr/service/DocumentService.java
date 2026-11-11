@@ -107,7 +107,7 @@ public class DocumentService {
     }
 
     public List<DocumentResponse> listDocuments(String query, String documentType, String status, String source, HttpServletRequest request) {
-        auditService.logEvent(null, "LIST_DOCUMENTS", source, "SUCCESS", "Listed documents with filters", request);
+        log.debug("Listing documents: query='{}', type='{}', status='{}', source='{}'", query, documentType, status, source);
         Map<Long, Long> times = ocrResultRepository.findAllProcessingTimes();
         return documentRepository.search(query, documentType, status).stream()
                 .map(d -> {
@@ -155,7 +155,9 @@ public class DocumentService {
         Document doc = documentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Document not found with ID: " + id));
 
-        auditService.logEvent(id, "GET_DOCUMENT_DETAILS", source, "SUCCESS", "Retrieved metadata", request);
+        if (!"FRONTEND".equalsIgnoreCase(source)) {
+            auditService.logEvent(id, "GET_DOCUMENT_DETAILS", source, "SUCCESS", "Retrieved metadata via API", request);
+        }
         DocumentResponse res = mapToDocumentResponse(doc);
         ocrResultRepository.findByDocumentId(id).ifPresent(r -> {
             if (r.getProcessingTimeMs() != null && r.getProcessingTimeMs() > 0) {
@@ -178,8 +180,6 @@ public class DocumentService {
             case FAILED -> 0;
         };
 
-        auditService.logEvent(id, "CHECK_STATUS", source, "SUCCESS", "Status: " + doc.getStatus(), request);
-
         return new DocumentStatusResponse(
                 doc.getId(),
                 doc.getOriginalFileName(),
@@ -198,7 +198,9 @@ public class DocumentService {
         OcrResult result = ocrResultRepository.findByDocumentId(id)
                 .orElseThrow(() -> new ResourceNotFoundException("OCR result not yet available for document ID: " + id));
 
-        auditService.logEvent(id, "GET_OCR_RESULT", source, "SUCCESS", "Retrieved OCR result JSON", request);
+        if (!"FRONTEND".equalsIgnoreCase(source)) {
+            auditService.logEvent(id, "GET_OCR_RESULT", source, "SUCCESS", "Retrieved OCR result JSON via API", request);
+        }
 
         try {
             if (result.getResultJson() != null && !result.getResultJson().isBlank()) {
@@ -324,7 +326,9 @@ public class DocumentService {
         OcrResult result = ocrResultRepository.findByDocumentId(id)
                 .orElseThrow(() -> new ResourceNotFoundException("OCR result not yet available for document ID: " + id));
 
-        auditService.logEvent(id, "GET_EXTRACTED_TEXT", source, "SUCCESS", "Retrieved plain text", request);
+        if (!"FRONTEND".equalsIgnoreCase(source)) {
+            auditService.logEvent(id, "GET_EXTRACTED_TEXT", source, "SUCCESS", "Retrieved plain text via API", request);
+        }
         return result.getFullText() != null ? result.getFullText() : "";
     }
 

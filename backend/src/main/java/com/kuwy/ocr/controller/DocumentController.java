@@ -33,10 +33,14 @@ public class DocumentController {
     private static final Logger log = LoggerFactory.getLogger(DocumentController.class);
 
     private final DocumentService documentService;
+    private final com.kuwy.ocr.service.AuditService auditService;
     private final ObjectMapper objectMapper;
 
-    public DocumentController(DocumentService documentService, ObjectMapper objectMapper) {
+    public DocumentController(DocumentService documentService,
+                              com.kuwy.ocr.service.AuditService auditService,
+                              ObjectMapper objectMapper) {
         this.documentService = documentService;
+        this.auditService = auditService;
         this.objectMapper = objectMapper;
     }
 
@@ -170,6 +174,9 @@ public class DocumentController {
             contentType = MediaType.TEXT_PLAIN_VALUE;
             filename = doc.getOriginalFileName() + "_extracted.txt";
         }
+
+        auditService.logEvent(id, "DOCUMENT_DOWNLOADED", source, "SUCCESS",
+                "Downloaded extraction result (" + format.toUpperCase() + ") for " + doc.getOriginalFileName(), request);
 
         ByteArrayResource resource = new ByteArrayResource(data);
         return ResponseEntity.ok()

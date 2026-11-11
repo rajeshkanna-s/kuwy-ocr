@@ -76,3 +76,4 @@ public class WordExtractorTest {
         assertFalse(result.getPages().isEmpty());
     }
 }
+

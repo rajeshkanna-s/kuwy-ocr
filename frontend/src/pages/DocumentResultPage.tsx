@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
-import type { DocumentItem, OcrResult, AuditLog, ExtractedFields } from '../types';
+import type { DocumentItem, OcrResult, AuditLog, ExtractedFields, TextBlock } from '../types';
 import { DOCUMENT_TYPE_LABELS } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
 import { ConfidenceBar } from '../components/ConfidenceBar';
@@ -22,7 +22,10 @@ export const DocumentResultPage: React.FC = () => {
   const [selectedPageNum, setSelectedPageNum] = useState(1);
   const [textSearch, setTextSearch] = useState('');
   const [copied, setCopied] = useState(false);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const [isMasked, setIsMasked] = useState(false);
+  const [blockFilter, setBlockFilter] = useState<'ALL' | 'HIGH' | 'MED' | 'LOW'>('ALL');
 
   // Field Edit State
   const [isEditing, setIsEditing] = useState(false);
@@ -72,7 +75,7 @@ export const DocumentResultPage: React.FC = () => {
   }, [docId]);
 
   useEffect(() => {
-    // Poll continuously while document is in any non-terminal state (UPLOADED, QUEUED, PROCESSING)
+    // Poll continuously while document is in any non-terminal state
     if (!document || document.status === 'COMPLETED' || document.status === 'FAILED') return;
     const interval = setInterval(() => {
       loadData();
@@ -92,10 +95,15 @@ export const DocumentResultPage: React.FC = () => {
     }
   };
 
-  const handleCopy = (text: string) => {
+  const handleCopy = (text: string, fieldKey?: string) => {
     navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (fieldKey) {
+      setCopiedField(fieldKey);
+      setTimeout(() => setCopiedField(null), 1500);
+    } else {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
   };
 
   const handleSaveFields = async () => {
@@ -127,10 +135,30 @@ export const DocumentResultPage: React.FC = () => {
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   };
 
+  const getMaskedId = (rawId: string | null, docType: string): string => {
+    if (!rawId) return 'Not Detected';
+    if (!isMasked) return rawId;
+    const clean = rawId.trim();
+    if (docType === 'AADHAR_CARD') {
+      const digits = clean.replace(/\s+/g, '');
+      if (digits.length === 12) {
+        return `•••• •••• ${digits.slice(8)}`;
+      }
+    }
+    if (docType === 'PAN_CARD' && clean.length === 10) {
+      return `•••••${clean.slice(5, 9)}•`;
+    }
+    if (clean.length > 4) {
+      const lastFour = clean.slice(-4);
+      return `•••• •••• ${lastFour}`;
+    }
+    return clean;
+  };
+
   const highlightedText = useMemo(() => {
     const raw = ocrResult?.fullText || '';
     if (!textSearch.trim()) return raw;
-    const parts = raw.split(new RegExp(`(${textSearch})`, 'gi'));
+    const parts = raw.split(new RegExp(`(${textSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'));
     return parts.map((part, i) =>
       part.toLowerCase() === textSearch.toLowerCase() ? (
         <mark key={i} className="highlight-search">{part}</mark>
@@ -140,15 +168,40 @@ export const DocumentResultPage: React.FC = () => {
     );
   }, [ocrResult?.fullText, textSearch]);
 
+  const searchMatchCount = useMemo(() => {
+    if (!textSearch.trim() || !ocrResult?.fullText) return 0;
+    const matches = ocrResult.fullText.match(new RegExp(textSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'));
+    return matches ? matches.length : 0;
+  }, [ocrResult?.fullText, textSearch]);
+
   const selectedPage = useMemo(() => {
     if (!ocrResult || !ocrResult.pages || ocrResult.pages.length === 0) return null;
     return ocrResult.pages.find((p) => p.pageNumber === selectedPageNum) || ocrResult.pages[0];
   }, [ocrResult, selectedPageNum]);
 
+  const filteredBlocks = useMemo(() => {
+    const blocks: TextBlock[] = selectedPage?.blocks || [];
+    if (blockFilter === 'HIGH') return blocks.filter((b) => b.confidence >= 80);
+    if (blockFilter === 'MED') return blocks.filter((b) => b.confidence >= 60 && b.confidence < 80);
+    if (blockFilter === 'LOW') return blocks.filter((b) => b.confidence < 60);
+    return blocks;
+  }, [selectedPage, blockFilter]);
+
+  const blockStats = useMemo(() => {
+    const blocks: TextBlock[] = selectedPage?.blocks || [];
+    const high = blocks.filter((b) => b.confidence >= 80).length;
+    const med = blocks.filter((b) => b.confidence >= 60 && b.confidence < 80).length;
+    const low = blocks.filter((b) => b.confidence < 60).length;
+    return { total: blocks.length, high, med, low };
+  }, [selectedPage]);
+
   const duration = useMemo(
     () => formatDuration(ocrResult?.processingTimeMs),
     [ocrResult?.processingTimeMs]
   );
+
+  const primaryId = editForm.id || ocrResult?.extractedFields?.id || null;
+  const primaryName = editForm.name || ocrResult?.extractedFields?.name || null;
 
   if (loading) {
     return (
@@ -175,24 +228,24 @@ export const DocumentResultPage: React.FC = () => {
 
   return (
     <div className="container-fluid px-lg-4 px-3 py-3">
-      {/* Executive Page Header */}
+      {/* Executive Page Header Toolbar */}
       <div className="page-header-bar">
         <div className="d-flex align-items-center gap-2 flex-wrap">
           <button
-            className="btn btn-outline-secondary btn-toolbar-action bg-white"
+            className="btn btn-outline-secondary btn-toolbar-action bg-white shadow-xs"
             onClick={() => navigate('/documents')}
           >
             <i className="bi bi-arrow-left"></i>
             <span>Repository</span>
           </button>
           <span className="badge bg-dark font-monospace">#{document.id}</span>
-          <h5 className="fw-bold mb-0 text-slate-900 text-truncate" style={{ maxWidth: '320px' }}>
+          <h5 className="fw-bold mb-0 text-slate-900 text-truncate" style={{ maxWidth: '340px' }}>
             {document.originalFileName}
           </h5>
           <span className="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace">
             .{getFileExtension(document.originalFileName)}
           </span>
-          <span className="badge border" style={{ background: '#eef2ff', color: '#4338ca' }}>
+          <span className="badge border" style={{ background: '#eef2ff', color: '#4338ca', borderColor: '#c7d2fe' }}>
             {DOCUMENT_TYPE_LABELS[document.documentType] || document.documentType}
           </span>
           <StatusBadge status={document.status} />
@@ -204,7 +257,7 @@ export const DocumentResultPage: React.FC = () => {
                 color: '#6d28d9',
                 borderColor: '#ddd6fe',
                 fontSize: '0.78rem',
-                padding: '4px 8px',
+                padding: '5px 10px',
               }}
               title={duration.fullLabel}
             >
@@ -219,33 +272,232 @@ export const DocumentResultPage: React.FC = () => {
           {document.status === 'COMPLETED' && (
             <>
               <button
-                className="btn btn-outline-secondary btn-toolbar-action bg-white"
+                className="btn btn-outline-secondary btn-toolbar-action bg-white shadow-xs"
                 onClick={() => api.downloadResult(docId, 'txt', document.originalFileName)}
+                title="Download plain text extraction"
               >
-                <i className="bi bi-filetype-txt"></i>
+                <i className="bi bi-filetype-txt text-primary"></i>
                 <span>TXT</span>
               </button>
               <button
-                className="btn btn-outline-secondary btn-toolbar-action bg-white"
+                className="btn btn-outline-secondary btn-toolbar-action bg-white shadow-xs"
                 onClick={() => api.downloadResult(docId, 'json', document.originalFileName)}
+                title="Download complete JSON extraction"
               >
-                <i className="bi bi-filetype-json"></i>
+                <i className="bi bi-filetype-json text-primary"></i>
                 <span>JSON</span>
               </button>
             </>
           )}
           <button
-            className="btn btn-outline-warning btn-toolbar-action bg-white"
+            className="btn btn-outline-warning btn-toolbar-action bg-white shadow-xs"
             onClick={handleRetry}
             disabled={retrying}
+            title="Re-run OCR and validation algorithms"
           >
-            <i className="bi bi-arrow-clockwise"></i>
-            <span>{retrying ? 'Running...' : 'Reprocess'}</span>
+            <i className={`bi bi-arrow-clockwise ${retrying ? 'spin' : ''}`}></i>
+            <span>{retrying ? 'Reprocessing...' : 'Reprocess'}</span>
           </button>
         </div>
       </div>
 
-      {/* Executive 6-Column Metadata & Telemetry Strip */}
+      {/* EXECUTIVE IDENTITY VERIFICATION HERO CARD (when COMPLETED) */}
+      {document.status === 'COMPLETED' && (
+        <div className="identity-hero-card">
+          <div className="row align-items-center g-3">
+            <div className="col-lg-7 col-md-12">
+              <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                <span className="badge bg-white text-dark fw-bold px-2 py-1">
+                  <i className="bi bi-shield-check text-primary me-1"></i>
+                  {DOCUMENT_TYPE_LABELS[document.documentType] || document.documentType}
+                </span>
+
+                {ocrResult?.requiresReview ? (
+                  <span className="badge-review-needed">
+                    <i className="bi bi-exclamation-circle-fill"></i>
+                    Manual Review Recommended
+                  </span>
+                ) : (
+                  <span className="badge-verified">
+                    <i className="bi bi-patch-check-fill"></i>
+                    Identity Verified
+                  </span>
+                )}
+
+                <span
+                  className="badge font-monospace"
+                  style={{ background: 'rgba(255,255,255,0.12)', color: '#ffffff' }}
+                >
+                  <i className="bi bi-bullseye me-1 text-info"></i>
+                  {ocrResult?.averageConfidence ? `${ocrResult.averageConfidence.toFixed(1)}% OCR Accuracy` : 'Processed'}
+                </span>
+              </div>
+
+              {/* Primary Identity Display with Mask Toggle */}
+              <div className="d-flex align-items-center gap-3 flex-wrap my-2">
+                <div className="identity-hero-id">
+                  {getMaskedId(primaryId, document.documentType)}
+                </div>
+
+                {primaryId && (
+                  <div className="d-flex align-items-center gap-1">
+                    <button
+                      className="btn btn-sm btn-outline-light d-inline-flex align-items-center gap-1 px-2 py-1"
+                      style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)' }}
+                      onClick={() => setIsMasked(!isMasked)}
+                      title={isMasked ? 'Reveal full number' : 'Mask sensitive number'}
+                    >
+                      <i className={`bi bi-${isMasked ? 'eye-fill' : 'eye-slash-fill'}`}></i>
+                      <span style={{ fontSize: '0.75rem' }}>{isMasked ? 'Unmask' : 'Mask'}</span>
+                    </button>
+                    <button
+                      className="btn btn-sm btn-outline-light d-inline-flex align-items-center gap-1 px-2 py-1"
+                      style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)' }}
+                      onClick={() => handleCopy(primaryId, 'hero_id')}
+                      title="Copy ID to clipboard"
+                    >
+                      <i className={`bi bi-${copiedField === 'hero_id' ? 'check-lg text-success' : 'clipboard'}`}></i>
+                      <span style={{ fontSize: '0.75rem' }}>{copiedField === 'hero_id' ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Cardholder Full Name */}
+              <div className="identity-hero-name mb-3">
+                {primaryName ? (
+                  <span className="d-flex align-items-center gap-2">
+                    <i className="bi bi-person-fill text-info opacity-75"></i>
+                    {primaryName}
+                  </span>
+                ) : (
+                  <span className="text-warning small fst-italic">
+                    <i className="bi bi-exclamation-triangle me-1"></i>
+                    Name not automatically recognized
+                  </span>
+                )}
+              </div>
+
+              {/* Quick Identity Chips Row */}
+              <div className="d-flex flex-wrap gap-2">
+                {editForm.dob && (
+                  <div className="identity-chip">
+                    <i className="bi bi-calendar3 text-info"></i>
+                    <span className="identity-chip-label">DOB:</span>
+                    <span className="identity-chip-val font-monospace">{editForm.dob}</span>
+                  </div>
+                )}
+                {editForm.gender && (
+                  <div className="identity-chip">
+                    <i className="bi bi-gender-ambiguous text-info"></i>
+                    <span className="identity-chip-label">Gender:</span>
+                    <span className="identity-chip-val">{editForm.gender}</span>
+                  </div>
+                )}
+                {editForm.fatherName && (
+                  <div className="identity-chip">
+                    <i className="bi bi-people text-info"></i>
+                    <span className="identity-chip-label">Care Of:</span>
+                    <span className="identity-chip-val">{editForm.fatherName}</span>
+                  </div>
+                )}
+                {editForm.issueDate && (
+                  <div className="identity-chip">
+                    <i className="bi bi-clock-history text-info"></i>
+                    <span className="identity-chip-label">Issued:</span>
+                    <span className="identity-chip-val font-monospace">{editForm.issueDate}</span>
+                  </div>
+                )}
+                {editForm.expiryDate && (
+                  <div className="identity-chip">
+                    <i className="bi bi-hourglass-split text-info"></i>
+                    <span className="identity-chip-label">Valid Thru:</span>
+                    <span className="identity-chip-val font-monospace">{editForm.expiryDate}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Quick Document Status & Action Sidebar */}
+            <div className="col-lg-5 col-md-12 text-lg-end">
+              <div className="p-3 rounded-3" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                <div className="row g-2 text-start">
+                  <div className="col-6">
+                    <div className="text-muted small text-uppercase" style={{ fontSize: '0.68rem', color: '#94a3b8' }}>
+                      Processing Duration
+                    </div>
+                    <div className="fw-bold font-monospace text-white" style={{ fontSize: '1.05rem' }}>
+                      {duration.primary}
+                    </div>
+                    <div className="text-secondary small font-monospace" style={{ fontSize: '0.72rem', color: '#cbd5e1' }}>
+                      {duration.minutesAndSeconds} ({duration.rawMs})
+                    </div>
+                  </div>
+                  <div className="col-6">
+                    <div className="text-muted small text-uppercase" style={{ fontSize: '0.68rem', color: '#94a3b8' }}>
+                      OCR Confidence
+                    </div>
+                    <div className="fw-bold text-white" style={{ fontSize: '1.05rem' }}>
+                      {ocrResult ? `${ocrResult.averageConfidence.toFixed(1)}%` : '-'}
+                    </div>
+                    {ocrResult && (
+                      <div className="mt-1" style={{ maxWidth: '140px' }}>
+                        <ConfidenceBar confidence={ocrResult.averageConfidence} />
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-3 pt-2 border-top border-white-subtle d-flex justify-content-end gap-2 flex-wrap">
+                  <button
+                    className="btn btn-sm btn-primary fw-semibold px-3 d-inline-flex align-items-center gap-1 shadow-xs"
+                    onClick={() => {
+                      setActiveTab('fields');
+                      setIsEditing(true);
+                    }}
+                  >
+                    <i className="bi bi-pencil-square"></i>
+                    <span>Edit Fields</span>
+                  </button>
+                  <button
+                    className="btn btn-sm btn-outline-light fw-semibold px-3 d-inline-flex align-items-center gap-1"
+                    onClick={() => handleCopy(JSON.stringify(ocrResult?.extractedFields || {}, null, 2), 'hero_json')}
+                  >
+                    <i className={`bi bi-${copiedField === 'hero_json' ? 'check-lg text-success' : 'braces'}`}></i>
+                    <span>{copiedField === 'hero_json' ? 'Copied' : 'Copy JSON'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Validation Warnings Callout */}
+      {ocrResult?.warnings && ocrResult.warnings.length > 0 && (
+        <div className="alert alert-warning border-0 shadow-xs p-3 mb-4 rounded-3 d-flex align-items-start gap-3">
+          <i className="bi bi-exclamation-triangle-fill fs-5 text-warning flex-shrink-0 mt-1"></i>
+          <div className="flex-grow-1">
+            <div className="fw-bold text-slate-900 mb-1">OCR Review & Quality Advisory</div>
+            <ul className="mb-0 ps-3 small text-slate-700">
+              {ocrResult.warnings.map((w, idx) => (
+                <li key={idx}>{w}</li>
+              ))}
+            </ul>
+          </div>
+          <button
+            className="btn btn-sm btn-outline-dark bg-white"
+            onClick={() => {
+              setActiveTab('fields');
+              setIsEditing(true);
+            }}
+          >
+            Review Fields
+          </button>
+        </div>
+      )}
+
+      {/* 6-Column Metadata & Telemetry Strip */}
       <div className="row g-3 mb-3">
         <div className="col-xl-2 col-md-4 col-6">
           <div className="kpi-card accent-blue">
@@ -309,7 +561,7 @@ export const DocumentResultPage: React.FC = () => {
             <div className="kpi-body">
               <span
                 className="fw-bolder font-monospace text-slate-900"
-                style={{ fontSize: '1.25rem', letterSpacing: '-0.02em' }}
+                style={{ fontSize: '1.2rem', letterSpacing: '-0.02em' }}
                 title={duration.fullLabel}
               >
                 {duration.primary}
@@ -354,9 +606,9 @@ export const DocumentResultPage: React.FC = () => {
 
       {/* Slim Toast when saved */}
       {savedSuccess && (
-        <div className="alert alert-success py-2 px-3 mb-3 small d-flex align-items-center gap-2">
-          <i className="bi bi-check-circle-fill"></i>
-          <span>Standardized fields updated and saved to database.</span>
+        <div className="alert alert-success py-2 px-3 mb-3 small d-flex align-items-center gap-2 rounded-3 shadow-xs">
+          <i className="bi bi-check-circle-fill fs-6 text-success"></i>
+          <span className="fw-semibold">Standardized identity fields successfully updated in database.</span>
         </div>
       )}
 
@@ -425,7 +677,7 @@ export const DocumentResultPage: React.FC = () => {
             <i className="bi bi-braces me-1"></i> JSON
           </button>
           <button className={`nav-link ${activeTab === 'audit' ? 'active' : ''}`} onClick={() => setActiveTab('audit')}>
-            <i className="bi bi-activity me-1"></i> Audit Logs ({auditLogs.length})
+            <i className="bi bi-activity me-1"></i> Audit Trail ({auditLogs.length})
           </button>
         </div>
 
@@ -469,87 +721,329 @@ export const DocumentResultPage: React.FC = () => {
 
       {/* TAB 1: Standardized Fields */}
       {activeTab === 'fields' && (
-        <div className="card-enterprise p-3">
-          <div className="row g-3">
-            {[
-              { key: 'id', label: 'Document ID (id)', mono: true, col: 'col-lg-3 col-md-6' },
-              { key: 'name', label: 'Full Name (name)', mono: false, col: 'col-lg-3 col-md-6' },
-              { key: 'firstName', label: 'First Name (firstName)', mono: false, col: 'col-lg-3 col-md-6' },
-              { key: 'lastName', label: 'Last Name (lastName)', mono: false, col: 'col-lg-3 col-md-6' },
-              { key: 'fatherName', label: 'Father / Care Of (fatherName)', mono: false, col: 'col-lg-3 col-md-6' },
-              { key: 'dob', label: 'DOB / Date (dob)', mono: true, col: 'col-lg-3 col-md-6' },
-              { key: 'gender', label: 'Gender (gender)', mono: false, col: 'col-lg-2 col-md-4' },
-              { key: 'issueDate', label: 'Issue Date (issueDate)', mono: true, col: 'col-lg-2 col-md-4' },
-              { key: 'expiryDate', label: 'Expiry Date (expiryDate)', mono: true, col: 'col-lg-2 col-md-4' },
-            ].map((item) => {
-              const val = (editForm as any)[item.key];
-              return (
-                <div className={item.col} key={item.key}>
-                  <div className="entity-field-card h-100">
-                    <div className="entity-field-label">
-                      <span>{item.label}</span>
-                      {val && !isEditing && (
-                        <button className="btn-copy-subtle" onClick={() => handleCopy(String(val))} title="Copy">
-                          <i className="bi bi-clipboard"></i>
-                        </button>
-                      )}
-                    </div>
-                    {isEditing ? (
-                      <input
-                        type="text"
-                        className={`form-control form-control-sm ${item.mono ? 'font-monospace' : ''}`}
-                        value={val || ''}
-                        onChange={(e) => setEditForm({ ...editForm, [item.key]: e.target.value })}
-                      />
-                    ) : (
-                      <div className={`entity-field-value ${item.mono ? 'font-monospace' : ''} ${!val ? 'empty' : ''}`}>
-                        {val || '-'}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+        <div className="card-enterprise p-4">
+          {/* Identity & Personal Info Section */}
+          <div className="result-category-header">
+            <i className="bi bi-person-vcard text-primary"></i>
+            <span>Identity & Personal Information</span>
+          </div>
 
-            {/* Full Address */}
-            <div className="col-12">
-              <div className="entity-field-card">
-                <div className="entity-field-label">
-                  <span>Address (address)</span>
+          <div className="row g-3 mb-4">
+            {/* Primary Document ID */}
+            <div className="col-lg-4 col-md-6">
+              <div className={`field-card-v2 ${editForm.id ? 'has-value' : 'is-empty'}`}>
+                <div className="field-card-v2-header">
+                  <span className="field-card-v2-label">
+                    <i className="bi bi-key-fill text-primary"></i> Document ID (id)
+                  </span>
+                  {editForm.id && !isEditing && (
+                    <button
+                      className="btn-copy-subtle"
+                      onClick={() => handleCopy(String(editForm.id), 'id')}
+                      title="Copy ID"
+                    >
+                      <i className={`bi bi-${copiedField === 'id' ? 'check-lg text-success' : 'clipboard'}`}></i>
+                    </button>
+                  )}
+                </div>
+                {isEditing ? (
+                  <input
+                    type="text"
+                    className="form-control form-control-sm font-monospace"
+                    value={editForm.id || ''}
+                    placeholder="e.g. 1234 5678 9012"
+                    onChange={(e) => setEditForm({ ...editForm, id: e.target.value })}
+                  />
+                ) : (
+                  <div className={`field-card-v2-value mono ${!editForm.id ? 'empty' : ''}`}>
+                    {editForm.id ? editForm.id : 'Not detected'}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Full Name */}
+            <div className="col-lg-4 col-md-6">
+              <div className={`field-card-v2 ${editForm.name ? 'has-value' : 'is-empty'}`}>
+                <div className="field-card-v2-header">
+                  <span className="field-card-v2-label">
+                    <i className="bi bi-person-fill text-primary"></i> Full Name (name)
+                  </span>
+                  {editForm.name && !isEditing && (
+                    <button
+                      className="btn-copy-subtle"
+                      onClick={() => handleCopy(String(editForm.name), 'name')}
+                      title="Copy Name"
+                    >
+                      <i className={`bi bi-${copiedField === 'name' ? 'check-lg text-success' : 'clipboard'}`}></i>
+                    </button>
+                  )}
                 </div>
                 {isEditing ? (
                   <input
                     type="text"
                     className="form-control form-control-sm"
-                    value={editForm.address || ''}
-                    onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
+                    value={editForm.name || ''}
+                    placeholder="e.g. John Doe"
+                    onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
                   />
                 ) : (
-                  <div className={`entity-field-value ${!editForm.address ? 'empty' : ''}`}>
-                    {editForm.address || '-'}
+                  <div className={`field-card-v2-value ${!editForm.name ? 'empty' : ''}`}>
+                    {editForm.name ? editForm.name : 'Not detected'}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* First Name */}
+            <div className="col-lg-2 col-md-3 col-6">
+              <div className={`field-card-v2 ${editForm.firstName ? 'has-value' : 'is-empty'}`}>
+                <div className="field-card-v2-header">
+                  <span className="field-card-v2-label">First Name</span>
+                </div>
+                {isEditing ? (
+                  <input
+                    type="text"
+                    className="form-control form-control-sm"
+                    value={editForm.firstName || ''}
+                    placeholder="First"
+                    onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })}
+                  />
+                ) : (
+                  <div className={`field-card-v2-value ${!editForm.firstName ? 'empty' : ''}`}>
+                    {editForm.firstName ? editForm.firstName : '-'}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Last Name */}
+            <div className="col-lg-2 col-md-3 col-6">
+              <div className={`field-card-v2 ${editForm.lastName ? 'has-value' : 'is-empty'}`}>
+                <div className="field-card-v2-header">
+                  <span className="field-card-v2-label">Last Name</span>
+                </div>
+                {isEditing ? (
+                  <input
+                    type="text"
+                    className="form-control form-control-sm"
+                    value={editForm.lastName || ''}
+                    placeholder="Last"
+                    onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })}
+                  />
+                ) : (
+                  <div className={`field-card-v2-value ${!editForm.lastName ? 'empty' : ''}`}>
+                    {editForm.lastName ? editForm.lastName : '-'}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Father / Care of */}
+            <div className="col-lg-4 col-md-6">
+              <div className={`field-card-v2 ${editForm.fatherName ? 'has-value' : 'is-empty'}`}>
+                <div className="field-card-v2-header">
+                  <span className="field-card-v2-label">
+                    <i className="bi bi-people-fill text-primary"></i> Father / Care Of (fatherName)
+                  </span>
+                  {editForm.fatherName && !isEditing && (
+                    <button
+                      className="btn-copy-subtle"
+                      onClick={() => handleCopy(String(editForm.fatherName), 'fatherName')}
+                      title="Copy Father Name"
+                    >
+                      <i className={`bi bi-${copiedField === 'fatherName' ? 'check-lg text-success' : 'clipboard'}`}></i>
+                    </button>
+                  )}
+                </div>
+                {isEditing ? (
+                  <input
+                    type="text"
+                    className="form-control form-control-sm"
+                    value={editForm.fatherName || ''}
+                    placeholder="Father / Guardian"
+                    onChange={(e) => setEditForm({ ...editForm, fatherName: e.target.value })}
+                  />
+                ) : (
+                  <div className={`field-card-v2-value ${!editForm.fatherName ? 'empty' : ''}`}>
+                    {editForm.fatherName ? editForm.fatherName : '-'}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* DOB */}
+            <div className="col-lg-4 col-md-6">
+              <div className={`field-card-v2 ${editForm.dob ? 'has-value' : 'is-empty'}`}>
+                <div className="field-card-v2-header">
+                  <span className="field-card-v2-label">
+                    <i className="bi bi-calendar-event text-primary"></i> Date of Birth (dob)
+                  </span>
+                  {editForm.dob && !isEditing && (
+                    <button
+                      className="btn-copy-subtle"
+                      onClick={() => handleCopy(String(editForm.dob), 'dob')}
+                      title="Copy DOB"
+                    >
+                      <i className={`bi bi-${copiedField === 'dob' ? 'check-lg text-success' : 'clipboard'}`}></i>
+                    </button>
+                  )}
+                </div>
+                {isEditing ? (
+                  <input
+                    type="text"
+                    className="form-control form-control-sm font-monospace"
+                    value={editForm.dob || ''}
+                    placeholder="DD/MM/YYYY"
+                    onChange={(e) => setEditForm({ ...editForm, dob: e.target.value })}
+                  />
+                ) : (
+                  <div className={`field-card-v2-value mono ${!editForm.dob ? 'empty' : ''}`}>
+                    {editForm.dob ? editForm.dob : '-'}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Gender */}
+            <div className="col-lg-4 col-md-6">
+              <div className={`field-card-v2 ${editForm.gender ? 'has-value' : 'is-empty'}`}>
+                <div className="field-card-v2-header">
+                  <span className="field-card-v2-label">
+                    <i className="bi bi-gender-ambiguous text-primary"></i> Gender (gender)
+                  </span>
+                </div>
+                {isEditing ? (
+                  <select
+                    className="form-select form-select-sm"
+                    value={editForm.gender || ''}
+                    onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}
+                  >
+                    <option value="">Select Gender</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
+                ) : (
+                  <div className={`field-card-v2-value ${!editForm.gender ? 'empty' : ''}`}>
+                    {editForm.gender ? editForm.gender : '-'}
                   </div>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Extra Document Attributes */}
+          {/* Address & Validity Section */}
+          <div className="result-category-header">
+            <i className="bi bi-geo-alt text-primary"></i>
+            <span>Address & Document Dates</span>
+          </div>
+
+          <div className="row g-3 mb-4">
+            {/* Address */}
+            <div className="col-lg-6 col-12">
+              <div className={`field-card-v2 ${editForm.address ? 'has-value' : 'is-empty'}`}>
+                <div className="field-card-v2-header">
+                  <span className="field-card-v2-label">
+                    <i className="bi bi-pin-map text-primary"></i> Complete Address (address)
+                  </span>
+                  {editForm.address && !isEditing && (
+                    <button
+                      className="btn-copy-subtle"
+                      onClick={() => handleCopy(String(editForm.address), 'address')}
+                      title="Copy Address"
+                    >
+                      <i className={`bi bi-${copiedField === 'address' ? 'check-lg text-success' : 'clipboard'}`}></i>
+                    </button>
+                  )}
+                </div>
+                {isEditing ? (
+                  <textarea
+                    rows={2}
+                    className="form-control form-control-sm"
+                    value={editForm.address || ''}
+                    placeholder="Street, City, District, State, Pincode"
+                    onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
+                  />
+                ) : (
+                  <div className={`field-card-v2-value ${!editForm.address ? 'empty' : ''}`}>
+                    {editForm.address ? editForm.address : 'Address not detected (check card back)'}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Issue Date */}
+            <div className="col-lg-3 col-md-6">
+              <div className={`field-card-v2 ${editForm.issueDate ? 'has-value' : 'is-empty'}`}>
+                <div className="field-card-v2-header">
+                  <span className="field-card-v2-label">
+                    <i className="bi bi-calendar-check text-primary"></i> Issue Date (issueDate)
+                  </span>
+                </div>
+                {isEditing ? (
+                  <input
+                    type="text"
+                    className="form-control form-control-sm font-monospace"
+                    value={editForm.issueDate || ''}
+                    placeholder="DD/MM/YYYY"
+                    onChange={(e) => setEditForm({ ...editForm, issueDate: e.target.value })}
+                  />
+                ) : (
+                  <div className={`field-card-v2-value mono ${!editForm.issueDate ? 'empty' : ''}`}>
+                    {editForm.issueDate ? editForm.issueDate : '-'}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Expiry Date */}
+            <div className="col-lg-3 col-md-6">
+              <div className={`field-card-v2 ${editForm.expiryDate ? 'has-value' : 'is-empty'}`}>
+                <div className="field-card-v2-header">
+                  <span className="field-card-v2-label">
+                    <i className="bi bi-calendar-x text-primary"></i> Expiry Date (expiryDate)
+                  </span>
+                </div>
+                {isEditing ? (
+                  <input
+                    type="text"
+                    className="form-control form-control-sm font-monospace"
+                    value={editForm.expiryDate || ''}
+                    placeholder="DD/MM/YYYY"
+                    onChange={(e) => setEditForm({ ...editForm, expiryDate: e.target.value })}
+                  />
+                ) : (
+                  <div className={`field-card-v2-value mono ${!editForm.expiryDate ? 'empty' : ''}`}>
+                    {editForm.expiryDate ? editForm.expiryDate : '-'}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Extra Attributes (dynamic schema fields) */}
           {editForm.extraFields && Object.keys(editForm.extraFields).length > 0 && (
-            <div className="mt-3 pt-3 border-top">
-              <div className="small fw-bold text-uppercase text-muted mb-2" style={{ fontSize: '0.7rem' }}>
-                Additional Attributes (extraFields)
+            <>
+              <div className="result-category-header">
+                <i className="bi bi-tags text-primary"></i>
+                <span>Document Specific Attributes (extraFields)</span>
               </div>
               <div className="row g-2">
                 {Object.entries(editForm.extraFields).map(([k, v]) => (
                   <div className="col-lg-3 col-md-4 col-sm-6" key={k}>
-                    <div className="p-2 px-3 rounded-2 border bg-light">
-                      <div className="text-muted font-monospace" style={{ fontSize: '0.68rem' }}>{k}</div>
-                      <div className="fw-bold font-monospace text-slate-900" style={{ fontSize: '0.88rem' }}>{String(v)}</div>
+                    <div className="p-3 rounded-2 border bg-light h-100">
+                      <div className="text-muted font-monospace text-uppercase" style={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}>
+                        {k}
+                      </div>
+                      <div className="fw-bold font-monospace text-slate-900 mt-1" style={{ fontSize: '0.92rem' }}>
+                        {String(v)}
+                      </div>
                     </div>
                   </div>
                 ))}
               </div>
-            </div>
+            </>
           )}
         </div>
       )}
@@ -557,131 +1051,207 @@ export const DocumentResultPage: React.FC = () => {
       {/* TAB 2: Extracted Text */}
       {activeTab === 'text' && (
         <div className="card-enterprise p-3">
-          <div className="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-            <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>
-              Extracted Text ({ocrResult?.fullText.length || 0} chars)
-            </span>
-            <div className="d-flex gap-2">
-              <input
-                type="text"
-                className="form-control form-control-sm"
-                style={{ width: '220px' }}
-                placeholder="Highlight text..."
-                value={textSearch}
-                onChange={(e) => setTextSearch(e.target.value)}
-              />
-              <button className="btn btn-sm btn-outline-secondary" onClick={() => handleCopy(ocrResult?.fullText || '')}>
-                <i className="bi bi-clipboard me-1"></i> Copy
-              </button>
+          <div className="terminal-window">
+            <div className="terminal-header">
+              <div className="d-flex align-items-center gap-2">
+                <div className="terminal-dots">
+                  <span className="terminal-dot red"></span>
+                  <span className="terminal-dot yellow"></span>
+                  <span className="terminal-dot green"></span>
+                </div>
+                <span className="text-secondary small font-monospace ms-2">
+                  ocr-output.txt • {ocrResult?.fullText.length || 0} characters • {(ocrResult?.fullText.split(/\s+/).filter(Boolean).length) || 0} words
+                </span>
+              </div>
+              <div className="d-flex align-items-center gap-2">
+                <div className="input-group input-group-sm" style={{ width: '240px' }}>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm bg-dark text-white border-secondary"
+                    placeholder="Search in text..."
+                    value={textSearch}
+                    onChange={(e) => setTextSearch(e.target.value)}
+                  />
+                  {textSearch && (
+                    <button
+                      className="btn btn-outline-secondary text-white btn-sm"
+                      onClick={() => setTextSearch('')}
+                      title="Clear search"
+                    >
+                      <i className="bi bi-x"></i>
+                    </button>
+                  )}
+                </div>
+                {textSearch && (
+                  <span className="badge bg-warning text-dark font-monospace">
+                    {searchMatchCount} match{searchMatchCount === 1 ? '' : 'es'}
+                  </span>
+                )}
+                <button
+                  className="btn btn-sm btn-outline-light d-inline-flex align-items-center gap-1"
+                  onClick={() => handleCopy(ocrResult?.fullText || '', 'fulltext')}
+                >
+                  <i className={`bi bi-${copiedField === 'fulltext' ? 'check-lg text-success' : 'clipboard'}`}></i>
+                  <span>{copiedField === 'fulltext' ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
             </div>
-          </div>
-          <div className="text-viewer-box" style={{ maxHeight: '460px' }}>
-            {highlightedText || <span className="text-muted">No text available.</span>}
+            <div className="terminal-body">
+              {highlightedText || <span className="text-muted">No text recognized from this document.</span>}
+            </div>
           </div>
         </div>
       )}
 
       {/* TAB 3: Word Blocks */}
       {activeTab === 'pages' && (
-        <div className="card-enterprise p-3">
-          <div className="d-flex justify-content-between align-items-center mb-2">
-            <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>
-              Page {selectedPage?.pageNumber || 1} — {selectedPage?.blocks?.length || 0} Word Bounding Boxes
-            </span>
-            {ocrResult && ocrResult.totalPages > 1 && (
-              <div className="btn-group btn-group-sm">
-                {ocrResult.pages.map((p) => (
-                  <button
-                    key={p.pageNumber}
-                    className={`btn ${selectedPageNum === p.pageNumber ? 'btn-primary' : 'btn-outline-secondary'}`}
-                    onClick={() => setSelectedPageNum(p.pageNumber)}
-                  >
-                    P{p.pageNumber}
-                  </button>
-                ))}
+        <div className="card-enterprise p-4">
+          <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <div>
+              <h6 className="fw-bold mb-1 text-slate-900">
+                Page {selectedPage?.pageNumber || 1} Word Bounding Boxes
+              </h6>
+              <div className="text-muted small">
+                Hover over blocks to inspect coordinates `[x, y, w, h]` and OCR confidence score.
               </div>
-            )}
+            </div>
+
+            {/* Confidence Filter Pills */}
+            <div className="d-flex align-items-center gap-2 flex-wrap">
+              <div className="btn-group btn-group-sm">
+                <button
+                  className={`btn ${blockFilter === 'ALL' ? 'btn-primary' : 'btn-outline-secondary bg-white'}`}
+                  onClick={() => setBlockFilter('ALL')}
+                >
+                  All ({blockStats.total})
+                </button>
+                <button
+                  className={`btn ${blockFilter === 'HIGH' ? 'btn-success' : 'btn-outline-secondary bg-white'}`}
+                  onClick={() => setBlockFilter('HIGH')}
+                >
+                  High ≥80% ({blockStats.high})
+                </button>
+                <button
+                  className={`btn ${blockFilter === 'MED' ? 'btn-warning' : 'btn-outline-secondary bg-white'}`}
+                  onClick={() => setBlockFilter('MED')}
+                >
+                  Med 60-79% ({blockStats.med})
+                </button>
+                <button
+                  className={`btn ${blockFilter === 'LOW' ? 'btn-danger' : 'btn-outline-secondary bg-white'}`}
+                  onClick={() => setBlockFilter('LOW')}
+                >
+                  Low &lt;60% ({blockStats.low})
+                </button>
+              </div>
+
+              {ocrResult && ocrResult.totalPages > 1 && (
+                <div className="btn-group btn-group-sm">
+                  {ocrResult.pages.map((p) => (
+                    <button
+                      key={p.pageNumber}
+                      className={`btn ${selectedPageNum === p.pageNumber ? 'btn-primary' : 'btn-outline-secondary bg-white'}`}
+                      onClick={() => setSelectedPageNum(p.pageNumber)}
+                    >
+                      P{p.pageNumber}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
-          {selectedPage?.blocks && selectedPage.blocks.length > 0 ? (
-            <div className="d-flex flex-wrap gap-2 p-3 rounded-2 border bg-light">
-              {selectedPage.blocks.map((b, idx) => (
-                <span
-                  key={idx}
-                  className={`badge font-monospace border ${
-                    b.confidence < 70 ? 'bg-warning-subtle text-warning-emphasis border-warning' : 'bg-white text-dark'
-                  }`}
-                  style={{ fontSize: '0.76rem', padding: '4px 8px' }}
-                  title={`x:${b.x}, y:${b.y}, w:${b.width}, h:${b.height} | Conf: ${b.confidence}%`}
-                >
-                  {b.text} <span className="text-muted opacity-75">({b.confidence.toFixed(0)}%)</span>
-                </span>
-              ))}
+          {filteredBlocks.length > 0 ? (
+            <div className="d-flex flex-wrap gap-2 p-3 rounded-3 border bg-light" style={{ minHeight: '140px' }}>
+              {filteredBlocks.map((b, idx) => {
+                let badgeClass = 'block-badge-high';
+                if (b.confidence < 60) badgeClass = 'block-badge-low';
+                else if (b.confidence < 80) badgeClass = 'block-badge-med';
+
+                return (
+                  <span
+                    key={idx}
+                    className={badgeClass}
+                    title={`Bounding Box: x=${b.x}, y=${b.y}, w=${b.width}, h=${b.height} | Confidence: ${b.confidence.toFixed(1)}%`}
+                  >
+                    {b.text} <span className="opacity-75">({b.confidence.toFixed(0)}%)</span>
+                  </span>
+                );
+              })}
             </div>
           ) : (
-            <div className="text-viewer-box">{selectedPage?.text || 'No block coordinates'}</div>
+            <div className="p-4 text-center text-muted border rounded-3 bg-light">
+              No blocks match the selected filter.
+            </div>
           )}
         </div>
       )}
 
-      {/* TAB 4: JSON */}
+      {/* TAB 4: JSON Payload */}
       {activeTab === 'json' && (
         <div className="card-enterprise p-3">
-          <div className="d-flex justify-content-between align-items-center mb-2">
-            <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>
-              OCR JSON Payload
-            </span>
-            <button
-              className="btn btn-sm btn-outline-secondary"
-              onClick={() => handleCopy(JSON.stringify(ocrResult, null, 2))}
-            >
-              <i className="bi bi-clipboard me-1"></i> Copy JSON
-            </button>
+          <div className="terminal-window">
+            <div className="terminal-header">
+              <div className="d-flex align-items-center gap-2">
+                <div className="terminal-dots">
+                  <span className="terminal-dot red"></span>
+                  <span className="terminal-dot yellow"></span>
+                  <span className="terminal-dot green"></span>
+                </div>
+                <span className="text-secondary small font-monospace ms-2">
+                  payload-response.json
+                </span>
+              </div>
+              <button
+                className="btn btn-sm btn-outline-light d-inline-flex align-items-center gap-1"
+                onClick={() => handleCopy(JSON.stringify(ocrResult, null, 2), 'raw_json')}
+              >
+                <i className={`bi bi-${copiedField === 'raw_json' ? 'check-lg text-success' : 'clipboard'}`}></i>
+                <span>{copiedField === 'raw_json' ? 'Copied' : 'Copy JSON'}</span>
+              </button>
+            </div>
+            <pre className="terminal-body mb-0">
+              {JSON.stringify(ocrResult, null, 2)}
+            </pre>
           </div>
-          <pre className="code-box-enterprise mb-0" style={{ maxHeight: '480px' }}>
-            {JSON.stringify(ocrResult, null, 2)}
-          </pre>
         </div>
       )}
 
-      {/* TAB 5: Document Audit Trail */}
+      {/* TAB 5: Audit Trail & Milestones */}
       {activeTab === 'audit' && (
-        <div className="card-enterprise overflow-hidden">
-          <div className="table-responsive">
-            <table className="table-enterprise">
-              <thead>
-                <tr>
-                  <th>Log #</th>
-                  <th>Timestamp</th>
-                  <th>Event</th>
-                  <th>Channel</th>
-                  <th>Status</th>
-                  <th>Details</th>
-                  <th>Client IP</th>
-                </tr>
-              </thead>
-              <tbody>
-                {auditLogs.map((l) => (
-                  <tr key={l.id}>
-                    <td className="font-monospace text-muted">#{l.id}</td>
-                    <td className="font-monospace text-muted text-nowrap" style={{ fontSize: '0.75rem' }}>
-                      {new Date(l.createdAt).toLocaleString()}
-                    </td>
-                    <td><code className="text-primary fw-bold">{l.action}</code></td>
-                    <td>
-                      <span className={`badge ${l.source === 'FRONTEND' ? 'bg-success-subtle text-success' : 'bg-primary-subtle text-primary'}`}>
+        <div className="card-enterprise p-4">
+          <div className="d-flex justify-content-between align-items-center mb-3">
+            <h6 className="fw-bold mb-0 text-slate-900">Document Processing Lifecycle & Audit History</h6>
+            <span className="badge bg-light text-muted border font-monospace">{auditLogs.length} Events</span>
+          </div>
+
+          <div className="timeline-stream">
+            {auditLogs.map((l) => (
+              <div key={l.id} className={`timeline-item ${l.status === 'SUCCESS' ? 'success' : l.status === 'ERROR' ? 'error' : ''}`}>
+                <div className="timeline-dot-icon">
+                  <i className={`bi bi-${l.status === 'SUCCESS' ? 'check' : l.status === 'ERROR' ? 'x' : 'circle-fill'}`}></i>
+                </div>
+                <div className="timeline-content">
+                  <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
+                    <div className="d-flex align-items-center gap-2">
+                      <span className="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace">
+                        {l.action}
+                      </span>
+                      <span className={`badge ${l.source === 'FRONTEND' ? 'bg-success-subtle text-success' : 'bg-info-subtle text-info'}`}>
                         {l.source}
                       </span>
-                    </td>
-                    <td>
-                      <span className="badge bg-light text-dark border">{l.status}</span>
-                    </td>
-                    <td>{l.details}</td>
-                    <td className="font-monospace text-muted">{l.ipAddress}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </div>
+                    <div className="text-muted font-monospace small" style={{ fontSize: '0.74rem' }}>
+                      {new Date(l.createdAt).toLocaleString()}
+                    </div>
+                  </div>
+                  <div className="text-slate-800 small mb-1">{l.details}</div>
+                  <div className="text-muted font-monospace" style={{ fontSize: '0.7rem' }}>
+                    IP: {l.ipAddress || '127.0.0.1'} • Log ID: #{l.id}
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}

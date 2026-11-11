@@ -103,3 +103,4 @@ public class PdfExtractorTest {
         assertTrue(result.getFullText().contains("Page 2: Signature and Authorization"));
     }
 }
+
