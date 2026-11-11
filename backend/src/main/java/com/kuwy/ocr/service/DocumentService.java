@@ -27,6 +27,7 @@ import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -103,8 +104,17 @@ public class DocumentService {
 
     public List<DocumentResponse> listDocuments(String query, String documentType, String status, String source, HttpServletRequest request) {
         auditService.logEvent(null, "LIST_DOCUMENTS", source, "SUCCESS", "Listed documents with filters", request);
+        Map<Long, Long> times = ocrResultRepository.findAllProcessingTimes();
         return documentRepository.search(query, documentType, status).stream()
-                .map(this::mapToDocumentResponse)
+                .map(d -> {
+                    DocumentResponse res = mapToDocumentResponse(d);
+                    Long time = times.get(d.getId());
+                    if (time != null && time > 0) {
+                        res.setProcessingTimeMs(time);
+                        res.setProcessingDuration(com.kuwy.ocr.dto.OcrResultDto.formatDuration(time));
+                    }
+                    return res;
+                })
                 .collect(Collectors.toList());
     }
 
@@ -142,7 +152,14 @@ public class DocumentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Document not found with ID: " + id));
 
         auditService.logEvent(id, "GET_DOCUMENT_DETAILS", source, "SUCCESS", "Retrieved metadata", request);
-        return mapToDocumentResponse(doc);
+        DocumentResponse res = mapToDocumentResponse(doc);
+        ocrResultRepository.findByDocumentId(id).ifPresent(r -> {
+            if (r.getProcessingTimeMs() != null && r.getProcessingTimeMs() > 0) {
+                res.setProcessingTimeMs(r.getProcessingTimeMs());
+                res.setProcessingDuration(com.kuwy.ocr.dto.OcrResultDto.formatDuration(r.getProcessingTimeMs()));
+            }
+        });
+        return res;
     }
 
     public DocumentStatusResponse getDocumentStatus(Long id, String source, HttpServletRequest request) {

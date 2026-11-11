@@ -4,6 +4,7 @@ import { api } from '../services/api';
 import type { DocumentItem } from '../types';
 import { DOCUMENT_TYPE_LABELS } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
+import { formatDuration } from '../utils/duration';
 
 type SortField =
   | 'id'
@@ -14,6 +15,7 @@ type SortField =
   | 'fileSize'
   | 'language'
   | 'status'
+  | 'duration'
   | 'extractionCount'
   | 'apiAccessCount'
   | 'frontendAccessCount'
@@ -191,6 +193,8 @@ export const DocumentListPage: React.FC = () => {
           return (a.language || '').localeCompare(b.language || '') * dir;
         case 'status':
           return (a.status || '').localeCompare(b.status || '') * dir;
+        case 'duration':
+          return ((a.processingTimeMs || 0) - (b.processingTimeMs || 0)) * dir;
         case 'extractionCount':
           return ((a.extractionCount || 0) - (b.extractionCount || 0)) * dir;
         case 'apiAccessCount':
@@ -257,6 +261,11 @@ export const DocumentListPage: React.FC = () => {
       byDocType[d.documentType] = (byDocType[d.documentType] || 0) + 1;
     });
 
+    const completedWithTime = documents.filter((d) => d.status === 'COMPLETED' && d.processingTimeMs && d.processingTimeMs > 0);
+    const avgDurationMs = completedWithTime.length > 0
+      ? Math.round(completedWithTime.reduce((acc, d) => acc + (d.processingTimeMs || 0), 0) / completedWithTime.length)
+      : 0;
+
     return {
       total,
       completed,
@@ -269,6 +278,7 @@ export const DocumentListPage: React.FC = () => {
       totalHits: apiHits + webHits,
       byFormat,
       byDocType,
+      avgDurationMs,
     };
   }, [documents]);
 
@@ -283,6 +293,8 @@ export const DocumentListPage: React.FC = () => {
       'File Size (Formatted)',
       'Language',
       'Status',
+      'Duration (Formatted)',
+      'Duration (ms)',
       'Extraction Runs',
       'API Hits',
       'Web Hits',
@@ -300,6 +312,8 @@ export const DocumentListPage: React.FC = () => {
       formatFileSize(d.fileSize),
       d.language,
       d.status,
+      d.processingTimeMs ? `"${formatDuration(d.processingTimeMs).fullLabel}"` : '""',
+      d.processingTimeMs || 0,
       d.extractionCount,
       d.apiAccessCount,
       d.frontendAccessCount,
@@ -472,14 +486,18 @@ export const DocumentListPage: React.FC = () => {
           <div className="col-xl-2 col-md-4 col-6">
             <div className="kpi-card accent-indigo">
               <div className="kpi-header">
-                <span className="kpi-label">OCR Runs</span>
+                <span className="kpi-label">OCR Runs & Speed</span>
                 <span className="kpi-icon" style={{ background: '#eef2ff', color: '#4f46e5' }}>
-                  <i className="bi bi-cpu"></i>
+                  <i className="bi bi-stopwatch-fill"></i>
                 </span>
               </div>
               <div className="kpi-body">
-                <span className="kpi-value" style={{ color: '#4f46e5' }}>{stats.totalRuns}x</span>
-                <span className="kpi-subtext">Extractions</span>
+                <span className="kpi-value" style={{ color: '#4f46e5' }}>
+                  {stats.avgDurationMs > 0 ? formatDuration(stats.avgDurationMs).primary : `${stats.totalRuns}x`}
+                </span>
+                <span className="kpi-subtext" title={stats.avgDurationMs > 0 ? formatDuration(stats.avgDurationMs).fullLabel : ''}>
+                  {stats.avgDurationMs > 0 ? `Avg Speed • ${stats.totalRuns}x runs` : 'Extractions'}
+                </span>
               </div>
             </div>
           </div>
@@ -751,6 +769,9 @@ export const DocumentListPage: React.FC = () => {
                   <th className="sortable-th" onClick={() => handleSort('status')}>
                     Status {renderSortIcon('status')}
                   </th>
+                  <th className="sortable-th text-center" onClick={() => handleSort('duration')}>
+                    Duration {renderSortIcon('duration')}
+                  </th>
                   <th className="text-center sortable-th" onClick={() => handleSort('extractionCount')}>
                     Runs {renderSortIcon('extractionCount')}
                   </th>
@@ -832,6 +853,27 @@ export const DocumentListPage: React.FC = () => {
 
                       <td>
                         <StatusBadge status={doc.status} />
+                      </td>
+
+                      <td className="text-center">
+                        {doc.processingTimeMs ? (
+                          <span
+                            className="badge d-inline-flex align-items-center gap-1 font-monospace"
+                            style={{
+                              background: '#f5f3ff',
+                              color: '#6d28d9',
+                              border: '1px solid #ddd6fe',
+                              fontSize: '0.74rem',
+                              padding: '3px 7px',
+                            }}
+                            title={formatDuration(doc.processingTimeMs).fullLabel}
+                          >
+                            <i className="bi bi-stopwatch"></i>
+                            {formatDuration(doc.processingTimeMs).primary}
+                          </span>
+                        ) : (
+                          <span className="text-muted small">-</span>
+                        )}
                       </td>
 
                       <td className="text-center font-monospace fw-semibold">

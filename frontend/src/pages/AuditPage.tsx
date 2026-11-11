@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import type { AuditLog, DocumentItem } from '../types';
 import { DOCUMENT_TYPE_LABELS } from '../types';
+import { formatDuration } from '../utils/duration';
 
 type AuditSortField =
   | 'id'
@@ -188,6 +189,10 @@ export const AuditPage: React.FC = () => {
     const apiEvents = logs.filter((l) => l.source === 'REST_API' || l.source === 'API').length;
     const webEvents = logs.filter((l) => l.source === 'FRONTEND').length;
     const totalExtractions = documents.reduce((s, d) => s + (d.extractionCount || 0), 0);
+    const completedWithTime = documents.filter((d) => d.status === 'COMPLETED' && d.processingTimeMs && d.processingTimeMs > 0);
+    const avgDurationMs = completedWithTime.length > 0
+      ? Math.round(completedWithTime.reduce((acc, d) => acc + (d.processingTimeMs || 0), 0) / completedWithTime.length)
+      : 0;
 
     return {
       totalEvents,
@@ -196,6 +201,7 @@ export const AuditPage: React.FC = () => {
       apiEvents,
       webEvents,
       totalExtractions,
+      avgDurationMs,
     };
   }, [logs, documents]);
 
@@ -365,14 +371,18 @@ export const AuditPage: React.FC = () => {
         <div className="col-xl-2 col-md-4 col-6">
           <div className="kpi-card accent-indigo">
             <div className="kpi-header">
-              <span className="kpi-label">OCR Extractions</span>
+              <span className="kpi-label">OCR Runs & Speed</span>
               <span className="kpi-icon" style={{ background: '#eef2ff', color: '#4f46e5' }}>
-                <i className="bi bi-cpu"></i>
+                <i className="bi bi-stopwatch-fill"></i>
               </span>
             </div>
             <div className="kpi-body">
-              <span className="kpi-value" style={{ color: '#4f46e5' }}>{metrics.totalExtractions}</span>
-              <span className="kpi-subtext">Total Runs</span>
+              <span className="kpi-value" style={{ color: '#4f46e5' }}>
+                {metrics.avgDurationMs > 0 ? formatDuration(metrics.avgDurationMs).primary : `${metrics.totalExtractions}x`}
+              </span>
+              <span className="kpi-subtext" title={metrics.avgDurationMs > 0 ? formatDuration(metrics.avgDurationMs).fullLabel : ''}>
+                {metrics.avgDurationMs > 0 ? `Avg Speed • ${metrics.totalExtractions}x runs` : 'Total Runs'}
+              </span>
             </div>
           </div>
         </div>
@@ -707,9 +717,27 @@ export const AuditPage: React.FC = () => {
                         </span>
                       </td>
 
-                      <td className="text-slate-700" style={{ maxWidth: '280px' }}>
-                        <div className="text-truncate" title={log.details}>
-                          {log.details}
+                      <td className="text-slate-700" style={{ maxWidth: '320px' }}>
+                        <div className="d-flex align-items-center gap-2">
+                          <div className="text-truncate flex-grow-1" title={log.details}>
+                            {log.details}
+                          </div>
+                          {doc?.processingTimeMs && (log.action === 'OCR_PROCESSING_COMPLETED' || log.action === 'OCR_COMPLETED') && (
+                            <span
+                              className="badge font-monospace text-nowrap"
+                              style={{
+                                background: '#f5f3ff',
+                                color: '#6d28d9',
+                                border: '1px solid #ddd6fe',
+                                fontSize: '0.69rem',
+                                padding: '2px 6px',
+                              }}
+                              title={formatDuration(doc.processingTimeMs).fullLabel}
+                            >
+                              <i className="bi bi-stopwatch me-1"></i>
+                              {formatDuration(doc.processingTimeMs).primary}
+                            </span>
+                          )}
                         </div>
                       </td>
 

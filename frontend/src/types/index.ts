@@ -50,6 +50,8 @@ export interface DocumentItem {
   extractionCount: number;
   apiAccessCount: number;
   frontendAccessCount: number;
+  processingTimeMs?: number | null;
+  processingDuration?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -106,6 +108,8 @@ export interface OcrResult {
   requiresReview: boolean;
   warnings: string[];
   processingTimeMs: number;
+  processingDuration?: string;
+  processingDurationDetailed?: string;
   createdAt: string;
 }
 

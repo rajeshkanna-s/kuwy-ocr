@@ -162,9 +162,9 @@ public class DocumentProcessingService {
             documentRepository.updateStatus(documentId, DocumentStatus.COMPLETED, null);
 
             auditService.logEvent(documentId, "OCR_PROCESSING_COMPLETED", source, "SUCCESS",
-                    "Extracted " + ocrResultDto.getTotalPages() + " page(s) in " + ocrResultDto.getProcessingTimeMs() + "ms. Avg confidence: " + ocrResultDto.getAverageConfidence() + "%", null);
+                    "Extracted " + ocrResultDto.getTotalPages() + " page(s) in " + ocrResultDto.getProcessingDuration() + " (" + ocrResultDto.getProcessingTimeMs() + "ms). Avg confidence: " + ocrResultDto.getAverageConfidence() + "%", null);
 
-            log.info("Document ID {} processed successfully in {}ms", documentId, ocrResultDto.getProcessingTimeMs());
+            log.info("Document ID {} processed successfully in {} ({})", documentId, ocrResultDto.getProcessingDuration(), ocrResultDto.getProcessingDurationDetailed());
 
             // If configured to delete raw documents after extraction
             if (ocrProperties.isDeleteFileAfterExtraction()) {

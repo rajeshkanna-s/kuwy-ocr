@@ -20,6 +20,8 @@ public class OcrResultDto {
     private boolean requiresReview;
     private List<String> warnings = new ArrayList<>();
     private long processingTimeMs;
+    private String processingDuration;
+    private String processingDurationDetailed;
     private LocalDateTime createdAt;
 
     public OcrResultDto() {
@@ -133,8 +135,56 @@ public class OcrResultDto {
         return processingTimeMs;
     }
 
+    public static String formatDuration(long processingTimeMs) {
+        if (processingTimeMs <= 0) return "0.00s";
+        long totalSeconds = processingTimeMs / 1000;
+        long minutes = totalSeconds / 60;
+        double remSeconds = (processingTimeMs % 60000) / 1000.0;
+        if (minutes > 0) {
+            return String.format("%dm %04.2fs", minutes, remSeconds);
+        } else {
+            return String.format("%.2fs", remSeconds);
+        }
+    }
+
+    public static String formatDurationDetailed(long processingTimeMs) {
+        if (processingTimeMs <= 0) return "0 sec (0 ms)";
+        long totalSeconds = processingTimeMs / 1000;
+        long minutes = totalSeconds / 60;
+        double remSeconds = (processingTimeMs % 60000) / 1000.0;
+        if (minutes > 0) {
+            return String.format("%d min %04.2f sec (%d ms)", minutes, remSeconds, processingTimeMs);
+        } else {
+            return String.format("%.2f sec (%d ms)", remSeconds, processingTimeMs);
+        }
+    }
+
     public void setProcessingTimeMs(long processingTimeMs) {
         this.processingTimeMs = processingTimeMs;
+        this.processingDuration = formatDuration(processingTimeMs);
+        this.processingDurationDetailed = formatDurationDetailed(processingTimeMs);
+    }
+
+    public String getProcessingDuration() {
+        if (processingDuration == null && processingTimeMs > 0) {
+            setProcessingTimeMs(processingTimeMs);
+        }
+        return processingDuration;
+    }
+
+    public void setProcessingDuration(String processingDuration) {
+        this.processingDuration = processingDuration;
+    }
+
+    public String getProcessingDurationDetailed() {
+        if (processingDurationDetailed == null && processingTimeMs > 0) {
+            setProcessingTimeMs(processingTimeMs);
+        }
+        return processingDurationDetailed;
+    }
+
+    public void setProcessingDurationDetailed(String processingDurationDetailed) {
+        this.processingDurationDetailed = processingDurationDetailed;
     }
 
     public LocalDateTime getCreatedAt() {

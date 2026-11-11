@@ -15,6 +15,8 @@ public class DocumentResponse {
     private Integer extractionCount;
     private Integer apiAccessCount;
     private Integer frontendAccessCount;
+    private Long processingTimeMs;
+    private String processingDuration;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -107,6 +109,22 @@ public class DocumentResponse {
 
     public void setFrontendAccessCount(Integer frontendAccessCount) {
         this.frontendAccessCount = frontendAccessCount;
+    }
+
+    public Long getProcessingTimeMs() {
+        return processingTimeMs;
+    }
+
+    public void setProcessingTimeMs(Long processingTimeMs) {
+        this.processingTimeMs = processingTimeMs;
+    }
+
+    public String getProcessingDuration() {
+        return processingDuration;
+    }
+
+    public void setProcessingDuration(String processingDuration) {
+        this.processingDuration = processingDuration;
     }
 
     public LocalDateTime getCreatedAt() {

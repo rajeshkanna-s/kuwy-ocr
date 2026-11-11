@@ -5,6 +5,7 @@ import type { DocumentItem, OcrResult, AuditLog, ExtractedFields } from '../type
 import { DOCUMENT_TYPE_LABELS } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
 import { ConfidenceBar } from '../components/ConfidenceBar';
+import { formatDuration } from '../utils/duration';
 
 export const DocumentResultPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -143,6 +144,11 @@ export const DocumentResultPage: React.FC = () => {
     return ocrResult.pages.find((p) => p.pageNumber === selectedPageNum) || ocrResult.pages[0];
   }, [ocrResult, selectedPageNum]);
 
+  const duration = useMemo(
+    () => formatDuration(ocrResult?.processingTimeMs),
+    [ocrResult?.processingTimeMs]
+  );
+
   if (loading) {
     return (
       <div className="container py-5 text-center">
@@ -189,6 +195,23 @@ export const DocumentResultPage: React.FC = () => {
             {DOCUMENT_TYPE_LABELS[document.documentType] || document.documentType}
           </span>
           <StatusBadge status={document.status} />
+          {ocrResult && (
+            <span
+              className="badge d-inline-flex align-items-center gap-1 border"
+              style={{
+                background: '#f5f3ff',
+                color: '#6d28d9',
+                borderColor: '#ddd6fe',
+                fontSize: '0.78rem',
+                padding: '4px 8px',
+              }}
+              title={duration.fullLabel}
+            >
+              <i className="bi bi-stopwatch"></i>
+              <strong className="font-monospace">{duration.primary}</strong>
+              <span className="opacity-75">({duration.minutesAndSeconds})</span>
+            </span>
+          )}
         </div>
 
         <div className="d-flex gap-2 flex-wrap">
@@ -277,14 +300,22 @@ export const DocumentResultPage: React.FC = () => {
         <div className="col-xl-2 col-md-4 col-6">
           <div className="kpi-card accent-indigo">
             <div className="kpi-header">
-              <span className="kpi-label">Pages & Speed</span>
+              <span className="kpi-label">API Response Time</span>
               <span className="kpi-icon" style={{ background: '#eef2ff', color: '#4f46e5' }}>
-                <i className="bi bi-speedometer2"></i>
+                <i className="bi bi-stopwatch-fill"></i>
               </span>
             </div>
             <div className="kpi-body">
-              <span className="fw-bold font-monospace text-slate-900">{ocrResult?.totalPages || 1} Page(s)</span>
-              <span className="kpi-subtext font-monospace">{ocrResult?.processingTimeMs || 0} ms</span>
+              <span
+                className="fw-bolder font-monospace text-slate-900"
+                style={{ fontSize: '1.25rem', letterSpacing: '-0.02em' }}
+                title={duration.fullLabel}
+              >
+                {duration.primary}
+              </span>
+              <span className="kpi-subtext font-monospace text-indigo" title={duration.fullLabel}>
+                {duration.minutesAndSeconds} • {duration.rawMs}
+              </span>
             </div>
           </div>
         </div>
