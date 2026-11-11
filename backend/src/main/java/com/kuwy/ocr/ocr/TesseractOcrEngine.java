@@ -25,8 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 import java.util.regex.Pattern;
 
 @Service
@@ -48,14 +47,11 @@ public class TesseractOcrEngine implements OcrEngine {
         return "Tesseract-Local";
     }
 
-    private Tesseract createTesseractInstance(String language) {
-        Tesseract tesseract = new Tesseract();
-
+    private Path resolveDataPath() {
         String configuredPath = ocrProperties.getTessdataPath();
         Path dataPath = Paths.get(configuredPath).toAbsolutePath().normalize();
 
         if (!Files.exists(dataPath.resolve("eng.traineddata"))) {
-            // Check relative to working directory or user home
             Path fallback = Paths.get("backend", "src", "main", "resources", "tessdata").toAbsolutePath().normalize();
             if (Files.exists(fallback.resolve("eng.traineddata"))) {
                 dataPath = fallback;
@@ -66,11 +62,43 @@ public class TesseractOcrEngine implements OcrEngine {
                 }
             }
         }
+        return dataPath;
+    }
 
-        log.debug("Using Tesseract datapath: {}", dataPath);
+    private String resolveBilingualLanguages(Path dataPath, String requestedLang) {
+        if (requestedLang != null && !requestedLang.isBlank() && !requestedLang.equalsIgnoreCase("eng")) {
+            return requestedLang;
+        }
+        // When eng or default is requested, automatically include regional Indic models if installed
+        List<String> langs = new ArrayList<>();
+        langs.add("eng");
+        if (Files.exists(dataPath.resolve("tam.traineddata"))) {
+            langs.add("tam");
+        }
+        if (Files.exists(dataPath.resolve("hin.traineddata"))) {
+            langs.add("hin");
+        }
+        return String.join("+", langs);
+    }
+
+    private Tesseract createTesseractInstance(String language, int pageSegMode) {
+        Path dataPath = resolveDataPath();
+        String resolvedLanguage = resolveBilingualLanguages(dataPath, language);
+
+        Tesseract tesseract = new Tesseract();
         tesseract.setDatapath(dataPath.toString());
-        tesseract.setLanguage(language != null && !language.isBlank() ? language : ocrProperties.getDefaultLanguage());
-        tesseract.setPageSegMode(ITessAPI.TessPageSegMode.PSM_AUTO);
+        tesseract.setLanguage(resolvedLanguage);
+        tesseract.setPageSegMode(pageSegMode);
+        tesseract.setOcrEngineMode(ITessAPI.TessOcrEngineMode.OEM_LSTM_ONLY);
+        return tesseract;
+    }
+
+    private Tesseract createTesseractRawInstance(String language, int pageSegMode) {
+        Path dataPath = resolveDataPath();
+        Tesseract tesseract = new Tesseract();
+        tesseract.setDatapath(dataPath.toString());
+        tesseract.setLanguage(language);
+        tesseract.setPageSegMode(pageSegMode);
         tesseract.setOcrEngineMode(ITessAPI.TessOcrEngineMode.OEM_LSTM_ONLY);
         return tesseract;
     }
@@ -78,7 +106,6 @@ public class TesseractOcrEngine implements OcrEngine {
     @Override
     public OcrResultDto process(File file, String mimeType, String language) {
         long startTime = System.currentTimeMillis();
-        Tesseract tesseract = createTesseractInstance(language);
 
         OcrResultDto result = new OcrResultDto();
         result.setLanguage(language != null ? language : ocrProperties.getDefaultLanguage());
@@ -94,7 +121,6 @@ public class TesseractOcrEngine implements OcrEngine {
 
         try {
             if ("application/pdf".equalsIgnoreCase(mimeType) || file.getName().toLowerCase().endsWith(".pdf")) {
-                // PDF processing
                 try (PDDocument document = Loader.loadPDF(file)) {
                     PDFRenderer renderer = new PDFRenderer(document);
                     int numPages = document.getNumberOfPages();
@@ -103,23 +129,19 @@ public class TesseractOcrEngine implements OcrEngine {
                     for (int pageIdx = 0; pageIdx < numPages; pageIdx++) {
                         int pageNum = pageIdx + 1;
                         BufferedImage originalImage = renderer.renderImageWithDPI(pageIdx, ocrProperties.getRenderDpi(), ImageType.RGB);
-                        BufferedImage preprocessed = imagePreProcessor.preprocess(originalImage);
-
-                        OcrPageDto pageDto = processSingleImage(tesseract, preprocessed, pageNum, warnings);
+                        OcrPageDto pageDto = processMultiPassImage(originalImage, language, pageNum, warnings);
                         pages.add(pageDto);
                         fullTextBuilder.append(pageDto.getText()).append("\n\n");
                         totalConfidenceSum += pageDto.getConfidence();
                     }
                 }
             } else {
-                // Image processing (JPG, PNG, etc.)
                 BufferedImage originalImage = ImageIO.read(file);
                 if (originalImage == null) {
                     throw new OcrProcessingException("Failed to decode image from file: " + file.getName());
                 }
                 pageCount = 1;
-                BufferedImage preprocessed = imagePreProcessor.preprocess(originalImage);
-                OcrPageDto pageDto = processSingleImage(tesseract, preprocessed, 1, warnings);
+                OcrPageDto pageDto = processMultiPassImage(originalImage, language, 1, warnings);
                 pages.add(pageDto);
                 fullTextBuilder.append(pageDto.getText());
                 totalConfidenceSum += pageDto.getConfidence();
@@ -139,7 +161,6 @@ public class TesseractOcrEngine implements OcrEngine {
         result.setAverageConfidence(avgConfidence);
         result.setProcessingTimeMs(System.currentTimeMillis() - startTime);
 
-        // Quality check & warning generation
         if (avgConfidence < ocrProperties.getLowConfidenceThreshold()) {
             warnings.add("Overall average confidence (" + avgConfidence + "%) is below the quality threshold ("
                     + ocrProperties.getLowConfidenceThreshold() + "%).");
@@ -147,7 +168,6 @@ public class TesseractOcrEngine implements OcrEngine {
         }
 
         if (MONEY_OR_TOTAL.matcher(result.getFullText()).find()) {
-            // Check for common OCR confusion like 1O0.00 instead of 100.00
             if (Pattern.compile("\\$[0-9]*[OIl][0-9]*").matcher(result.getFullText()).find()) {
                 warnings.add("Possible digit/letter confusion detected near currency amount (e.g. 'O' or 'I' inside numbers).");
                 result.setRequiresReview(true);
@@ -158,7 +178,223 @@ public class TesseractOcrEngine implements OcrEngine {
         return result;
     }
 
-    private OcrPageDto processSingleImage(Tesseract tesseract, BufferedImage image, int pageNum, List<String> warnings) {
+    /**
+     * Runs a multi-PSM ensemble:
+     * - Pass 1: PSM_AUTO (3) on contrast-normalized sharpened 8-bit grayscale image.
+     * - Pass 2: PSM_SPARSE_TEXT (11) on clean upscaled RGB image to catch bottom ID numbers (e.g. Aadhar 12-digit / VID)
+     *           that PSM_AUTO skips when cards have portrait photos, horizontal divider rules, or vertical edge text.
+     * - Pass 3: PSM_SINGLE_BLOCK (6) on preprocessed grayscale image for uniform block extraction.
+     */
+    private OcrPageDto processMultiPassImage(BufferedImage originalImage, String language, int pageNum, List<String> warnings) {
+        BufferedImage preprocessed = imagePreProcessor.preprocess(originalImage);
+        BufferedImage upscaledRgb = imagePreProcessor.upscaleOnly(originalImage);
+
+        Tesseract tessAuto = createTesseractInstance(language, ITessAPI.TessPageSegMode.PSM_AUTO);
+        OcrPageDto pass1 = runSinglePass(tessAuto, preprocessed, pageNum);
+
+        Tesseract tessSparse = createTesseractInstance(language, ITessAPI.TessPageSegMode.PSM_SPARSE_TEXT);
+        OcrPageDto pass2 = runSinglePass(tessSparse, upscaledRgb, pageNum);
+
+        Tesseract tessBlock = createTesseractInstance(language, ITessAPI.TessPageSegMode.PSM_SINGLE_BLOCK);
+        OcrPageDto pass3 = runSinglePass(tessBlock, preprocessed, pageNum);
+
+        List<OcrPageDto> allPasses = new ArrayList<>(Arrays.asList(pass1, pass2, pass3));
+        List<TextBlockDto> allBlocks = new ArrayList<>();
+        if (pass1.getBlocks() != null) allBlocks.addAll(pass1.getBlocks());
+        if (pass2.getBlocks() != null) allBlocks.addAll(pass2.getBlocks());
+        if (pass3.getBlocks() != null) allBlocks.addAll(pass3.getBlocks());
+
+        // Sector Passes for ID cards (Aadhar, PAN, DL, Voter ID):
+        // Portrait photo on the left disrupts full-width PSM line detection.
+        // We isolate:
+        // Sector A (Right text block): Name, DOB, Gender
+        // Sector B (Bottom ID block): 12-digit UIDAI ID, VID, DL number
+        List<String> sectorLines = new ArrayList<>();
+        int w = originalImage.getWidth();
+        int h = originalImage.getHeight();
+        if (w > 200 && h > 150 && w >= (int) (h * 1.1)) {
+            // Sector A: Right Text Info Box (excluding photo on left and edge margin on right)
+            int rx = (int) (w * 0.30);
+            int ry = (int) (h * 0.15);
+            int rw = (int) (w * 0.58);
+            int rh = (int) (h * 0.50);
+            if (rx + rw <= w && ry + rh <= h) {
+                BufferedImage infoBox = originalImage.getSubimage(rx, ry, rw, rh);
+                Tesseract tessEng = createTesseractRawInstance("eng", ITessAPI.TessPageSegMode.PSM_AUTO);
+                try {
+                    String t1 = tessEng.doOCR(infoBox);
+                    if (t1 != null) {
+                        for (String l : t1.split("\\r?\\n")) {
+                            if (!l.isBlank()) sectorLines.add(l.trim());
+                        }
+                    }
+                } catch (Exception ignored) {}
+                tessEng.setPageSegMode(ITessAPI.TessPageSegMode.PSM_SINGLE_BLOCK);
+                try {
+                    String t2 = tessEng.doOCR(infoBox);
+                    if (t2 != null) {
+                        for (String l : t2.split("\\r?\\n")) {
+                            if (!l.isBlank()) sectorLines.add(l.trim());
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+
+            // Sector B: Bottom ID Box
+            int idX = (int) (w * 0.18);
+            int idY = (int) (h * 0.65);
+            int idW = (int) (w * 0.64);
+            int idH = (int) (h * 0.25);
+            if (idX + idW <= w && idY + idH <= h) {
+                BufferedImage idBox = originalImage.getSubimage(idX, idY, idW, idH);
+                Tesseract tessId = createTesseractRawInstance("eng", ITessAPI.TessPageSegMode.PSM_SINGLE_BLOCK);
+                try {
+                    String t3 = tessId.doOCR(idBox);
+                    if (t3 != null) {
+                        for (String l : t3.split("\\r?\\n")) {
+                            if (!l.isBlank()) sectorLines.add(l.trim());
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+        }
+
+        // Merge blocks & lines across passes so no text region (especially bottom Aadhar/PAN/DL numbers) is missed
+        List<TextBlockDto> mergedBlocks = mergeBlockList(allBlocks);
+
+        // Sort merged blocks top-to-bottom (by line band), then left-to-right (by x)
+        mergedBlocks.sort((a, b) -> {
+            int centerA = a.getY() + (a.getHeight() / 2);
+            int centerB = b.getY() + (b.getHeight() / 2);
+            int tol = Math.max(16, (int) (Math.max(a.getHeight(), b.getHeight()) * 0.6));
+            if (Math.abs(centerA - centerB) <= tol) {
+                return Integer.compare(a.getX(), b.getX());
+            }
+            return Integer.compare(centerA, centerB);
+        });
+
+        // Build clean multi-line text from merged blocks
+        StringBuilder mergedText = new StringBuilder();
+        int lastCenterY = -1;
+        int lastHeight = 0;
+        double confSum = 0;
+        int lowConfCount = 0;
+
+        for (TextBlockDto b : mergedBlocks) {
+            int centerY = b.getY() + (b.getHeight() / 2);
+            int tol = Math.max(18, (int) (Math.max(b.getHeight(), lastHeight) * 0.65));
+            if (mergedText.length() > 0) {
+                if (lastCenterY >= 0 && Math.abs(centerY - lastCenterY) > tol) {
+                    mergedText.append("\n");
+                } else {
+                    mergedText.append(" ");
+                }
+            }
+            mergedText.append(b.getText());
+            lastCenterY = centerY;
+            lastHeight = b.getHeight();
+            confSum += b.getConfidence();
+            if (b.getConfidence() < ocrProperties.getLowConfidenceThreshold()) {
+                lowConfCount++;
+            }
+        }
+
+        // Also append any unique lines from pass raw texts and sector crops
+        Set<String> seenLines = new LinkedHashSet<>(Arrays.asList(mergedText.toString().split("\\r?\\n")));
+        for (String sLine : sectorLines) {
+            String trimmed = sLine.trim();
+            if (!trimmed.isEmpty()) {
+                seenLines.add(trimmed);
+            }
+        }
+        for (OcrPageDto p : allPasses) {
+            if (p.getText() == null) continue;
+            for (String line : p.getText().split("\\r?\\n")) {
+                String trimmed = line.trim();
+                if (!trimmed.isEmpty() && !seenLines.contains(trimmed)) {
+                    seenLines.add(trimmed);
+                }
+            }
+        }
+
+        String finalPageText = String.join("\n", seenLines).trim();
+        double finalConf = !mergedBlocks.isEmpty()
+                ? Math.round((confSum / mergedBlocks.size()) * 100.0) / 100.0
+                : Math.max(pass1.getConfidence(), Math.max(pass2.getConfidence(), pass3.getConfidence()));
+
+        if (lowConfCount > 0 && !mergedBlocks.isEmpty()) {
+            double ratio = (double) lowConfCount / mergedBlocks.size();
+            if (ratio > 0.35) {
+                warnings.add("Page " + pageNum + ": " + lowConfCount + " words have confidence below "
+                        + ocrProperties.getLowConfidenceThreshold() + "%");
+            }
+        }
+
+        OcrPageDto finalPage = new OcrPageDto();
+        finalPage.setPageNumber(pageNum);
+        finalPage.setText(finalPageText);
+        finalPage.setConfidence(finalConf);
+        finalPage.setBlocks(mergedBlocks);
+        return finalPage;
+    }
+
+    private void offsetBlocks(List<TextBlockDto> blocks, int offsetX, int offsetY) {
+        if (blocks == null) return;
+        for (TextBlockDto b : blocks) {
+            b.setX(b.getX() + offsetX);
+            b.setY(b.getY() + offsetY);
+        }
+    }
+
+    private List<TextBlockDto> mergeBlockList(List<TextBlockDto> candidates) {
+        List<TextBlockDto> result = new ArrayList<>();
+        if (candidates == null) return result;
+        for (TextBlockDto candidate : candidates) {
+            if (candidate == null || candidate.getText() == null || candidate.getText().isBlank()) continue;
+            // Ignore 0-confidence pure-symbol noise
+            if (candidate.getConfidence() < 15.0 && !candidate.getText().matches(".*[0-9].*")) {
+                continue;
+            }
+            int matchIdx = findOverlappingBlock(result, candidate);
+            if (matchIdx < 0) {
+                result.add(candidate);
+            } else {
+                TextBlockDto existing = result.get(matchIdx);
+                // Prefer higher confidence or numeric/alphanumeric token over garbled token
+                boolean candidateHasDigits = candidate.getText().matches(".*\\d{2,}.*");
+                boolean existingHasDigits = existing.getText().matches(".*\\d{2,}.*");
+                if ((candidateHasDigits && !existingHasDigits) || candidate.getConfidence() > existing.getConfidence() + 5.0) {
+                    result.set(matchIdx, candidate);
+                }
+            }
+        }
+        return result;
+    }
+
+    private List<TextBlockDto> mergeBlocks(List<TextBlockDto> b1, List<TextBlockDto> b2, List<TextBlockDto> b3) {
+        List<TextBlockDto> all = new ArrayList<>();
+        if (b1 != null) all.addAll(b1);
+        if (b2 != null) all.addAll(b2);
+        if (b3 != null) all.addAll(b3);
+        return mergeBlockList(all);
+    }
+
+    private int findOverlappingBlock(List<TextBlockDto> existingList, TextBlockDto candidate) {
+        int cx = candidate.getX() + (candidate.getWidth() / 2);
+        int cy = candidate.getY() + (candidate.getHeight() / 2);
+        for (int i = 0; i < existingList.size(); i++) {
+            TextBlockDto ex = existingList.get(i);
+            int exCx = ex.getX() + (ex.getWidth() / 2);
+            int exCy = ex.getY() + (ex.getHeight() / 2);
+            if (Math.abs(cx - exCx) < Math.max(25, Math.min(ex.getWidth(), candidate.getWidth()) / 2)
+                    && Math.abs(cy - exCy) < Math.max(18, Math.min(ex.getHeight(), candidate.getHeight()) / 2)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private OcrPageDto runSinglePass(Tesseract tesseract, BufferedImage image, int pageNum) {
         OcrPageDto pageDto = new OcrPageDto();
         pageDto.setPageNumber(pageNum);
 
@@ -167,7 +403,6 @@ public class TesseractOcrEngine implements OcrEngine {
             List<TextBlockDto> blocks = new ArrayList<>();
             StringBuilder textBuilder = new StringBuilder();
             double wordConfidenceSum = 0;
-            int lowConfidenceWordCount = 0;
 
             int lastCenterY = -1;
             int lastHeight = 0;
@@ -211,30 +446,24 @@ public class TesseractOcrEngine implements OcrEngine {
                 lastCenterY = centerY;
                 lastHeight = h;
                 lastX = x + w;
-
                 wordConfidenceSum += conf;
-
-                if (conf < ocrProperties.getLowConfidenceThreshold()) {
-                    lowConfidenceWordCount++;
-                }
             }
 
             int validWordCount = blocks.size();
             double pageConfidence = validWordCount > 0 ? (wordConfidenceSum / validWordCount) : 0.0;
             pageConfidence = Math.round(pageConfidence * 100.0) / 100.0;
 
-            if (lowConfidenceWordCount > 0 && validWordCount > 0) {
-                double lowConfRatio = (double) lowConfidenceWordCount / validWordCount;
-                if (lowConfRatio > 0.25) {
-                    warnings.add("Page " + pageNum + ": " + lowConfidenceWordCount + " words have confidence below "
-                            + ocrProperties.getLowConfidenceThreshold() + "%");
-                }
-            }
-
             String fullPageText = textBuilder.toString().trim();
-            if (fullPageText.isEmpty()) {
-                // Fallback to direct doOCR if words iterator produced empty string
-                fullPageText = tesseract.doOCR(image).trim();
+            try {
+                String directOcr = tesseract.doOCR(image);
+                if (directOcr != null && !directOcr.isBlank()) {
+                    if (fullPageText.isEmpty()) {
+                        fullPageText = directOcr.trim();
+                    } else {
+                        fullPageText = fullPageText + "\n" + directOcr.trim();
+                    }
+                }
+            } catch (Exception ignored) {
             }
 
             pageDto.setText(fullPageText);
@@ -245,6 +474,7 @@ public class TesseractOcrEngine implements OcrEngine {
             log.error("Failed to OCR page {}: {}", pageNum, e.getMessage(), e);
             pageDto.setText("");
             pageDto.setConfidence(0.0);
+            pageDto.setBlocks(new ArrayList<>());
             return pageDto;
         }
     }

@@ -8,7 +8,8 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
-import java.awt.image.RescaleOp;
+import java.awt.image.ConvolveOp;
+import java.awt.image.Kernel;
 
 @Component
 public class ImagePreProcessor {
@@ -16,11 +17,12 @@ public class ImagePreProcessor {
     private static final Logger log = LoggerFactory.getLogger(ImagePreProcessor.class);
 
     /**
-     * Preprocesses an image to maximize Tesseract OCR recognition accuracy:
-     * 1. Rescales low-resolution images
-     * 2. Converts to Grayscale
-     * 3. Enhances Contrast
-     * 4. Applies Adaptive/Otsu Thresholding
+     * Preprocesses an image for Tesseract 5 LSTM OCR:
+     * 1. Upscale low-resolution images (up to 4x with bicubic interpolation) so small web screenshots are crisp.
+     * 2. Add a clean white border margin (24px) so text near edges is never clipped by page segmentation.
+     * 3. Convert to 8-bit grayscale (preserving anti-aliased strokes needed by LSTM neural networks;
+     *    avoids destructive 1-bit global Otsu thresholding on shadowed/camera ID card photos).
+     * 4. Apply dynamic histogram contrast normalization and mild unsharp-mask sharpening.
      */
     public BufferedImage preprocess(BufferedImage original) {
         if (original == null) {
@@ -28,21 +30,33 @@ public class ImagePreProcessor {
         }
 
         try {
-            // Step 1: Upscale small images if width or height < 1200
-            BufferedImage scaled = upscaleIfSmall(original, 1500);
+            // Step 1: Upscale small images (target min dimension 1400px, up to 4x scale)
+            BufferedImage scaled = upscaleIfSmall(original, 1400);
 
-            // Step 2: Convert to Grayscale
-            BufferedImage grayscale = toGrayscale(scaled);
+            // Step 2: Add white margin padding around image
+            BufferedImage padded = addWhiteMargin(scaled, 24);
 
-            // Step 3: Contrast Enhancement
-            BufferedImage contrast = enhanceContrast(grayscale);
+            // Step 3: Convert to 8-bit Grayscale
+            BufferedImage grayscale = toGrayscale(padded);
 
-            // Step 4: Otsu Binarization
-            return applyOtsuThreshold(contrast);
+            // Step 4: Normalize histogram contrast smoothly
+            BufferedImage normalized = normalizeContrast(grayscale);
+
+            // Step 5: Mild sharpening kernel to make text strokes crisp
+            return sharpen(normalized);
         } catch (Exception e) {
             log.warn("Image pre-processing failed, falling back to original image: {}", e.getMessage());
             return original;
         }
+    }
+
+    /**
+     * Also provides a clean upscaled RGB image (without grayscale/sharpening) for multi-pass OCR fallback.
+     */
+    public BufferedImage upscaleOnly(BufferedImage original) {
+        if (original == null) return null;
+        BufferedImage scaled = upscaleIfSmall(original, 1400);
+        return addWhiteMargin(scaled, 24);
     }
 
     private BufferedImage upscaleIfSmall(BufferedImage image, int targetMinDimension) {
@@ -55,12 +69,12 @@ public class ImagePreProcessor {
         }
 
         double factor = (double) targetMinDimension / min;
-        if (factor > 3.0) {
-            factor = 3.0; // limit scale factor to avoid excessive memory usage
+        if (factor > 4.0) {
+            factor = 4.0;
         }
 
-        int newW = (int) (w * factor);
-        int newH = (int) (h * factor);
+        int newW = (int) Math.round(w * factor);
+        int newH = (int) Math.round(h * factor);
 
         BufferedImage resized = new BufferedImage(newW, newH, BufferedImage.TYPE_INT_RGB);
         Graphics2D g2d = resized.createGraphics();
@@ -72,6 +86,18 @@ public class ImagePreProcessor {
         return resized;
     }
 
+    private BufferedImage addWhiteMargin(BufferedImage image, int margin) {
+        int newW = image.getWidth() + (margin * 2);
+        int newH = image.getHeight() + (margin * 2);
+        BufferedImage padded = new BufferedImage(newW, newH, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g2d = padded.createGraphics();
+        g2d.setColor(Color.WHITE);
+        g2d.fillRect(0, 0, newW, newH);
+        g2d.drawImage(image, margin, margin, null);
+        g2d.dispose();
+        return padded;
+    }
+
     private BufferedImage toGrayscale(BufferedImage image) {
         BufferedImage gray = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_BYTE_GRAY);
         Graphics2D g2d = gray.createGraphics();
@@ -80,69 +106,72 @@ public class ImagePreProcessor {
         return gray;
     }
 
-    private BufferedImage enhanceContrast(BufferedImage grayImage) {
-        // Rescale contrast using a contrast factor
-        RescaleOp rescaleOp = new RescaleOp(1.25f, -15.0f, null);
-        BufferedImage dest = new BufferedImage(grayImage.getWidth(), grayImage.getHeight(), BufferedImage.TYPE_BYTE_GRAY);
-        rescaleOp.filter(grayImage, dest);
-        return dest;
-    }
-
-    private BufferedImage applyOtsuThreshold(BufferedImage grayImage) {
+    private BufferedImage normalizeContrast(BufferedImage grayImage) {
         int width = grayImage.getWidth();
         int height = grayImage.getHeight();
         int[] histogram = new int[256];
+        int totalPixels = width * height;
 
-        // Compute histogram
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
-                int rgb = grayImage.getRGB(x, y) & 0xFF;
-                histogram[rgb]++;
+                int lum = grayImage.getRaster().getSample(x, y, 0);
+                histogram[lum]++;
             }
         }
 
-        // Otsu's thresholding
-        int total = width * height;
-        float sum = 0;
+        // Find 2nd and 98th percentile intensity to stretch contrast without clipping strokes
+        int lowCut = (int) (totalPixels * 0.02);
+        int highCut = (int) (totalPixels * 0.98);
+
+        int minLum = 0;
+        int count = 0;
         for (int i = 0; i < 256; i++) {
-            sum += i * histogram[i];
-        }
-
-        float sumB = 0;
-        int wB = 0;
-        float varMax = 0;
-        int threshold = 128;
-
-        for (int i = 0; i < 256; i++) {
-            wB += histogram[i];
-            if (wB == 0) continue;
-            int wF = total - wB;
-            if (wF == 0) break;
-
-            sumB += (float) (i * histogram[i]);
-            float mB = sumB / wB;
-            float mF = (sum - sumB) / wF;
-
-            float varBetween = (float) wB * (float) wF * (mB - mF) * (mB - mF);
-            if (varBetween > varMax) {
-                varMax = varBetween;
-                threshold = i;
+            count += histogram[i];
+            if (count >= lowCut) {
+                minLum = i;
+                break;
             }
         }
 
-        // Apply threshold
-        BufferedImage binary = new BufferedImage(width, height, BufferedImage.TYPE_BYTE_BINARY);
+        int maxLum = 255;
+        count = 0;
+        for (int i = 255; i >= 0; i--) {
+            count += histogram[i];
+            if (count >= (totalPixels - highCut)) {
+                maxLum = i;
+                break;
+            }
+        }
+
+        if (maxLum - minLum < 20) {
+            return grayImage;
+        }
+
+        BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_BYTE_GRAY);
+        float scale = 255.0f / (maxLum - minLum);
+
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
-                int pixel = grayImage.getRGB(x, y) & 0xFF;
-                if (pixel > threshold) {
-                    binary.setRGB(x, y, Color.WHITE.getRGB());
-                } else {
-                    binary.setRGB(x, y, Color.BLACK.getRGB());
-                }
+                int lum = grayImage.getRaster().getSample(x, y, 0);
+                int stretched = Math.round((lum - minLum) * scale);
+                if (stretched < 0) stretched = 0;
+                if (stretched > 255) stretched = 255;
+                out.getRaster().setSample(x, y, 0, stretched);
             }
         }
-        return binary;
+        return out;
+    }
+
+    private BufferedImage sharpen(BufferedImage image) {
+        float[] matrix = {
+                 0.0f, -0.5f,  0.0f,
+                -0.5f,  3.0f, -0.5f,
+                 0.0f, -0.5f,  0.0f
+        };
+        Kernel kernel = new Kernel(3, 3, matrix);
+        ConvolveOp op = new ConvolveOp(kernel, ConvolveOp.EDGE_NO_OP, null);
+        BufferedImage dest = new BufferedImage(image.getWidth(), image.getHeight(), image.getType());
+        op.filter(image, dest);
+        return dest;
     }
 }
-

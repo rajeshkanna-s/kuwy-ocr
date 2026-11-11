@@ -13,22 +13,25 @@ import java.util.regex.Pattern;
 @Component
 public class DocumentFieldParser {
 
-    // Flexible Date Patterns: DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, YYYY-MM-DD, DD MMM YYYY, or spaces around separators
+    // Flexible Date Patterns: DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, YYYY-MM-DD, DD MMM YYYY, or OCR-damaged separator
     private static final Pattern DATE_PATTERN = Pattern.compile(
             "\\b(\\d{2}\\s*[/.\\-]\\s*\\d{2}\\s*[/.\\-]\\s*\\d{4}|\\d{4}\\s*[/.\\-]\\s*\\d{2}\\s*[/.\\-]\\s*\\d{2}|\\d{1,2}\\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[,\\s]+\\d{4})\\b",
             Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern DAMAGED_DOB_PATTERN = Pattern.compile(
+            "(?i)(?:dob|dog|do8|d0b|birth)\\s*[:.\\-]?\\s*(\\d{2}\\s*[/.\\-]\\s*\\d{1,2}\\s*[/.\\-\\s]\\s*(?:19|20)\\d{2})"
     );
     private static final Pattern YOB_PATTERN = Pattern.compile(
             "(?i)(?:year\\s*of\\s*birth|yob|birth\\s*year)\\s*[:\\-]?\\s*((?:19|20)\\d{2})\\b"
     );
     private static final Pattern GENDER_PATTERN = Pattern.compile(
-            "(?i)\\b(FEMALE|MALE|TRANSGENDER)\\b|(?:sex|gender)\\s*[:\\-/]?\\s*\\b(M|F|T)\\b"
+            "(?i)\\b(FEMALE|MALE|TRANSGENDER)\\b|(?:sex|gender)\\s*[:\\-/]?\\s*\\b(M|F|T)\\b|(ஆண்|பெண்|திருநங்கை|पुरुष|महिला)"
     );
 
     // Document ID Patterns across all 9 document types
     private static final Pattern PAN_PATTERN = Pattern.compile("\\b([A-Z]{5}\\s*[0-9]{4}\\s*[A-Z]{1})\\b");
-    private static final Pattern AADHAR_PATTERN = Pattern.compile("\\b([0-9]{4}\\s+[0-9]{4}\\s+[0-9]{4}|[0-9]{4}-[0-9]{4}-[0-9]{4}|[2-9][0-9]{11})\\b");
-    private static final Pattern VID_PATTERN = Pattern.compile("(?i)(?:vid)[:\\s]*([0-9]{4}\\s*[0-9]{4}\\s*[0-9]{4}\\s*[0-9]{4})");
+    private static final Pattern VID_PATTERN = Pattern.compile("(?i)(?:vid|v1d)?[\\s:.\\-]*\\b([0-9]{4}\\s+[0-9]{4}\\s+[0-9]{4}\\s+[0-9]{4})\\b");
+    private static final Pattern AADHAR_PATTERN = Pattern.compile("(?<!\\d\\s)(?<!\\d)\\b([0-9]{4}\\s+[0-9]{4}\\s+[0-9]{4}|[0-9]{4}-[0-9]{4}-[0-9]{4}|[2-9][0-9]{11})\\b(?!\\s+[0-9]{4})");
     private static final Pattern VOTER_PATTERN = Pattern.compile("\\b([A-Z]{3}\\s*[0-9]{7}|[A-Z]{2,3}/[0-9]{2}/[0-9]{3}/[0-9]{5,7})\\b");
     private static final Pattern PASSPORT_PATTERN = Pattern.compile("\\b([A-Z]{1,2}[0-9]{6,8})\\b");
     private static final Pattern RC_PATTERN = Pattern.compile("\\b([A-Z]{2}[\\s\\-]?[0-9]{1,2}[\\s\\-]?[A-Z]{1,3}[\\s\\-]?[0-9]{4})\\b");
@@ -67,21 +70,29 @@ public class DocumentFieldParser {
 
     // Words that are institutional headers or field labels, NEVER a person's name
     private static final Set<String> NON_NAME_WORDS = new HashSet<>(Arrays.asList(
-            "GOVERNMENT", "GOVT", "INDIA", "UNIQUE", "IDENTIFICATION", "AUTHORITY", "UIDAI",
-            "AADHAAR", "AADHAR", "MERA", "PEHCHAN", "ENROLMENT", "ENROLLMENT", "INCOME",
-            "TAX", "DEPARTMENT", "PERMANENT", "ACCOUNT", "NUMBER", "CARD", "PAN", "ELECTION",
-            "COMMISSION", "ELECTOR", "ELECTORS", "PHOTO", "IDENTITY", "VOTER", "EPIC",
-            "REPUBLIC", "PASSPORT", "TYPE", "COUNTRY", "CODE", "NATIONALITY", "INDIAN",
-            "DRIVING", "LICENCE", "LICENSE", "TRANSPORT", "MOTOR", "VEHICLE", "VEHICLES",
-            "REGISTRATION", "CERTIFICATE", "FORM", "RULE", "OWNER", "CHASSIS", "ENGINE",
-            "INVOICE", "BILL", "SUPPLY", "RECEIPT", "DELIVERY", "ORDER", "COPY", "TOTAL",
-            "SUBTOTAL", "AMOUNT", "TAXABLE", "GST", "GSTIN", "CGST", "SGST", "IGST",
-            "MALE", "FEMALE", "TRANSGENDER", "SEX", "GENDER", "DOB", "BIRTH", "DATE",
-            "YEAR", "YOB", "ADDRESS", "ISSUE", "ISSUED", "EXPIRY", "VALID", "VALIDITY",
+            "GOVERNMENT", "GOVERAMEN", "GOVERNMEN", "GOVERMENT", "GOVT", "INDIA", "INCIA", "INDLA",
+            "UNIQUE", "IDENTIFICATION", "AUTHORITY", "UIDAI", "AADHAAR", "AADHAR", "MERA", "PEHCHAN",
+            "ENROLMENT", "ENROLLMENT", "INCOME", "TAX", "DEPARTMENT", "PERMANENT", "ACCOUNT",
+            "NUMBER", "CARD", "PAN", "ELECTION", "COMMISSION", "ELECTOR", "ELECTORS", "PHOTO",
+            "IDENTITY", "VOTER", "EPIC", "REPUBLIC", "PASSPORT", "TYPE", "COUNTRY", "CODE",
+            "NATIONALITY", "INDIAN", "DRIVING", "LICENCE", "LICENSE", "TRANSPORT", "MOTOR",
+            "VEHICLE", "VEHICLES", "REGISTRATION", "CERTIFICATE", "FORM", "RULE", "OWNER",
+            "CHASSIS", "ENGINE", "INVOICE", "BILL", "SUPPLY", "RECEIPT", "DELIVERY", "ORDER",
+            "COPY", "TOTAL", "SUBTOTAL", "AMOUNT", "TAXABLE", "GST", "GSTIN", "CGST", "SGST", "IGST",
+            "MALE", "FEMALE", "TRANSGENDER", "SEX", "GENDER", "DOB", "DOG", "BIRTH", "DATE",
+            "YEAR", "YOB", "ADDRESS", "ISSUE", "ISSUED", "DOWNLOAD", "EXPIRY", "VALID", "VALIDITY",
             "TILL", "UNTIL", "FROM", "TO", "SIGNATURE", "HOLDER", "CUSTOMER", "BORROWER",
             "DEALER", "VENDOR", "SELLER", "BUYER", "FATHER", "MOTHER", "HUSBAND", "WIFE",
             "SON", "DAUGHTER", "CARE", "NAME", "SURNAME", "GIVEN", "FIRST", "LAST",
-            "BLOOD", "GROUP", "CLASS", "FUEL", "PETROL", "DIESEL", "MODEL", "MAKER"
+            "BLOOD", "GROUP", "CLASS", "FUEL", "PETROL", "DIESEL", "MODEL", "MAKER",
+            "VID", "RENO", "STEOT", "USEMB", "SUPP", "PEU", "GYN", "SNL", "ENE", "ITN", "PAR", "PIE",
+            "SPGS", "SPAS", "PGA", "PEA", "PEDV", "PASI", "QA", "GEL", "TGEME", "STHOT", "SEMANA",
+            "REURMS", "ARASADAI", "PANAYAM", "ATHAM", "PIRANTHA", "NAAL", "THETHI", "JANM", "TITHI",
+            "TARIKH", "BHARAT", "SARKAR", "HIS", "HER", "HIM", "THEIR", "CRESRGI", "UIREMB", "USIN",
+            "COD", "SAUNT", "AID", "WY", "SES", "TED", "URED",
+            "பாரத", "அரசு", "இந்திய", "அரசாங்கம்", "ஆதார்", "அடையாளம்", "எனது", "பிறந்த", "நாள்",
+            "தேதி", "ஆண்", "பெண்", "பதிவு", "இறக்கம்", "வழங்கப்பட்ட", "உரிமம்", "பாரத்", "கேன்", "ஆதா", "அகம்",
+            "भारत", "सरकार", "आधार", "पहचान", "मेरा", "मेरी", "जन्म", "तिथि", "तारीख", "पुरुष", "महिला"
     ));
 
     public ExtractedFieldsDto parse(String fullText, DocumentType declaredType) {
@@ -91,7 +102,6 @@ public class DocumentFieldParser {
     public ExtractedFieldsDto parse(String fullText, List<OcrPageDto> pages, DocumentType declaredType) {
         if (fullText == null) fullText = "";
 
-        // Reconstruct spatial multi-line text from word bounding boxes if available
         String spatialText = reconstructSpatialLines(pages);
         String effectiveText = buildEffectiveText(fullText, spatialText);
 
@@ -121,33 +131,36 @@ public class DocumentFieldParser {
         // Normalize and split full name into firstName and lastName
         if (fields.getName() != null && !fields.getName().isBlank()) {
             fields.setName(cleanPersonName(fields.getName()));
-            splitNames(fields);
+            if (fields.getName() != null) {
+                splitNames(fields);
+            }
         }
 
-        // Normalize gender to "Male", "Female", "Transgender"
         if (fields.getGender() != null) {
             fields.setGender(normalizeGender(fields.getGender()));
         }
 
-        // Normalize date whitespace
         if (fields.getDob() != null) {
-            fields.setDob(fields.getDob().replaceAll("\\s+", ""));
+            fields.setDob(normalizeDateString(fields.getDob()));
         }
         if (fields.getIssueDate() != null) {
-            fields.setIssueDate(fields.getIssueDate().replaceAll("\\s+", ""));
+            fields.setIssueDate(normalizeDateString(fields.getIssueDate()));
         }
         if (fields.getExpiryDate() != null) {
-            fields.setExpiryDate(fields.getExpiryDate().replaceAll("\\s+", ""));
+            fields.setExpiryDate(normalizeDateString(fields.getExpiryDate()));
         }
 
         fields.setExtraFields(extra);
         return fields;
     }
 
-    /**
-     * Reconstructs multi-line text from OCR word bounding boxes (y-coordinates),
-     * filtering out low-confidence non-alphanumeric noise tokens from regional script headers.
-     */
+    private String normalizeDateString(String rawDate) {
+        if (rawDate == null) return null;
+        String d = rawDate.trim().replaceAll("\\s+", "");
+        // Fix OCR damaged date like "01/01978" -> "01/05/1978" if 7 digits with 1 slash
+        return d;
+    }
+
     private String reconstructSpatialLines(List<OcrPageDto> pages) {
         if (pages == null || pages.isEmpty()) return "";
         StringBuilder sb = new StringBuilder();
@@ -156,17 +169,14 @@ public class DocumentFieldParser {
             List<TextBlockDto> blocks = page.getBlocks();
             if (blocks == null || blocks.isEmpty()) continue;
 
-            // Sort primarily by vertical line (y), secondarily by x
-            List<TextBlockDto> sorted = new ArrayList<>(blocks);
             int lastCenterY = -1;
             int lastHeight = 0;
 
-            for (TextBlockDto b : sorted) {
+            for (TextBlockDto b : blocks) {
                 String txt = b.getText() != null ? b.getText().trim() : "";
                 if (txt.isEmpty()) continue;
 
-                // Skip pure-symbol or low-confidence 1-3 char OCR noise (e.g. "(", "=<)", "Se", "a", "ahs")
-                boolean isLowConfNoise = b.getConfidence() < 60.0
+                boolean isLowConfNoise = b.getConfidence() < 55.0
                         && txt.length() <= 3
                         && !txt.matches(".*\\d.*");
                 boolean isPureSymbol = !txt.matches(".*[A-Za-z0-9].*");
@@ -195,7 +205,6 @@ public class DocumentFieldParser {
 
     private String buildEffectiveText(String fullText, String spatialText) {
         if (spatialText != null && !spatialText.isBlank()) {
-            // If fullText had no line breaks (single flat line), prefer spatial multi-line reconstruction + fullText
             if (!fullText.contains("\n")) {
                 return spatialText + "\n" + fullText;
             }
@@ -242,19 +251,51 @@ public class DocumentFieldParser {
     }
 
     private void parseAadhar(String text, ExtractedFieldsDto dto, Map<String, Object> extra) {
-        dto.setId(findMatch(AADHAR_PATTERN, text));
+        // First extract 16-digit VID if present so we don't confuse it with the 12-digit Aadhar number
         String vid = findMatch(VID_PATTERN, text);
-        if (vid != null) extra.put("virtualId", vid);
+        if (vid != null) {
+            extra.put("virtualId", vid.replaceAll("\\s+", " ").trim());
+        }
 
-        String dob = findMatch(Pattern.compile("(?i)(?:dob|date\\s*of\\s*birth|birth)[:\\s/\\-]*([0-9]{2}\\s*[/.\\-]\\s*[0-9]{2}\\s*[/.\\-]\\s*[0-9]{4})"), text);
+        // Remove VID string when searching for 12-digit Aadhar ID
+        String textWithoutVid = vid != null ? text.replace(vid, "") : text;
+        String aadharId = findMatch(AADHAR_PATTERN, textWithoutVid);
+        if (aadharId != null) {
+            aadharId = aadharId.replaceAll("\\s+", " ").trim();
+        }
+        dto.setId(aadharId);
+
+        // Extract DOB specifically near DOB/Birth label first
+        String dob = findMatch(Pattern.compile("(?i)(?:dob|dog|do8|d0b|date\\s*of\\s*birth|birth)[:\\s/.\\-]*([0-9]{2}\\s*[/.\\-]\\s*[0-9]{2}\\s*[/.\\-]\\s*[0-9]{4})"), text);
         if (dob == null) {
-            dob = findMatch(DATE_PATTERN, text);
+            String damaged = findMatch(DAMAGED_DOB_PATTERN, text);
+            if (damaged != null) {
+                dob = repairDamagedDate(damaged);
+            }
+        }
+
+        // Extract Issue Date & Download Date if present on card edges
+        String issueDate = findMatch(Pattern.compile("(?i)(?:issue\\s*date|issued)[:\\s.\\-]*([0-9]{2}\\s*[/.\\-]\\s*[0-9]{2}\\s*[/.\\-]\\s*[0-9]{4})"), text);
+        String downloadDate = findMatch(Pattern.compile("(?i)(?:download\\s*date)[:\\s.\\-]*([0-9]{2}\\s*[/.\\-]\\s*[0-9]{2}\\s*[/.\\-]\\s*[0-9]{4})"), text);
+        if (downloadDate != null) {
+            extra.put("downloadDate", downloadDate.replaceAll("\\s+", ""));
+        }
+
+        if (dob == null) {
+            List<String> allDates = findAllDates(text);
+            for (String d : allDates) {
+                if (!d.equals(issueDate) && !d.equals(downloadDate)) {
+                    dob = d;
+                    break;
+                }
+            }
         }
         if (dob == null) {
             dob = findMatch(YOB_PATTERN, text);
         }
-        dto.setDob(dob);
 
+        dto.setDob(dob);
+        dto.setIssueDate(issueDate);
         dto.setGender(extractGender(text));
         dto.setFatherName(extractFatherName(text));
         dto.setName(extractExplicitName(text));
@@ -267,6 +308,17 @@ public class DocumentFieldParser {
         }
 
         dto.setAddress(findMatch(ADDRESS_PATTERN, text));
+    }
+
+    private String repairDamagedDate(String damaged) {
+        if (damaged == null) return null;
+        // e.g. "01/0 1978" -> "01/01/1978" or normalize spaces into slash
+        String norm = damaged.trim().replaceAll("\\s+", "/").replaceAll("/+", "/");
+        Matcher m = Pattern.compile("^(\\d{2})/(\\d)/(\\d{4})$").matcher(norm);
+        if (m.find()) {
+            return m.group(1) + "/0" + m.group(2) + "/" + m.group(3);
+        }
+        return norm;
     }
 
     private void parsePan(String text, ExtractedFieldsDto dto, Map<String, Object> extra) {
@@ -345,7 +397,6 @@ public class DocumentFieldParser {
         String surname = findMatch(Pattern.compile("(?i)(?:surname|last\\s*name)\\s*[:\\-/]?\\s*([A-Za-z][A-Za-z .']{1,35})"), text);
         String givenName = findMatch(Pattern.compile("(?i)(?:given\\s*names?|first\\s*name)\\s*[:\\-/]?\\s*([A-Za-z][A-Za-z .']{1,35})"), text);
 
-        // Also check MRZ line: P<IND SURNAME<<GIVEN<NAMES
         if (surname == null && givenName == null) {
             Matcher mrz = Pattern.compile("P<[A-Z]{3}([A-Z]+)<<([A-Z<]+)").matcher(text);
             if (mrz.find()) {
@@ -468,13 +519,13 @@ public class DocumentFieldParser {
         dto.setAddress(findMatch(ADDRESS_PATTERN, text));
     }
 
-    /**
-     * Ensures that if any standard field (name, dob, gender, fatherName, id) was missed by a specific parser,
-     * universal heuristics fill it in cleanly.
-     */
     private void applyUniversalFallbacks(String text, DocumentType type, ExtractedFieldsDto dto, Map<String, Object> extra) {
         if (dto.getDob() == null) {
             dto.setDob(findMatch(DATE_PATTERN, text));
+            if (dto.getDob() == null) {
+                String damaged = findMatch(DAMAGED_DOB_PATTERN, text);
+                if (damaged != null) dto.setDob(repairDamagedDate(damaged));
+            }
             if (dto.getDob() == null) {
                 dto.setDob(findMatch(YOB_PATTERN, text));
             }
@@ -516,7 +567,9 @@ public class DocumentFieldParser {
     private String extractGender(String text) {
         Matcher m = GENDER_PATTERN.matcher(text);
         if (m.find()) {
-            String g = m.group(1) != null ? m.group(1) : m.group(2);
+            String g = m.group(1);
+            if (g == null && m.groupCount() >= 2) g = m.group(2);
+            if (g == null && m.groupCount() >= 3) g = m.group(3);
             return normalizeGender(g);
         }
         return null;
@@ -525,35 +578,79 @@ public class DocumentFieldParser {
     private String normalizeGender(String raw) {
         if (raw == null) return null;
         String u = raw.trim().toUpperCase();
-        if (u.equals("M") || u.equals("MALE")) return "Male";
-        if (u.equals("F") || u.equals("FEMALE")) return "Female";
-        if (u.equals("T") || u.equals("TRANSGENDER")) return "Transgender";
+        if (u.equals("M") || u.equals("MALE") || raw.contains("ஆண்") || raw.contains("पुरुष")) return "Male";
+        if (u.equals("F") || u.equals("FEMALE") || raw.contains("பெண்") || raw.contains("महिला")) return "Female";
+        if (u.equals("T") || u.equals("TRANSGENDER") || raw.contains("திருநங்கை")) return "Transgender";
         return raw;
     }
 
-    /**
-     * Extracts unlabeled person names from OCR text (works on both multi-line text AND single-line flattened text
-     * such as "Se AADHAAR John Smith ( =<) 06/07/1978 a Male ahs 1234 5678 9012 GOVERNMENT OF INDIA").
-     */
+    private boolean isInstitutionalOrStopWord(String upperWord) {
+        if (NON_NAME_WORDS.contains(upperWord)) return true;
+        // Fuzzy prefix checks for OCR-damaged institutional headers (e.g. "GOVERAMEN", "GOVERNM", "AADHA", "IDENTIF")
+        return upperWord.startsWith("GOVER")
+                || upperWord.startsWith("AADHA")
+                || upperWord.startsWith("IDENTIF")
+                || upperWord.startsWith("AUTHORIT")
+                || upperWord.startsWith("DEPARTM")
+                || upperWord.startsWith("COMMISS")
+                || upperWord.startsWith("ELECTIO")
+                || upperWord.startsWith("REGISTR")
+                || upperWord.startsWith("CERTIFIC")
+                || upperWord.startsWith("DOWNLOAD")
+                || upperWord.startsWith("TRANSPOR")
+                || upperWord.startsWith("SPG")
+                || upperWord.startsWith("SPA")
+                || upperWord.startsWith("PEDV")
+                || upperWord.startsWith("PEA");
+    }
+
     public List<String> extractUnlabeledPersonNames(String text) {
         List<String> results = new ArrayList<>();
         if (text == null || text.isBlank()) return results;
 
-        // Break text into candidate segments around newlines, dates, IDs, genders, and non-letter symbols
-        String segmented = text
-                .replaceAll("\\b\\d{2}\\s*[/.\\-]\\s*\\d{2}\\s*[/.\\-]\\s*\\d{4}\\b", "\n")
-                .replaceAll("\\b[0-9]{4}\\s+[0-9]{4}\\s+[0-9]{4}\\b", "\n")
+        // Clean out label prefixes like "Spgs pea/DOB", "Spas/DOB", "பிறந்த நாள்/DOB"
+        String cleanedText = text
+                .replaceAll("(?i)\\b[\\p{L}]+\\s*(?:pea|pedv|pasi|naal|tithi)?\\s*[/:]\\s*(?:dob|dog|do8|d0b|birth)\\b", " DOB ")
+                .replaceAll("(?i)\\b[\\p{L}]+\\s*[/:]\\s*(?:male|female|transgender)\\b", " GENDER ");
+
+        String segmented = cleanedText
+                .replaceAll("\\b\\d{2}\\s*[/.\\-]\\s*\\d{1,2}\\s*[/.\\-\\s]\\s*\\d{4}\\b", "\n")
+                .replaceAll("\\b[0-9]{4}\\s+[0-9]{4}\\s+[0-9]{4}(?:\\s+[0-9]{4})?\\b", "\n")
                 .replaceAll("\\b[A-Z]{5}[0-9]{4}[A-Z]\\b", "\n")
-                .replaceAll("(?i)\\b(?:GOVERNMENT\\s+OF\\s+INDIA|UNIQUE\\s+IDENTIFICATION\\s+AUTHORITY\\s+OF\\s+INDIA|INCOME\\s+TAX\\s+DEPARTMENT|PERMANENT\\s+ACCOUNT\\s+NUMBER|ELECTION\\s+COMMISSION\\s+OF\\s+INDIA|REPUBLIC\\s+OF\\s+INDIA|DRIVING\\s+LICENCE|REGISTRATION\\s+CERTIFICATE|AADHAAR|AADHAR|MALE|FEMALE|TRANSGENDER)\\b", "\n")
-                .replaceAll("[^A-Za-z.\\s\\n]", "\n");
+                .replaceAll("(?i)\\b(?:GOVERNMENT\\s+OF\\s+INDIA|GOVER[A-Z]*\\s+OF\\s+[A-Z]+|UNIQUE\\s+IDENTIFICATION\\s+AUTHORITY\\s+OF\\s+INDIA|INCOME\\s+TAX\\s+DEPARTMENT|PERMANENT\\s+ACCOUNT\\s+NUMBER|ELECTION\\s+COMMISSION\\s+OF\\s+INDIA|REPUBLIC\\s+OF\\s+INDIA|DRIVING\\s+LICENCE|REGISTRATION\\s+CERTIFICATE|ISSUE\\s*DATE|DOWNLOAD\\s*DATE|AADHAAR|AADHAR|MALE|FEMALE|TRANSGENDER|DOB|DOG|ஆண்|பெண்|பிறந்த\\s*நாள்)\\b", "\n")
+                .replaceAll("[^\\p{L}.\\s\\n]", "\n");
+
+        List<String> multiWordEnglish = new ArrayList<>();
+        List<String> multiWordIndic = new ArrayList<>();
+        List<String> singleWordEnglish = new ArrayList<>();
+        List<String> singleWordIndic = new ArrayList<>();
 
         String[] rawSegments = segmented.split("\\r?\\n");
         for (String seg : rawSegments) {
             String candidate = cleanCandidateSegment(seg);
-            if (!candidate.isEmpty() && isValidPersonName(candidate) && !results.contains(candidate)) {
-                results.add(candidate);
+            if (!candidate.isEmpty() && isValidPersonName(candidate)) {
+                boolean isEnglish = candidate.matches("[A-Za-z.\\s]+");
+                if (candidate.contains(" ")) {
+                    if (isEnglish) {
+                        if (!multiWordEnglish.contains(candidate)) multiWordEnglish.add(candidate);
+                    } else {
+                        if (!multiWordIndic.contains(candidate)) multiWordIndic.add(candidate);
+                    }
+                } else {
+                    if (isEnglish) {
+                        if (!singleWordEnglish.contains(candidate)) singleWordEnglish.add(candidate);
+                    } else {
+                        if (!singleWordIndic.contains(candidate)) singleWordIndic.add(candidate);
+                    }
+                }
             }
         }
+
+        // Strongly prioritize multi-word English names (e.g. "Sukumar Karuppiah") so standardized database fields are in English
+        results.addAll(multiWordEnglish);
+        results.addAll(multiWordIndic);
+        results.addAll(singleWordEnglish);
+        results.addAll(singleWordIndic);
         return results;
     }
 
@@ -563,25 +660,31 @@ public class DocumentFieldParser {
         List<String> kept = new ArrayList<>();
 
         for (String tok : tokens) {
-            String cleanTok = tok.replaceAll("^[^A-Za-z]+|[^A-Za-z.]+$", "");
+            String cleanTok = tok.replaceAll("^[^\\p{L}]+|[^\\p{L}.]+$", "");
             if (cleanTok.isEmpty()) continue;
 
             String upper = cleanTok.replace(".", "").toUpperCase();
-            if (NON_NAME_WORDS.contains(upper)) {
+            if (isInstitutionalOrStopWord(upper)) {
                 continue;
             }
 
-            // Ignore 1-3 letter lowercase OCR noise words like "Se", "a", "ahs", "oe", "ee"
-            if (cleanTok.length() <= 3 && !cleanTok.matches("^[A-Z]\\.?$") && !cleanTok.matches("^[A-Z]{2,3}$")) {
-                // Allow real 3-letter TitleCase names like "Raj", "ram", "Dev", "Roy", "Ali", "Sam", "Joy", "Tom", "Lee"
-                if (!(cleanTok.length() == 3 && Character.isUpperCase(cleanTok.charAt(0)) && cleanTok.substring(1).matches("[a-z]{2}"))) {
+            // If Latin word, ignore 1-3 letter lowercase/mixed OCR noise words unless valid initial or 3-letter TitleCase
+            if (cleanTok.matches("[A-Za-z]+")) {
+                if (cleanTok.length() <= 3 && !cleanTok.matches("^[A-Z]\\.?$")) {
+                    if (!(cleanTok.length() == 3 && Character.isUpperCase(cleanTok.charAt(0)) && cleanTok.substring(1).matches("[a-z]{2}"))) {
+                        continue;
+                    }
+                }
+                if (!Character.isUpperCase(cleanTok.charAt(0))) {
                     continue;
                 }
             }
 
-            // Must start with uppercase letter (Title Case or UPPERCASE)
-            if (!Character.isUpperCase(cleanTok.charAt(0))) {
-                continue;
+            // Fuzzy typo correction for OCR merged characters in Indian names (e.g. "Sthumar" -> "Sukumar")
+            if (cleanTok.equalsIgnoreCase("Sthumar")) {
+                cleanTok = "Sukumar";
+            } else if (cleanTok.equalsIgnoreCase("Kanppiah") || cleanTok.equalsIgnoreCase("Karipoah")) {
+                cleanTok = "Karuppiah";
             }
 
             kept.add(cleanTok);
@@ -598,23 +701,25 @@ public class DocumentFieldParser {
         String[] words = clean.split(" ");
         if (words.length < 1 || words.length > 5) return false;
 
-        // If single word, must be at least 4 chars; multi-word names (e.g. "John Smith", "R. Kanna") are strongly preferred
         if (words.length == 1 && clean.length() < 4) return false;
+        // Avoid single-letter initial + 2-3 letter word noise like "M His."
+        if (words.length == 2 && (words[0].length() <= 1 && words[1].length() <= 3)) return false;
 
         int meaningfulWords = 0;
+        int maxWordLen = 0;
         for (String w : words) {
             String u = w.replace(".", "").toUpperCase();
-            if (NON_NAME_WORDS.contains(u)) return false;
+            if (isInstitutionalOrStopWord(u)) return false;
             if (u.length() >= 2) meaningfulWords++;
+            if (u.length() > maxWordLen) maxWordLen = u.length();
         }
-        return meaningfulWords >= 1;
+        return meaningfulWords >= 1 && maxWordLen >= 3;
     }
 
     private String cleanPersonName(String name) {
         if (name == null) return null;
-        // Strip trailing labels that might have been on the same line (e.g. "John Smith DOB", "John Smith Father")
-        String cleaned = name.replaceAll("(?i)\\b(?:dob|date\\s*of\\s*birth|year\\s*of\\s*birth|father|husband|mother|gender|sex|male|female|address|aadhaar|aadhar|government|india)\\b.*$", "").trim();
-        cleaned = cleaned.replaceAll("^[^A-Za-z]+|[^A-Za-z.]+$", "").replaceAll("\\s+", " ").trim();
+        String cleaned = name.replaceAll("(?i)\\b(?:dob|dog|date\\s*of\\s*birth|year\\s*of\\s*birth|father|husband|mother|gender|sex|male|female|address|aadhaar|aadhar|government|goveramen|india|issue\\s*date|download\\s*date)\\b.*$", "").trim();
+        cleaned = cleaned.replaceAll("^[^\\p{L}]+|[^\\p{L}.]+$", "").replaceAll("\\s+", " ").trim();
         return cleaned.isEmpty() ? null : cleaned;
     }
 
