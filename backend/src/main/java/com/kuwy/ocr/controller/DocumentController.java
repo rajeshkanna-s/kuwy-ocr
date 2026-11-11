@@ -1,0 +1,191 @@
+package com.kuwy.ocr.controller;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kuwy.ocr.dto.DocumentResponse;
+import com.kuwy.ocr.dto.DocumentStatusResponse;
+import com.kuwy.ocr.dto.DocumentUploadResponse;
+import com.kuwy.ocr.dto.OcrResultDto;
+import com.kuwy.ocr.service.DocumentService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/documents")
+@Tag(name = "Document OCR Controller", description = "Endpoints for uploading documents, polling status, and retrieving OCR results")
+public class DocumentController {
+
+    private final DocumentService documentService;
+    private final ObjectMapper objectMapper;
+
+    public DocumentController(DocumentService documentService, ObjectMapper objectMapper) {
+        this.documentService = documentService;
+        this.objectMapper = objectMapper;
+    }
+
+    private String resolveSource(HttpServletRequest request, String explicitSource) {
+        if (explicitSource != null && !explicitSource.isBlank()) {
+            return explicitSource.toUpperCase();
+        }
+        String clientHeader = request.getHeader("X-Client-Source");
+        if (clientHeader != null && !clientHeader.isBlank()) {
+            return clientHeader.toUpperCase();
+        }
+        return "API";
+    }
+
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Upload a document for OCR and text extraction")
+    public ResponseEntity<DocumentUploadResponse> uploadDocument(
+            @Parameter(description = "Document file (.jpg, .png, .pdf, .txt, .doc, .docx)")
+            @RequestParam("file") MultipartFile file,
+            @Parameter(description = "Document type: AADHAR_CARD, PAN_CARD, RC_COPY, VOTER_ID, PASSPORT, LICENCE_COPY, INVOICE_BILL, DO_COPY, OTHERS")
+            @RequestParam(value = "documentType", defaultValue = "OTHERS") String documentType,
+            @Parameter(description = "Language code (default: eng)")
+            @RequestParam(value = "language", defaultValue = "eng") String language,
+            @RequestHeader(value = "X-Client-Source", required = false) String sourceHeader,
+            HttpServletRequest request) {
+
+        String source = resolveSource(request, sourceHeader);
+        DocumentUploadResponse response = documentService.uploadDocument(file, documentType, language, source, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping
+    @Operation(summary = "List all documents with processing status and timestamps")
+    public ResponseEntity<List<DocumentResponse>> listDocuments(
+            @RequestHeader(value = "X-Client-Source", required = false) String sourceHeader,
+            HttpServletRequest request) {
+
+        String source = resolveSource(request, sourceHeader);
+        return ResponseEntity.ok(documentService.listDocuments(source, request));
+    }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "Get document metadata, file details, and processing information")
+    public ResponseEntity<DocumentResponse> getDocument(
+            @PathVariable("id") Long id,
+            @RequestHeader(value = "X-Client-Source", required = false) String sourceHeader,
+            HttpServletRequest request) {
+
+        String source = resolveSource(request, sourceHeader);
+        return ResponseEntity.ok(documentService.getDocument(id, source, request));
+    }
+
+    @GetMapping("/{id}/status")
+    @Operation(summary = "Check asynchronous processing status (UPLOADED, QUEUED, PROCESSING, COMPLETED, FAILED)")
+    public ResponseEntity<DocumentStatusResponse> getStatus(
+            @PathVariable("id") Long id,
+            @RequestHeader(value = "X-Client-Source", required = false) String sourceHeader,
+            HttpServletRequest request) {
+
+        String source = resolveSource(request, sourceHeader);
+        return ResponseEntity.ok(documentService.getDocumentStatus(id, source, request));
+    }
+
+    @GetMapping("/{id}/result")
+    @Operation(summary = "Get full OCR result as structured JSON with pages, blocks, and confidence scores")
+    public ResponseEntity<OcrResultDto> getResult(
+            @PathVariable("id") Long id,
+            @RequestHeader(value = "X-Client-Source", required = false) String sourceHeader,
+            HttpServletRequest request) {
+
+        String source = resolveSource(request, sourceHeader);
+        return ResponseEntity.ok(documentService.getOcrResult(id, source, request));
+    }
+
+    @GetMapping(value = "/{id}/text", produces = MediaType.TEXT_PLAIN_VALUE)
+    @Operation(summary = "Get plain extracted text from document")
+    public ResponseEntity<String> getExtractedText(
+            @PathVariable("id") Long id,
+            @RequestHeader(value = "X-Client-Source", required = false) String sourceHeader,
+            HttpServletRequest request) {
+
+        String source = resolveSource(request, sourceHeader);
+        return ResponseEntity.ok(documentService.getExtractedText(id, source, request));
+    }
+
+    @GetMapping("/{id}/result/download")
+    @Operation(summary = "Download OCR extraction results as JSON or TXT format")
+    public ResponseEntity<Resource> downloadResult(
+            @PathVariable("id") Long id,
+            @RequestParam(value = "format", defaultValue = "txt") String format,
+            @RequestHeader(value = "X-Client-Source", required = false) String sourceHeader,
+            HttpServletRequest request) {
+
+        String source = resolveSource(request, sourceHeader);
+        DocumentResponse doc = documentService.getDocument(id, source, request);
+        byte[] data;
+        String contentType;
+        String filename;
+
+        if ("json".equalsIgnoreCase(format)) {
+            OcrResultDto resultDto = documentService.getOcrResult(id, source, request);
+            try {
+                data = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(resultDto);
+            } catch (Exception e) {
+                data = "{}".getBytes(StandardCharsets.UTF_8);
+            }
+            contentType = MediaType.APPLICATION_JSON_VALUE;
+            filename = doc.getOriginalFileName() + "_ocr_result.json";
+        } else {
+            String text = documentService.getExtractedText(id, source, request);
+            data = text.getBytes(StandardCharsets.UTF_8);
+            contentType = MediaType.TEXT_PLAIN_VALUE;
+            filename = doc.getOriginalFileName() + "_extracted.txt";
+        }
+
+        ByteArrayResource resource = new ByteArrayResource(data);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .contentType(MediaType.parseMediaType(contentType))
+                .contentLength(data.length)
+                .body(resource);
+    }
+
+    @PostMapping("/{id}/retry")
+    @Operation(summary = "Retry OCR processing for a document")
+    public ResponseEntity<Map<String, Object>> retry(
+            @PathVariable("id") Long id,
+            @RequestHeader(value = "X-Client-Source", required = false) String sourceHeader,
+            HttpServletRequest request) {
+
+        String source = resolveSource(request, sourceHeader);
+        documentService.retryProcessing(id, source, request);
+        return ResponseEntity.ok(Map.of(
+                "documentId", id,
+                "status", "QUEUED",
+                "message", "Document reprocessing initiated"
+        ));
+    }
+
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Delete a document, its database record, and related OCR results")
+    public ResponseEntity<Map<String, Object>> deleteDocument(
+            @PathVariable("id") Long id,
+            @RequestHeader(value = "X-Client-Source", required = false) String sourceHeader,
+            HttpServletRequest request) {
+
+        String source = resolveSource(request, sourceHeader);
+        documentService.deleteDocument(id, source, request);
+        return ResponseEntity.ok(Map.of(
+                "id", id,
+                "deleted", true,
+                "message", "Document successfully deleted"
+        ));
+    }
+}
+

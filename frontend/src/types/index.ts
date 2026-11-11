@@ -1,0 +1,122 @@
+export type DocumentStatus = 'UPLOADED' | 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+
+export type DocumentType =
+  | 'AADHAR_CARD'
+  | 'PAN_CARD'
+  | 'RC_COPY'
+  | 'VOTER_ID'
+  | 'PASSPORT'
+  | 'LICENCE_COPY'
+  | 'INVOICE_BILL'
+  | 'DO_COPY'
+  | 'OTHERS';
+
+export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
+  AADHAR_CARD: 'Aadhar Card',
+  PAN_CARD: 'PAN Card',
+  RC_COPY: 'RC Copy',
+  VOTER_ID: 'Voter ID',
+  PASSPORT: 'Passport',
+  LICENCE_COPY: 'Licence Copy',
+  INVOICE_BILL: 'Invoice Bill',
+  DO_COPY: 'DO Copy',
+  OTHERS: 'Others'
+};
+
+export interface ExtractedFields {
+  id: string | null;
+  name: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  fatherName: string | null;
+  dob: string | null;
+  gender: string | null;
+  address: string | null;
+  issueDate: string | null;
+  expiryDate: string | null;
+  documentType: DocumentType;
+  extraFields: Record<string, any>;
+}
+
+export interface DocumentItem {
+  id: number;
+  originalFileName: string;
+  fileType: string;
+  documentType: DocumentType;
+  fileSize: number;
+  status: DocumentStatus;
+  language: string;
+  errorMessage: string | null;
+  extractionCount: number;
+  apiAccessCount: number;
+  frontendAccessCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DocumentUploadResponse {
+  id: number;
+  fileName: string;
+  fileType: string;
+  documentType: DocumentType;
+  fileSize: number;
+  status: DocumentStatus;
+  message: string;
+  createdAt: string;
+}
+
+export interface DocumentStatusResponse {
+  id: number;
+  fileName: string;
+  status: DocumentStatus;
+  progress: number;
+  errorMessage: string | null;
+  extractionCount: number;
+  updatedAt: string;
+}
+
+export interface TextBlock {
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  confidence: number;
+}
+
+export interface OcrPage {
+  pageNumber: number;
+  text: string;
+  confidence: number;
+  blocks: TextBlock[];
+}
+
+export interface OcrResult {
+  documentId: number;
+  fileName: string;
+  fileType: string;
+  documentType: DocumentType;
+  status: string;
+  language: string;
+  totalPages: number;
+  fullText: string;
+  pages: OcrPage[];
+  extractedFields?: ExtractedFields;
+  averageConfidence: number;
+  requiresReview: boolean;
+  warnings: string[];
+  processingTimeMs: number;
+  createdAt: string;
+}
+
+export interface AuditLog {
+  id: number;
+  documentId: number | null;
+  action: string;
+  source: string;
+  status: string;
+  ipAddress: string;
+  userAgent: string;
+  details: string;
+  createdAt: string;
+}

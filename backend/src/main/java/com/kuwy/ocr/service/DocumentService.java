@@ -1,0 +1,244 @@
+package com.kuwy.ocr.service;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kuwy.ocr.dto.DocumentResponse;
+import com.kuwy.ocr.dto.DocumentStatusResponse;
+import com.kuwy.ocr.dto.DocumentUploadResponse;
+import com.kuwy.ocr.dto.OcrPageDto;
+import com.kuwy.ocr.dto.OcrResultDto;
+import com.kuwy.ocr.dto.TextBlockDto;
+import com.kuwy.ocr.exception.ResourceNotFoundException;
+import com.kuwy.ocr.model.Document;
+import com.kuwy.ocr.model.DocumentStatus;
+import com.kuwy.ocr.model.DocumentType;
+import com.kuwy.ocr.model.OcrPage;
+import com.kuwy.ocr.model.OcrResult;
+import com.kuwy.ocr.repository.DocumentRepository;
+import com.kuwy.ocr.repository.OcrPageRepository;
+import com.kuwy.ocr.repository.OcrResultRepository;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+public class DocumentService {
+
+    private final DocumentRepository documentRepository;
+    private final OcrResultRepository ocrResultRepository;
+    private final OcrPageRepository ocrPageRepository;
+    private final DocumentStorageService storageService;
+    private final DocumentProcessingService processingService;
+    private final AuditService auditService;
+    private final ObjectMapper objectMapper;
+
+    public DocumentService(DocumentRepository documentRepository,
+                           OcrResultRepository ocrResultRepository,
+                           OcrPageRepository ocrPageRepository,
+                           DocumentStorageService storageService,
+                           DocumentProcessingService processingService,
+                           AuditService auditService,
+                           ObjectMapper objectMapper) {
+        this.documentRepository = documentRepository;
+        this.ocrResultRepository = ocrResultRepository;
+        this.ocrPageRepository = ocrPageRepository;
+        this.storageService = storageService;
+        this.processingService = processingService;
+        this.auditService = auditService;
+        this.objectMapper = objectMapper;
+    }
+
+    public DocumentUploadResponse uploadDocument(MultipartFile file, String documentTypeStr, String language, String source, HttpServletRequest request) {
+        // Store file safely
+        Path storedPath = storageService.store(file);
+        String mimeType = storageService.detectMimeType(storedPath);
+
+        DocumentType docType = com.kuwy.ocr.model.DocumentType.fromString(documentTypeStr);
+
+        Document doc = new Document();
+        doc.setOriginalFileName(file.getOriginalFilename());
+        doc.setStoredFileName(storedPath.getFileName().toString());
+        doc.setFileType(mimeType);
+        doc.setDocumentType(docType);
+        doc.setFileSize(file.getSize());
+        doc.setStoragePath(storedPath.toString());
+        doc.setStatus(DocumentStatus.QUEUED);
+        doc.setLanguage(language != null && !language.isBlank() ? language : "eng");
+        doc.setCreatedAt(LocalDateTime.now());
+        doc.setUpdatedAt(LocalDateTime.now());
+
+        Document savedDoc = documentRepository.save(doc);
+
+        auditService.logEvent(savedDoc.getId(), "DOCUMENT_UPLOADED", source, "SUCCESS",
+                "Uploaded file: " + file.getOriginalFilename() + " (" + file.getSize() + " bytes) as " + docType.getDisplayName(), request);
+
+        // Trigger asynchronous processing
+        processingService.processDocumentAsync(savedDoc.getId(), source);
+
+        return new DocumentUploadResponse(
+                savedDoc.getId(),
+                savedDoc.getOriginalFileName(),
+                savedDoc.getFileType(),
+                savedDoc.getDocumentType(),
+                savedDoc.getFileSize(),
+                savedDoc.getStatus().name(),
+                "Document uploaded and queued for processing",
+                savedDoc.getCreatedAt()
+        );
+    }
+
+    public List<DocumentResponse> listDocuments(String source, HttpServletRequest request) {
+        auditService.logEvent(null, "LIST_DOCUMENTS", source, "SUCCESS", "Listed all documents", request);
+        return documentRepository.findAll().stream()
+                .map(this::mapToDocumentResponse)
+                .collect(Collectors.toList());
+    }
+
+    public DocumentResponse getDocument(Long id, String source, HttpServletRequest request) {
+        Document doc = documentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Document not found with ID: " + id));
+
+        auditService.logEvent(id, "GET_DOCUMENT_DETAILS", source, "SUCCESS", "Retrieved metadata", request);
+        return mapToDocumentResponse(doc);
+    }
+
+    public DocumentStatusResponse getDocumentStatus(Long id, String source, HttpServletRequest request) {
+        Document doc = documentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Document not found with ID: " + id));
+
+        int progress = switch (doc.getStatus()) {
+            case UPLOADED -> 20;
+            case QUEUED -> 40;
+            case PROCESSING -> 70;
+            case COMPLETED -> 100;
+            case FAILED -> 0;
+        };
+
+        auditService.logEvent(id, "CHECK_STATUS", source, "SUCCESS", "Status: " + doc.getStatus(), request);
+
+        return new DocumentStatusResponse(
+                doc.getId(),
+                doc.getOriginalFileName(),
+                doc.getStatus().name(),
+                progress,
+                doc.getErrorMessage(),
+                doc.getExtractionCount(),
+                doc.getUpdatedAt()
+        );
+    }
+
+    public OcrResultDto getOcrResult(Long id, String source, HttpServletRequest request) {
+        Document doc = documentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Document not found with ID: " + id));
+
+        OcrResult result = ocrResultRepository.findByDocumentId(id)
+                .orElseThrow(() -> new ResourceNotFoundException("OCR result not yet available for document ID: " + id));
+
+        auditService.logEvent(id, "GET_OCR_RESULT", source, "SUCCESS", "Retrieved OCR result JSON", request);
+
+        try {
+            if (result.getResultJson() != null && !result.getResultJson().isBlank()) {
+                return objectMapper.readValue(result.getResultJson(), OcrResultDto.class);
+            }
+        } catch (Exception ignored) {
+        }
+
+        // Fallback assembly if resultJson wasn't parsed directly
+        OcrResultDto dto = new OcrResultDto();
+        dto.setDocumentId(id);
+        dto.setFileName(doc.getOriginalFileName());
+        dto.setFileType(doc.getFileType());
+        dto.setDocumentType(doc.getDocumentType());
+        dto.setStatus(doc.getStatus().name());
+        dto.setLanguage(doc.getLanguage());
+        dto.setTotalPages(result.getTotalPages());
+        dto.setFullText(result.getFullText());
+        dto.setAverageConfidence(result.getAverageConfidence() != null ? result.getAverageConfidence() : 0.0);
+        dto.setRequiresReview(result.getRequiresReview());
+        dto.setProcessingTimeMs(result.getProcessingTimeMs());
+        dto.setCreatedAt(result.getCreatedAt());
+
+        if (result.getExtractedFieldsJson() != null) {
+            try {
+                dto.setExtractedFields(objectMapper.readValue(result.getExtractedFieldsJson(), com.kuwy.ocr.dto.ExtractedFieldsDto.class));
+            } catch (Exception ignored) {
+            }
+        }
+
+        List<OcrPage> pages = ocrPageRepository.findByOcrResultId(result.getId());
+        List<OcrPageDto> pageDtos = new ArrayList<>();
+        for (OcrPage p : pages) {
+            OcrPageDto pDto = new OcrPageDto();
+            pDto.setPageNumber(p.getPageNumber());
+            pDto.setText(p.getPageText());
+            pDto.setConfidence(p.getConfidence() != null ? p.getConfidence() : 0.0);
+            try {
+                if (p.getBlocksJson() != null) {
+                    pDto.setBlocks(objectMapper.readValue(p.getBlocksJson(), new TypeReference<List<TextBlockDto>>() {}));
+                }
+            } catch (Exception ignored) {
+            }
+            pageDtos.add(pDto);
+        }
+        dto.setPages(pageDtos);
+
+        return dto;
+    }
+
+    public String getExtractedText(Long id, String source, HttpServletRequest request) {
+        OcrResult result = ocrResultRepository.findByDocumentId(id)
+                .orElseThrow(() -> new ResourceNotFoundException("OCR result not yet available for document ID: " + id));
+
+        auditService.logEvent(id, "GET_EXTRACTED_TEXT", source, "SUCCESS", "Retrieved plain text", request);
+        return result.getFullText() != null ? result.getFullText() : "";
+    }
+
+    @Transactional
+    public void deleteDocument(Long id, String source, HttpServletRequest request) {
+        Document doc = documentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Document not found with ID: " + id));
+
+        if (doc.getStoragePath() != null) {
+            storageService.deleteFile(Paths.get(doc.getStoragePath()));
+        }
+
+        documentRepository.deleteById(id);
+        auditService.logEvent(id, "DELETE_DOCUMENT", source, "SUCCESS", "Deleted document: " + doc.getOriginalFileName(), request);
+    }
+
+    public void retryProcessing(Long id, String source, HttpServletRequest request) {
+        Document doc = documentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Document not found with ID: " + id));
+
+        documentRepository.updateStatus(id, DocumentStatus.QUEUED, null);
+        auditService.logEvent(id, "RETRY_PROCESSING", source, "SUCCESS", "Retrying OCR processing", request);
+        processingService.processDocumentAsync(id, source);
+    }
+
+    private DocumentResponse mapToDocumentResponse(Document d) {
+        DocumentResponse res = new DocumentResponse();
+        res.setId(d.getId());
+        res.setOriginalFileName(d.getOriginalFileName());
+        res.setFileType(d.getFileType());
+        res.setDocumentType(d.getDocumentType());
+        res.setFileSize(d.getFileSize());
+        res.setStatus(d.getStatus().name());
+        res.setLanguage(d.getLanguage());
+        res.setErrorMessage(d.getErrorMessage());
+        res.setExtractionCount(d.getExtractionCount());
+        res.setApiAccessCount(d.getApiAccessCount());
+        res.setFrontendAccessCount(d.getFrontendAccessCount());
+        res.setCreatedAt(d.getCreatedAt());
+        res.setUpdatedAt(d.getUpdatedAt());
+        return res;
+    }
+}
+

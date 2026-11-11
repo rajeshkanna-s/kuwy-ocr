@@ -1,0 +1,122 @@
+import axios from 'axios';
+import type {
+  DocumentItem,
+  DocumentUploadResponse,
+  DocumentStatusResponse,
+  DocumentType,
+  OcrResult,
+  AuditLog
+} from '../types';
+
+const API_BASE = 'http://localhost:8085/api';
+
+export const apiClient = axios.create({
+  baseURL: API_BASE,
+  headers: {
+    'X-Client-Source': 'FRONTEND'
+  }
+});
+
+export const api = {
+  // Upload document with documentType and progress callback
+  async uploadDocument(
+    file: File,
+    documentType: DocumentType = 'OTHERS',
+    language: string = 'eng',
+    onUploadProgress?: (progress: number) => void
+  ): Promise<DocumentUploadResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('documentType', documentType);
+    formData.append('language', language);
+
+    const response = await apiClient.post<DocumentUploadResponse>('/documents', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+        'X-Client-Source': 'FRONTEND'
+      },
+      onUploadProgress: (progressEvent) => {
+        if (progressEvent.total && onUploadProgress) {
+          const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          onUploadProgress(percentCompleted);
+        }
+      }
+    });
+    return response.data;
+  },
+
+  // List all uploaded documents
+  async listDocuments(): Promise<DocumentItem[]> {
+    const response = await apiClient.get<DocumentItem[]>('/documents');
+    return response.data;
+  },
+
+  // Get single document details
+  async getDocument(id: number): Promise<DocumentItem> {
+    const response = await apiClient.get<DocumentItem>(`/documents/${id}`);
+    return response.data;
+  },
+
+  // Poll processing status
+  async getStatus(id: number): Promise<DocumentStatusResponse> {
+    const response = await apiClient.get<DocumentStatusResponse>(`/documents/${id}/status`);
+    return response.data;
+  },
+
+  // Get full structured OCR result
+  async getOcrResult(id: number): Promise<OcrResult> {
+    const response = await apiClient.get<OcrResult>(`/documents/${id}/result`);
+    return response.data;
+  },
+
+  // Get plain extracted text
+  async getExtractedText(id: number): Promise<string> {
+    const response = await apiClient.get<string>(`/documents/${id}/text`, {
+      responseType: 'text'
+    });
+    return response.data;
+  },
+
+  // Trigger reprocessing
+  async retryProcessing(id: number): Promise<void> {
+    await apiClient.post(`/documents/${id}/retry`);
+  },
+
+  // Delete document
+  async deleteDocument(id: number): Promise<void> {
+    await apiClient.delete(`/documents/${id}`);
+  },
+
+  // Download result file
+  async downloadResult(id: number, format: 'txt' | 'json', fileName: string): Promise<void> {
+    const response = await apiClient.get(`/documents/${id}/result/download`, {
+      params: { format },
+      responseType: 'blob'
+    });
+
+    const blob = new Blob([response.data], {
+      type: format === 'json' ? 'application/json' : 'text/plain;charset=utf-8'
+    });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `${fileName}_ocr.${format}`);
+    document.body.appendChild(link);
+    link.click();
+    link.parentNode?.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  },
+
+  // Audit logs
+  async getAuditLogs(limit: number = 50): Promise<AuditLog[]> {
+    const response = await apiClient.get<AuditLog[]>('/audit', {
+      params: { limit }
+    });
+    return response.data;
+  },
+
+  async getDocumentAuditLogs(documentId: number): Promise<AuditLog[]> {
+    const response = await apiClient.get<AuditLog[]>(`/audit/document/${documentId}`);
+    return response.data;
+  }
+};

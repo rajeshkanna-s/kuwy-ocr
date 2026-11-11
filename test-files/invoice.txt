@@ -1,0 +1,14 @@
+KUWY FINANCIAL SERVICES LTD
+INVOICE #KW-2026-8891
+Date: 2026-11-11
+Customer: Rajesh Kannas
+Loan Account ID: LN-44910283
+
+Description                 Amount
+----------------------------------------
+Document Processing Fee     1500.00
+Verification & Due Diligence 2500.00
+Platform Technology Fee      1000.00
+----------------------------------------
+Total Amount Due:           5000.00
+Payment Status:             PAID

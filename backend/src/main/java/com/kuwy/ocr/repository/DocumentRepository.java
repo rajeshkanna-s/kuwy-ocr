@@ -1,0 +1,128 @@
+package com.kuwy.ocr.repository;
+
+import com.kuwy.ocr.model.Document;
+import com.kuwy.ocr.model.DocumentStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.stereotype.Repository;
+
+import java.sql.PreparedStatement;
+import java.sql.Statement;
+import java.sql.Timestamp;
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public class DocumentRepository {
+
+    private final JdbcTemplate jdbcTemplate;
+
+    public DocumentRepository(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    private final RowMapper<Document> rowMapper = (rs, rowNum) -> {
+        Document doc = new Document();
+        doc.setId(rs.getLong("id"));
+        doc.setOriginalFileName(rs.getString("original_file_name"));
+        doc.setStoredFileName(rs.getString("stored_file_name"));
+        doc.setFileType(rs.getString("file_type"));
+        String dt = rs.getString("document_type");
+        doc.setDocumentType(dt != null ? com.kuwy.ocr.model.DocumentType.fromString(dt) : com.kuwy.ocr.model.DocumentType.OTHERS);
+        doc.setFileSize(rs.getLong("file_size"));
+        doc.setStoragePath(rs.getString("storage_path"));
+        doc.setStatus(DocumentStatus.valueOf(rs.getString("status")));
+        doc.setLanguage(rs.getString("language"));
+        doc.setErrorMessage(rs.getString("error_message"));
+        doc.setExtractionCount(rs.getInt("extraction_count"));
+        doc.setApiAccessCount(rs.getInt("api_access_count"));
+        doc.setFrontendAccessCount(rs.getInt("frontend_access_count"));
+
+        Timestamp createdAt = rs.getTimestamp("created_at");
+        if (createdAt != null) {
+            doc.setCreatedAt(createdAt.toLocalDateTime());
+        }
+        Timestamp updatedAt = rs.getTimestamp("updated_at");
+        if (updatedAt != null) {
+            doc.setUpdatedAt(updatedAt.toLocalDateTime());
+        }
+        return doc;
+    };
+
+    public Document save(Document doc) {
+        String sql = """
+            INSERT INTO documents (original_file_name, stored_file_name, file_type, document_type, file_size,
+                                   storage_path, status, language, error_message, extraction_count,
+                                   api_access_count, frontend_access_count)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """;
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+
+        jdbcTemplate.update(connection -> {
+            PreparedStatement ps = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+            ps.setString(1, doc.getOriginalFileName());
+            ps.setString(2, doc.getStoredFileName());
+            ps.setString(3, doc.getFileType());
+            ps.setString(4, doc.getDocumentType() != null ? doc.getDocumentType().name() : com.kuwy.ocr.model.DocumentType.OTHERS.name());
+            ps.setLong(5, doc.getFileSize());
+            ps.setString(6, doc.getStoragePath());
+            ps.setString(7, doc.getStatus() != null ? doc.getStatus().name() : DocumentStatus.UPLOADED.name());
+            ps.setString(8, doc.getLanguage() != null ? doc.getLanguage() : "eng");
+            ps.setString(9, doc.getErrorMessage());
+            ps.setInt(10, doc.getExtractionCount() != null ? doc.getExtractionCount() : 0);
+            ps.setInt(11, doc.getApiAccessCount() != null ? doc.getApiAccessCount() : 0);
+            ps.setInt(12, doc.getFrontendAccessCount() != null ? doc.getFrontendAccessCount() : 0);
+            return ps;
+        }, keyHolder);
+
+        Number key = keyHolder.getKey();
+        if (key != null) {
+            doc.setId(key.longValue());
+        }
+        return doc;
+    }
+
+    public void updateStatus(Long id, DocumentStatus status, String errorMessage) {
+        String sql = "UPDATE documents SET status = ?, error_message = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?";
+        jdbcTemplate.update(sql, status.name(), errorMessage, id);
+    }
+
+    public void updateStoragePath(Long id, String storagePath) {
+        String sql = "UPDATE documents SET storage_path = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?";
+        jdbcTemplate.update(sql, storagePath, id);
+    }
+
+    public void incrementExtractionCount(Long id) {
+        String sql = "UPDATE documents SET extraction_count = extraction_count + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?";
+        jdbcTemplate.update(sql, id);
+    }
+
+    public void incrementApiAccessCount(Long id) {
+        String sql = "UPDATE documents SET api_access_count = api_access_count + 1 WHERE id = ?";
+        jdbcTemplate.update(sql, id);
+    }
+
+    public void incrementFrontendAccessCount(Long id) {
+        String sql = "UPDATE documents SET frontend_access_count = frontend_access_count + 1 WHERE id = ?";
+        jdbcTemplate.update(sql, id);
+    }
+
+    public Optional<Document> findById(Long id) {
+        String sql = "SELECT * FROM documents WHERE id = ?";
+        List<Document> list = jdbcTemplate.query(sql, rowMapper, id);
+        return list.isEmpty() ? Optional.empty() : Optional.of(list.get(0));
+    }
+
+    public List<Document> findAll() {
+        String sql = "SELECT * FROM documents ORDER BY created_at DESC";
+        return jdbcTemplate.query(sql, rowMapper);
+    }
+
+    public boolean deleteById(Long id) {
+        String sql = "DELETE FROM documents WHERE id = ?";
+        return jdbcTemplate.update(sql, id) > 0;
+    }
+}
+
