@@ -6,9 +6,13 @@ export const Navbar: React.FC = () => {
     <nav className="navbar navbar-expand-lg navbar-enterprise sticky-top py-2">
       <div className="container-fluid px-lg-4 px-3">
         <NavLink className="navbar-brand d-flex align-items-center gap-2 text-decoration-none py-0" to="/">
-          <div className="brand-badge" style={{ padding: '4px 8px', borderRadius: '6px' }}>
-            <i className="bi bi-file-earmark-text-fill" style={{ fontSize: '1rem' }}></i>
-          </div>
+          <img
+            src="/favicon.svg?v=2"
+            alt="OCR"
+            width={28}
+            height={28}
+            style={{ borderRadius: '6px', boxShadow: '0 2px 6px rgba(37,99,235,0.35)' }}
+          />
           <span className="fw-bold text-white" style={{ fontSize: '1.1rem', letterSpacing: '-0.02em' }}>
             Kuwy<span style={{ color: '#60a5fa' }}>OCR</span>
           </span>
