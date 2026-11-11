@@ -5,6 +5,24 @@ import type { DocumentItem } from '../types';
 import { DOCUMENT_TYPE_LABELS } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
 
+type SortField =
+  | 'id'
+  | 'originalFileName'
+  | 'format'
+  | 'fileType'
+  | 'documentType'
+  | 'fileSize'
+  | 'language'
+  | 'status'
+  | 'extractionCount'
+  | 'apiAccessCount'
+  | 'frontendAccessCount'
+  | 'totalHits'
+  | 'createdAt';
+
+const PAGE_SIZE_OPTIONS = [25, 50, 100, 500] as const;
+const MAX_PAGES = 100;
+
 export const DocumentListPage: React.FC = () => {
   const navigate = useNavigate();
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
@@ -16,7 +34,12 @@ export const DocumentListPage: React.FC = () => {
   const [formatFilter, setFormatFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [langFilter, setLangFilter] = useState('ALL');
-  const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'size_desc' | 'size_asc' | 'hits_desc' | 'runs_desc'>('newest');
+
+  // DataTable Sort & Pagination
+  const [sortField, setSortField] = useState<SortField>('id');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [pageSize, setPageSize] = useState<number>(25);
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [showReports, setShowReports] = useState(true);
@@ -45,6 +68,11 @@ export const DocumentListPage: React.FC = () => {
     return () => clearInterval(interval);
   }, [autoRefresh, fetchDocuments]);
 
+  // Reset to page 1 when filters or pageSize change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, typeFilter, formatFilter, statusFilter, langFilter, pageSize, sortField, sortOrder]);
+
   const handleDelete = async (id: number, name: string) => {
     if (!window.confirm(`Delete document #${id} ("${name}")?`)) return;
     try {
@@ -71,7 +99,7 @@ export const DocumentListPage: React.FC = () => {
   };
 
   const getFileExtension = (filename: string): string => {
-    const parts = filename.split('.');
+    const parts = (filename || '').split('.');
     return parts.length > 1 ? parts.pop()!.toUpperCase() : 'UNKNOWN';
   };
 
@@ -86,11 +114,34 @@ export const DocumentListPage: React.FC = () => {
     if (!isoStr) return '-';
     try {
       const d = new Date(isoStr);
-      return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) +
-        ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return (
+        d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) +
+        ' ' +
+        d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      );
     } catch {
       return isoStr;
     }
+  };
+
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortOrder(field === 'originalFileName' || field === 'format' || field === 'documentType' ? 'asc' : 'desc');
+    }
+  };
+
+  const renderSortIcon = (field: SortField) => {
+    if (sortField !== field) {
+      return <i className="bi bi-arrow-down-up text-muted opacity-50 ms-1" style={{ fontSize: '0.68rem' }}></i>;
+    }
+    return sortOrder === 'asc' ? (
+      <i className="bi bi-sort-up text-primary ms-1" style={{ fontSize: '0.75rem' }}></i>
+    ) : (
+      <i className="bi bi-sort-down text-primary ms-1" style={{ fontSize: '0.75rem' }}></i>
+    );
   };
 
   // Filtered and Sorted Documents
@@ -122,18 +173,68 @@ export const DocumentListPage: React.FC = () => {
     });
 
     return [...list].sort((a, b) => {
-      if (sortBy === 'oldest') return a.id - b.id;
-      if (sortBy === 'size_desc') return (b.fileSize || 0) - (a.fileSize || 0);
-      if (sortBy === 'size_asc') return (a.fileSize || 0) - (b.fileSize || 0);
-      if (sortBy === 'hits_desc') {
-        const hitsB = (b.apiAccessCount || 0) + (b.frontendAccessCount || 0);
-        const hitsA = (a.apiAccessCount || 0) + (a.frontendAccessCount || 0);
-        return hitsB - hitsA;
+      const dir = sortOrder === 'asc' ? 1 : -1;
+      switch (sortField) {
+        case 'id':
+          return (a.id - b.id) * dir;
+        case 'originalFileName':
+          return (a.originalFileName || '').localeCompare(b.originalFileName || '') * dir;
+        case 'format':
+          return getFileExtension(a.originalFileName).localeCompare(getFileExtension(b.originalFileName)) * dir;
+        case 'fileType':
+          return (a.fileType || '').localeCompare(b.fileType || '') * dir;
+        case 'documentType':
+          return (a.documentType || '').localeCompare(b.documentType || '') * dir;
+        case 'fileSize':
+          return ((a.fileSize || 0) - (b.fileSize || 0)) * dir;
+        case 'language':
+          return (a.language || '').localeCompare(b.language || '') * dir;
+        case 'status':
+          return (a.status || '').localeCompare(b.status || '') * dir;
+        case 'extractionCount':
+          return ((a.extractionCount || 0) - (b.extractionCount || 0)) * dir;
+        case 'apiAccessCount':
+          return ((a.apiAccessCount || 0) - (b.apiAccessCount || 0)) * dir;
+        case 'frontendAccessCount':
+          return ((a.frontendAccessCount || 0) - (b.frontendAccessCount || 0)) * dir;
+        case 'totalHits': {
+          const hitsA = (a.apiAccessCount || 0) + (a.frontendAccessCount || 0);
+          const hitsB = (b.apiAccessCount || 0) + (b.frontendAccessCount || 0);
+          return (hitsA - hitsB) * dir;
+        }
+        case 'createdAt':
+          return (new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()) * dir;
+        default:
+          return (b.id - a.id);
       }
-      if (sortBy === 'runs_desc') return (b.extractionCount || 0) - (a.extractionCount || 0);
-      return b.id - a.id; // newest
     });
-  }, [documents, searchQuery, typeFilter, formatFilter, statusFilter, langFilter, sortBy]);
+  }, [documents, searchQuery, typeFilter, formatFilter, statusFilter, langFilter, sortField, sortOrder]);
+
+  // Pagination Calculations (Capped at MAX_PAGES = 100)
+  const totalFiltered = filteredDocs.length;
+  const totalPages = Math.max(1, Math.min(MAX_PAGES, Math.ceil(totalFiltered / pageSize)));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, totalFiltered);
+  const paginatedDocs = useMemo(
+    () => filteredDocs.slice(startIndex, endIndex),
+    [filteredDocs, startIndex, endIndex]
+  );
+
+  // Page numbers window (shows up to 7 page buttons)
+  const pageNumbers = useMemo(() => {
+    const pages: number[] = [];
+    const maxButtons = 7;
+    let start = Math.max(1, safePage - Math.floor(maxButtons / 2));
+    let end = Math.min(totalPages, start + maxButtons - 1);
+    if (end - start + 1 < maxButtons) {
+      start = Math.max(1, end - maxButtons + 1);
+    }
+    for (let i = start; i <= end; i++) {
+      pages.push(i);
+    }
+    return pages;
+  }, [safePage, totalPages]);
 
   // Analytics & Report Aggregations
   const stats = useMemo(() => {
@@ -223,7 +324,9 @@ export const DocumentListPage: React.FC = () => {
     setFormatFilter('ALL');
     setStatusFilter('ALL');
     setLangFilter('ALL');
-    setSortBy('newest');
+    setSortField('id');
+    setSortOrder('desc');
+    setCurrentPage(1);
   };
 
   const renderFormatBadge = (filename: string) => {
@@ -265,7 +368,7 @@ export const DocumentListPage: React.FC = () => {
         <div className="d-flex align-items-center gap-2">
           <h4 className="fw-bold mb-0 text-slate-900">Document Repository</h4>
           <span className="badge bg-secondary-subtle text-secondary border font-monospace">
-            {filteredDocs.length} / {documents.length} records
+            {totalFiltered} / {documents.length} records
           </span>
         </div>
 
@@ -274,14 +377,14 @@ export const DocumentListPage: React.FC = () => {
             className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1"
             onClick={() => setShowReports(!showReports)}
           >
-            <i className={`bi bi-bar-chart-steps`}></i>
+            <i className="bi bi-bar-chart-steps"></i>
             <span>{showReports ? 'Hide Reports' : 'Show Reports'}</span>
           </button>
 
           <button
             className="btn btn-sm btn-outline-success d-flex align-items-center gap-1"
             onClick={exportCsvReport}
-            disabled={filteredDocs.length === 0}
+            disabled={totalFiltered === 0}
           >
             <i className="bi bi-file-earmark-spreadsheet"></i>
             <span>Export CSV</span>
@@ -308,7 +411,6 @@ export const DocumentListPage: React.FC = () => {
       {/* Collapsible Reports & Analytics Summary */}
       {showReports && (
         <div className="mb-3">
-          {/* 6 Slim KPI Cards */}
           <div className="row g-2 mb-2">
             <div className="col-xl-2 col-md-4 col-6">
               <div className="card-enterprise p-2.5 px-3">
@@ -373,7 +475,6 @@ export const DocumentListPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Interactive Distribution Pills (Format & Document Type Breakdown) */}
           <div className="card-enterprise p-2.5 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
             <div className="d-flex align-items-center gap-1.5 flex-wrap">
               <span className="small fw-bold text-muted me-1" style={{ fontSize: '0.74rem' }}>FORMATS:</span>
@@ -411,16 +512,21 @@ export const DocumentListPage: React.FC = () => {
       {/* Multi-Criteria Filter Bar */}
       <div className="card-enterprise p-2.5 mb-3">
         <div className="row g-2 align-items-center">
-          <div className="col-xl-3 col-md-4">
+          <div className="col-xl-4 col-md-4">
             <div className="input-group input-group-sm">
               <span className="input-group-text bg-white text-muted"><i className="bi bi-search"></i></span>
               <input
                 type="text"
                 className="form-control"
-                placeholder="Search file name, #ID, MIME, type..."
+                placeholder="Search file name, #ID, MIME, format, document type..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
+              {searchQuery && (
+                <button className="btn btn-outline-secondary" type="button" onClick={() => setSearchQuery('')}>
+                  <i className="bi bi-x"></i>
+                </button>
+              )}
             </div>
           </div>
 
@@ -444,7 +550,7 @@ export const DocumentListPage: React.FC = () => {
             </select>
           </div>
 
-          <div className="col-xl-1 col-md-2 col-4">
+          <div className="col-xl-2 col-md-2 col-4">
             <select className="form-select form-select-sm" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="ALL">Status: All</option>
               <option value="COMPLETED">Completed</option>
@@ -463,18 +569,7 @@ export const DocumentListPage: React.FC = () => {
             </select>
           </div>
 
-          <div className="col-xl-2 col-md-3 col-4">
-            <select className="form-select form-select-sm" value={sortBy} onChange={(e) => setSortBy(e.target.value as any)}>
-              <option value="newest">Sort: Newest First</option>
-              <option value="oldest">Sort: Oldest First</option>
-              <option value="size_desc">Size: Largest First</option>
-              <option value="size_asc">Size: Smallest First</option>
-              <option value="hits_desc">Hits: Most Accessed</option>
-              <option value="runs_desc">Runs: Most Extracted</option>
-            </select>
-          </div>
-
-          <div className="col-xl-1 col-md-2 col-12 d-flex gap-1">
+          <div className="col-xl-1 col-md-2 col-4">
             <button className="btn btn-sm btn-outline-secondary w-100" onClick={resetFilters} title="Reset All Filters">
               Reset
             </button>
@@ -482,48 +577,170 @@ export const DocumentListPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Comprehensive Data Table */}
+      {/* DataTable Card */}
       <div className="card-enterprise overflow-hidden">
+        {/* DataTable Top Control Bar (Show 25 / 50 / 100 / 500 + Range Info + Pagination) */}
+        <div className="px-3 py-2 bg-light border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div className="d-flex align-items-center gap-2 flex-wrap">
+            <span className="small fw-semibold text-muted">Show</span>
+            <div className="btn-group btn-group-sm" role="group" aria-label="Rows per page">
+              {PAGE_SIZE_OPTIONS.map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  onClick={() => setPageSize(size)}
+                  className={`btn font-monospace fw-bold ${
+                    pageSize === size ? 'btn-primary' : 'btn-outline-secondary bg-white'
+                  }`}
+                  style={{ fontSize: '0.75rem', padding: '2px 9px' }}
+                >
+                  {size}
+                </button>
+              ))}
+            </div>
+            <span className="small fw-semibold text-muted">entries</span>
+            <span className="text-muted small ms-2 d-none d-md-inline">
+              | Showing <strong className="text-slate-900">{totalFiltered === 0 ? 0 : startIndex + 1}</strong> to{' '}
+              <strong className="text-slate-900">{endIndex}</strong> of{' '}
+              <strong className="text-slate-900">{totalFiltered}</strong> entries
+              {totalFiltered !== documents.length && ` (filtered from ${documents.length} total)`}
+            </span>
+          </div>
+
+          {/* Top Quick Pagination */}
+          <div className="d-flex align-items-center gap-1.5">
+            <span className="small text-muted font-monospace me-1">
+              Page <strong>{safePage}</strong> of <strong>{totalPages}</strong> (Max {MAX_PAGES})
+            </span>
+            <div className="btn-group btn-group-sm">
+              <button
+                className="btn btn-outline-secondary bg-white"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage(1)}
+                title="First Page"
+              >
+                <i className="bi bi-chevron-double-left"></i>
+              </button>
+              <button
+                className="btn btn-outline-secondary bg-white"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                title="Previous Page"
+              >
+                <i className="bi bi-chevron-left"></i>
+              </button>
+              <button
+                className="btn btn-outline-secondary bg-white"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                title="Next Page"
+              >
+                <i className="bi bi-chevron-right"></i>
+              </button>
+              <button
+                className="btn btn-outline-secondary bg-white"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage(totalPages)}
+                title="Last Page"
+              >
+                <i className="bi bi-chevron-double-right"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Table Body */}
         {loading ? (
           <div className="p-5 text-center text-muted">
             <div className="spinner-border spinner-border-sm text-primary me-2"></div>
-            <span>Loading repository...</span>
+            <span>Loading repository data table...</span>
           </div>
-        ) : filteredDocs.length === 0 ? (
+        ) : totalFiltered === 0 ? (
           <div className="p-5 text-center text-muted">
             <i className="bi bi-folder-x fs-2 d-block mb-2"></i>
-            <div className="fw-bold text-slate-800">No matching documents</div>
+            <div className="fw-bold text-slate-800">No matching documents found</div>
             <button className="btn btn-sm btn-outline-primary mt-2" onClick={resetFilters}>
               Reset Filters
             </button>
           </div>
         ) : (
           <div className="table-responsive">
-            <table className="table-enterprise" style={{ fontSize: '0.84rem' }}>
+            <table className="table-enterprise" style={{ fontSize: '0.83rem' }}>
               <thead>
                 <tr>
-                  <th style={{ width: '65px' }}>ID</th>
-                  <th>File Name</th>
-                  <th>Format</th>
-                  <th>MIME Type</th>
-                  <th>Document Type</th>
-                  <th>File Size</th>
-                  <th>Lang</th>
-                  <th>Status</th>
-                  <th className="text-center">Runs</th>
-                  <th className="text-center">API Hits</th>
-                  <th className="text-center">Web Hits</th>
-                  <th className="text-center">Total</th>
-                  <th>Uploaded At</th>
+                  <th style={{ width: '52px' }} className="text-center">#</th>
+                  <th
+                    style={{ width: '75px', cursor: 'pointer', userSelect: 'none' }}
+                    onClick={() => handleSort('id')}
+                  >
+                    ID {renderSortIcon('id')}
+                  </th>
+                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('originalFileName')}>
+                    File Name {renderSortIcon('originalFileName')}
+                  </th>
+                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('format')}>
+                    Format {renderSortIcon('format')}
+                  </th>
+                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('fileType')}>
+                    MIME Type {renderSortIcon('fileType')}
+                  </th>
+                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('documentType')}>
+                    Document Type {renderSortIcon('documentType')}
+                  </th>
+                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('fileSize')}>
+                    File Size {renderSortIcon('fileSize')}
+                  </th>
+                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('language')}>
+                    Lang {renderSortIcon('language')}
+                  </th>
+                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('status')}>
+                    Status {renderSortIcon('status')}
+                  </th>
+                  <th
+                    className="text-center"
+                    style={{ cursor: 'pointer', userSelect: 'none' }}
+                    onClick={() => handleSort('extractionCount')}
+                  >
+                    Runs {renderSortIcon('extractionCount')}
+                  </th>
+                  <th
+                    className="text-center"
+                    style={{ cursor: 'pointer', userSelect: 'none' }}
+                    onClick={() => handleSort('apiAccessCount')}
+                  >
+                    API Hits {renderSortIcon('apiAccessCount')}
+                  </th>
+                  <th
+                    className="text-center"
+                    style={{ cursor: 'pointer', userSelect: 'none' }}
+                    onClick={() => handleSort('frontendAccessCount')}
+                  >
+                    Web Hits {renderSortIcon('frontendAccessCount')}
+                  </th>
+                  <th
+                    className="text-center"
+                    style={{ cursor: 'pointer', userSelect: 'none' }}
+                    onClick={() => handleSort('totalHits')}
+                  >
+                    Total {renderSortIcon('totalHits')}
+                  </th>
+                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('createdAt')}>
+                    Uploaded At {renderSortIcon('createdAt')}
+                  </th>
                   <th className="text-end">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredDocs.map((doc) => {
+                {paginatedDocs.map((doc, idx) => {
                   const totalDocHits = (doc.apiAccessCount || 0) + (doc.frontendAccessCount || 0);
+                  const rowNum = startIndex + idx + 1;
                   return (
                     <tr key={doc.id}>
-                      <td className="font-monospace fw-bold text-muted">#{doc.id}</td>
+                      <td className="text-center text-muted font-monospace" style={{ fontSize: '0.74rem' }}>
+                        {rowNum}
+                      </td>
+
+                      <td className="font-monospace fw-bold text-slate-700">#{doc.id}</td>
 
                       <td>
                         <span
@@ -650,6 +867,91 @@ export const DocumentListPage: React.FC = () => {
             </table>
           </div>
         )}
+
+        {/* DataTable Bottom Pagination Footer */}
+        <div className="px-3 py-2.5 bg-light border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div className="d-flex align-items-center gap-2 flex-wrap">
+            <span className="small text-muted">
+              Showing <strong className="text-slate-900">{totalFiltered === 0 ? 0 : startIndex + 1}</strong> to{' '}
+              <strong className="text-slate-900">{endIndex}</strong> of{' '}
+              <strong className="text-slate-900">{totalFiltered}</strong> records
+            </span>
+            <select
+              className="form-select form-select-sm font-monospace"
+              style={{ width: '130px', fontSize: '0.76rem' }}
+              value={pageSize}
+              onChange={(e) => setPageSize(Number(e.target.value))}
+            >
+              {PAGE_SIZE_OPTIONS.map((sz) => (
+                <option key={sz} value={sz}>
+                  {sz} / page
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <nav aria-label="Document repository pagination">
+            <ul className="pagination pagination-sm mb-0">
+              <li className={`page-item ${safePage <= 1 ? 'disabled' : ''}`}>
+                <button className="page-link" onClick={() => setCurrentPage(1)} title="First Page">
+                  « First
+                </button>
+              </li>
+              <li className={`page-item ${safePage <= 1 ? 'disabled' : ''}`}>
+                <button className="page-link" onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}>
+                  ‹ Prev
+                </button>
+              </li>
+
+              {pageNumbers[0] > 1 && (
+                <>
+                  <li className="page-item">
+                    <button className="page-link font-monospace" onClick={() => setCurrentPage(1)}>1</button>
+                  </li>
+                  {pageNumbers[0] > 2 && (
+                    <li className="page-item disabled">
+                      <span className="page-link">…</span>
+                    </li>
+                  )}
+                </>
+              )}
+
+              {pageNumbers.map((num) => (
+                <li key={num} className={`page-item ${safePage === num ? 'active' : ''}`}>
+                  <button className="page-link font-monospace fw-semibold" onClick={() => setCurrentPage(num)}>
+                    {num}
+                  </button>
+                </li>
+              ))}
+
+              {pageNumbers[pageNumbers.length - 1] < totalPages && (
+                <>
+                  {pageNumbers[pageNumbers.length - 1] < totalPages - 1 && (
+                    <li className="page-item disabled">
+                      <span className="page-link">…</span>
+                    </li>
+                  )}
+                  <li className="page-item">
+                    <button className="page-link font-monospace" onClick={() => setCurrentPage(totalPages)}>
+                      {totalPages}
+                    </button>
+                  </li>
+                </>
+              )}
+
+              <li className={`page-item ${safePage >= totalPages ? 'disabled' : ''}`}>
+                <button className="page-link" onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}>
+                  Next ›
+                </button>
+              </li>
+              <li className={`page-item ${safePage >= totalPages ? 'disabled' : ''}`}>
+                <button className="page-link" onClick={() => setCurrentPage(totalPages)} title="Last Page">
+                  Last »
+                </button>
+              </li>
+            </ul>
+          </nav>
+        </div>
       </div>
     </div>
   );

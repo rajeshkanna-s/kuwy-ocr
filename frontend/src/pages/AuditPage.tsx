@@ -4,12 +4,25 @@ import { api } from '../services/api';
 import type { AuditLog, DocumentItem } from '../types';
 import { DOCUMENT_TYPE_LABELS } from '../types';
 
+type AuditSortField =
+  | 'id'
+  | 'createdAt'
+  | 'documentId'
+  | 'fileName'
+  | 'action'
+  | 'source'
+  | 'status'
+  | 'details'
+  | 'ipAddress';
+
+const PAGE_SIZE_OPTIONS = [25, 50, 100, 500] as const;
+const MAX_PAGES = 100;
+
 export const AuditPage: React.FC = () => {
   const navigate = useNavigate();
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [limit, setLimit] = useState(200);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -17,11 +30,17 @@ export const AuditPage: React.FC = () => {
   const [channelFilter, setChannelFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
 
-  const loadData = async (fetchLimit = limit) => {
+  // DataTable Sort & Pagination
+  const [sortField, setSortField] = useState<AuditSortField>('id');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [pageSize, setPageSize] = useState<number>(25);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+
+  const loadData = async () => {
     setLoading(true);
     try {
       const [fetchedLogs, fetchedDocs] = await Promise.all([
-        api.getAuditLogs(fetchLimit),
+        api.getAuditLogs(5000),
         api.listDocuments(),
       ]);
       setLogs(fetchedLogs);
@@ -34,8 +53,13 @@ export const AuditPage: React.FC = () => {
   };
 
   useEffect(() => {
-    loadData(limit);
-  }, [limit]);
+    loadData();
+  }, []);
+
+  // Reset to page 1 when filters, sort, or pageSize change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, actionFilter, channelFilter, statusFilter, pageSize, sortField, sortOrder]);
 
   // Map documentId -> DocumentItem for rich columns
   const docMap = useMemo(() => {
@@ -55,10 +79,30 @@ export const AuditPage: React.FC = () => {
     return counts;
   }, [logs]);
 
-  // Filtered Logs
+  const handleSort = (field: AuditSortField) => {
+    if (sortField === field) {
+      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortOrder(field === 'action' || field === 'fileName' ? 'asc' : 'desc');
+    }
+  };
+
+  const renderSortIcon = (field: AuditSortField) => {
+    if (sortField !== field) {
+      return <i className="bi bi-arrow-down-up text-muted opacity-50 ms-1" style={{ fontSize: '0.68rem' }}></i>;
+    }
+    return sortOrder === 'asc' ? (
+      <i className="bi bi-sort-up text-primary ms-1" style={{ fontSize: '0.75rem' }}></i>
+    ) : (
+      <i className="bi bi-sort-down text-primary ms-1" style={{ fontSize: '0.75rem' }}></i>
+    );
+  };
+
+  // Filtered & Sorted Logs
   const filteredLogs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return logs.filter((l) => {
+    const list = logs.filter((l) => {
       const doc = l.documentId ? docMap[l.documentId] : undefined;
       const matchesSearch =
         !q ||
@@ -79,7 +123,62 @@ export const AuditPage: React.FC = () => {
 
       return matchesSearch && matchesAction && matchesChannel && matchesStatus;
     });
-  }, [logs, docMap, searchQuery, actionFilter, channelFilter, statusFilter]);
+
+    return [...list].sort((a, b) => {
+      const dir = sortOrder === 'asc' ? 1 : -1;
+      switch (sortField) {
+        case 'id':
+          return (a.id - b.id) * dir;
+        case 'createdAt':
+          return (new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()) * dir;
+        case 'documentId':
+          return ((a.documentId || 0) - (b.documentId || 0)) * dir;
+        case 'fileName': {
+          const nameA = (a.documentId && docMap[a.documentId]?.originalFileName) || '';
+          const nameB = (b.documentId && docMap[b.documentId]?.originalFileName) || '';
+          return nameA.localeCompare(nameB) * dir;
+        }
+        case 'action':
+          return (a.action || '').localeCompare(b.action || '') * dir;
+        case 'source':
+          return (a.source || '').localeCompare(b.source || '') * dir;
+        case 'status':
+          return (a.status || '').localeCompare(b.status || '') * dir;
+        case 'details':
+          return (a.details || '').localeCompare(b.details || '') * dir;
+        case 'ipAddress':
+          return (a.ipAddress || '').localeCompare(b.ipAddress || '') * dir;
+        default:
+          return b.id - a.id;
+      }
+    });
+  }, [logs, docMap, searchQuery, actionFilter, channelFilter, statusFilter, sortField, sortOrder]);
+
+  // Pagination Calculations (Capped at MAX_PAGES = 100)
+  const totalFiltered = filteredLogs.length;
+  const totalPages = Math.max(1, Math.min(MAX_PAGES, Math.ceil(totalFiltered / pageSize)));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, totalFiltered);
+  const paginatedLogs = useMemo(
+    () => filteredLogs.slice(startIndex, endIndex),
+    [filteredLogs, startIndex, endIndex]
+  );
+
+  // Page numbers window (shows up to 7 page buttons)
+  const pageNumbers = useMemo(() => {
+    const pages: number[] = [];
+    const maxButtons = 7;
+    let start = Math.max(1, safePage - Math.floor(maxButtons / 2));
+    let end = Math.min(totalPages, start + maxButtons - 1);
+    if (end - start + 1 < maxButtons) {
+      start = Math.max(1, end - maxButtons + 1);
+    }
+    for (let i = start; i <= end; i++) {
+      pages.push(i);
+    }
+    return pages;
+  }, [safePage, totalPages]);
 
   // Telemetry Aggregations
   const metrics = useMemo(() => {
@@ -141,6 +240,16 @@ export const AuditPage: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  const resetFilters = () => {
+    setSearchQuery('');
+    setActionFilter('ALL');
+    setChannelFilter('ALL');
+    setStatusFilter('ALL');
+    setSortField('id');
+    setSortOrder('desc');
+    setCurrentPage(1);
+  };
+
   const renderActionBadge = (action: string) => {
     const map: Record<string, { bg: string; color: string }> = {
       DOCUMENT_UPLOADED: { bg: '#eff6ff', color: '#2563eb' },
@@ -175,34 +284,23 @@ export const AuditPage: React.FC = () => {
       {/* Slim Header */}
       <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
         <div className="d-flex align-items-center gap-2">
-          <h4 className="fw-bold mb-0 text-slate-900">Telemetry & Audit Logs</h4>
+          <h4 className="fw-bold mb-0 text-slate-900">Audit & Extraction Telemetry</h4>
           <span className="badge bg-secondary-subtle text-secondary border font-monospace">
-            {filteredLogs.length} / {logs.length} events
+            {totalFiltered} / {logs.length} events
           </span>
         </div>
 
         <div className="d-flex align-items-center gap-2">
-          <select
-            className="form-select form-select-sm"
-            style={{ width: '130px' }}
-            value={limit}
-            onChange={(e) => setLimit(Number(e.target.value))}
-          >
-            <option value={100}>Last 100 logs</option>
-            <option value={200}>Last 200 logs</option>
-            <option value={500}>Last 500 logs</option>
-          </select>
-
           <button
             className="btn btn-sm btn-outline-success d-flex align-items-center gap-1"
             onClick={exportAuditCsv}
-            disabled={filteredLogs.length === 0}
+            disabled={totalFiltered === 0}
           >
             <i className="bi bi-file-earmark-spreadsheet"></i>
             <span>Export CSV</span>
           </button>
 
-          <button className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1" onClick={() => loadData(limit)}>
+          <button className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1" onClick={loadData}>
             <i className="bi bi-arrow-clockwise"></i>
             <span>Refresh</span>
           </button>
@@ -298,7 +396,7 @@ export const AuditPage: React.FC = () => {
         ))}
       </div>
 
-      {/* Filter Bar */}
+      {/* Multi-Criteria Filter Bar */}
       <div className="card-enterprise p-2.5 mb-3">
         <div className="row g-2 align-items-center">
           <div className="col-lg-4 col-md-6">
@@ -311,6 +409,11 @@ export const AuditPage: React.FC = () => {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
+              {searchQuery && (
+                <button className="btn btn-outline-secondary" type="button" onClick={() => setSearchQuery('')}>
+                  <i className="bi bi-x"></i>
+                </button>
+              )}
             </div>
           </div>
 
@@ -341,53 +444,155 @@ export const AuditPage: React.FC = () => {
           </div>
 
           <div className="col-lg-1 col-md-3 col-6">
-            <button
-              className="btn btn-sm btn-outline-secondary w-100"
-              onClick={() => {
-                setSearchQuery('');
-                setActionFilter('ALL');
-                setChannelFilter('ALL');
-                setStatusFilter('ALL');
-              }}
-            >
+            <button className="btn btn-sm btn-outline-secondary w-100" onClick={resetFilters}>
               Reset
             </button>
           </div>
         </div>
       </div>
 
-      {/* Audit Table */}
+      {/* DataTable Card */}
       <div className="card-enterprise overflow-hidden">
+        {/* DataTable Top Control Bar (Show 25 / 50 / 100 / 500 + Range Info + Pagination) */}
+        <div className="px-3 py-2 bg-light border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div className="d-flex align-items-center gap-2 flex-wrap">
+            <span className="small fw-semibold text-muted">Show</span>
+            <div className="btn-group btn-group-sm" role="group" aria-label="Rows per page">
+              {PAGE_SIZE_OPTIONS.map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  onClick={() => setPageSize(size)}
+                  className={`btn font-monospace fw-bold ${
+                    pageSize === size ? 'btn-primary' : 'btn-outline-secondary bg-white'
+                  }`}
+                  style={{ fontSize: '0.75rem', padding: '2px 9px' }}
+                >
+                  {size}
+                </button>
+              ))}
+            </div>
+            <span className="small fw-semibold text-muted">entries</span>
+            <span className="text-muted small ms-2 d-none d-md-inline">
+              | Showing <strong className="text-slate-900">{totalFiltered === 0 ? 0 : startIndex + 1}</strong> to{' '}
+              <strong className="text-slate-900">{endIndex}</strong> of{' '}
+              <strong className="text-slate-900">{totalFiltered}</strong> events
+              {totalFiltered !== logs.length && ` (filtered from ${logs.length} total)`}
+            </span>
+          </div>
+
+          {/* Top Quick Pagination */}
+          <div className="d-flex align-items-center gap-1.5">
+            <span className="small text-muted font-monospace me-1">
+              Page <strong>{safePage}</strong> of <strong>{totalPages}</strong> (Max {MAX_PAGES})
+            </span>
+            <div className="btn-group btn-group-sm">
+              <button
+                className="btn btn-outline-secondary bg-white"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage(1)}
+                title="First Page"
+              >
+                <i className="bi bi-chevron-double-left"></i>
+              </button>
+              <button
+                className="btn btn-outline-secondary bg-white"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                title="Previous Page"
+              >
+                <i className="bi bi-chevron-left"></i>
+              </button>
+              <button
+                className="btn btn-outline-secondary bg-white"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                title="Next Page"
+              >
+                <i className="bi bi-chevron-right"></i>
+              </button>
+              <button
+                className="btn btn-outline-secondary bg-white"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage(totalPages)}
+                title="Last Page"
+              >
+                <i className="bi bi-chevron-double-right"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Table Body */}
         {loading ? (
           <div className="text-center py-5 text-muted">
             <div className="spinner-border spinner-border-sm text-primary me-2"></div>
-            <span>Loading audit trail...</span>
+            <span>Loading audit data table...</span>
           </div>
-        ) : filteredLogs.length === 0 ? (
-          <div className="text-center py-5 text-muted">No matching audit events found.</div>
+        ) : totalFiltered === 0 ? (
+          <div className="text-center py-5 text-muted">
+            <i className="bi bi-journal-x fs-2 d-block mb-2"></i>
+            <div className="fw-bold text-slate-800">No matching audit events found</div>
+            <button className="btn btn-sm btn-outline-primary mt-2" onClick={resetFilters}>
+              Reset Filters
+            </button>
+          </div>
         ) : (
           <div className="table-responsive">
             <table className="table-enterprise" style={{ fontSize: '0.82rem' }}>
               <thead>
                 <tr>
-                  <th style={{ width: '65px' }}>Log #</th>
-                  <th style={{ width: '165px' }}>Timestamp</th>
-                  <th style={{ width: '80px' }}>Doc ID</th>
-                  <th>File Name & Type</th>
-                  <th>Action / Event</th>
-                  <th>Channel</th>
-                  <th>Status</th>
-                  <th>Execution Details</th>
-                  <th>Client IP</th>
+                  <th style={{ width: '50px' }} className="text-center">#</th>
+                  <th
+                    style={{ width: '75px', cursor: 'pointer', userSelect: 'none' }}
+                    onClick={() => handleSort('id')}
+                  >
+                    Log # {renderSortIcon('id')}
+                  </th>
+                  <th
+                    style={{ width: '165px', cursor: 'pointer', userSelect: 'none' }}
+                    onClick={() => handleSort('createdAt')}
+                  >
+                    Timestamp {renderSortIcon('createdAt')}
+                  </th>
+                  <th
+                    style={{ width: '85px', cursor: 'pointer', userSelect: 'none' }}
+                    onClick={() => handleSort('documentId')}
+                  >
+                    Doc ID {renderSortIcon('documentId')}
+                  </th>
+                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('fileName')}>
+                    File Name & Type {renderSortIcon('fileName')}
+                  </th>
+                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('action')}>
+                    Action / Event {renderSortIcon('action')}
+                  </th>
+                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('source')}>
+                    Channel {renderSortIcon('source')}
+                  </th>
+                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('status')}>
+                    Status {renderSortIcon('status')}
+                  </th>
+                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('details')}>
+                    Execution Details {renderSortIcon('details')}
+                  </th>
+                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('ipAddress')}>
+                    Client IP {renderSortIcon('ipAddress')}
+                  </th>
                   <th>User Agent</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredLogs.map((log) => {
+                {paginatedLogs.map((log, idx) => {
                   const doc = log.documentId ? docMap[log.documentId] : undefined;
+                  const rowNum = startIndex + idx + 1;
                   return (
                     <tr key={log.id}>
-                      <td className="text-muted font-monospace fw-semibold">#{log.id}</td>
+                      <td className="text-center text-muted font-monospace" style={{ fontSize: '0.73rem' }}>
+                        {rowNum}
+                      </td>
+
+                      <td className="text-slate-700 font-monospace fw-semibold">#{log.id}</td>
 
                       <td className="text-nowrap font-monospace text-muted" style={{ fontSize: '0.75rem' }}>
                         {new Date(log.createdAt).toLocaleString('en-IN', {
@@ -487,6 +692,91 @@ export const AuditPage: React.FC = () => {
             </table>
           </div>
         )}
+
+        {/* DataTable Bottom Pagination Footer */}
+        <div className="px-3 py-2.5 bg-light border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div className="d-flex align-items-center gap-2 flex-wrap">
+            <span className="small text-muted">
+              Showing <strong className="text-slate-900">{totalFiltered === 0 ? 0 : startIndex + 1}</strong> to{' '}
+              <strong className="text-slate-900">{endIndex}</strong> of{' '}
+              <strong className="text-slate-900">{totalFiltered}</strong> events
+            </span>
+            <select
+              className="form-select form-select-sm font-monospace"
+              style={{ width: '130px', fontSize: '0.76rem' }}
+              value={pageSize}
+              onChange={(e) => setPageSize(Number(e.target.value))}
+            >
+              {PAGE_SIZE_OPTIONS.map((sz) => (
+                <option key={sz} value={sz}>
+                  {sz} / page
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <nav aria-label="Audit logs pagination">
+            <ul className="pagination pagination-sm mb-0">
+              <li className={`page-item ${safePage <= 1 ? 'disabled' : ''}`}>
+                <button className="page-link" onClick={() => setCurrentPage(1)} title="First Page">
+                  « First
+                </button>
+              </li>
+              <li className={`page-item ${safePage <= 1 ? 'disabled' : ''}`}>
+                <button className="page-link" onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}>
+                  ‹ Prev
+                </button>
+              </li>
+
+              {pageNumbers[0] > 1 && (
+                <>
+                  <li className="page-item">
+                    <button className="page-link font-monospace" onClick={() => setCurrentPage(1)}>1</button>
+                  </li>
+                  {pageNumbers[0] > 2 && (
+                    <li className="page-item disabled">
+                      <span className="page-link">…</span>
+                    </li>
+                  )}
+                </>
+              )}
+
+              {pageNumbers.map((num) => (
+                <li key={num} className={`page-item ${safePage === num ? 'active' : ''}`}>
+                  <button className="page-link font-monospace fw-semibold" onClick={() => setCurrentPage(num)}>
+                    {num}
+                  </button>
+                </li>
+              ))}
+
+              {pageNumbers[pageNumbers.length - 1] < totalPages && (
+                <>
+                  {pageNumbers[pageNumbers.length - 1] < totalPages - 1 && (
+                    <li className="page-item disabled">
+                      <span className="page-link">…</span>
+                    </li>
+                  )}
+                  <li className="page-item">
+                    <button className="page-link font-monospace" onClick={() => setCurrentPage(totalPages)}>
+                      {totalPages}
+                    </button>
+                  </li>
+                </>
+              )}
+
+              <li className={`page-item ${safePage >= totalPages ? 'disabled' : ''}`}>
+                <button className="page-link" onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}>
+                  Next ›
+                </button>
+              </li>
+              <li className={`page-item ${safePage >= totalPages ? 'disabled' : ''}`}>
+                <button className="page-link" onClick={() => setCurrentPage(totalPages)} title="Last Page">
+                  Last »
+                </button>
+              </li>
+            </ul>
+          </nav>
+        </div>
       </div>
     </div>
   );
