@@ -112,11 +112,11 @@ export const UploadPage: React.FC = () => {
           prev.map((u) =>
             u.id === item.id
               ? {
-                  ...u,
-                  status: 'error',
-                  progress: 0,
-                  errorMessage: err.response?.data?.message || err.message || 'Upload failed',
-                }
+                ...u,
+                status: 'error',
+                progress: 0,
+                errorMessage: err.response?.data?.message || err.message || 'Upload failed',
+              }
               : u
           )
         );
@@ -164,23 +164,24 @@ export const UploadPage: React.FC = () => {
           borderRadius: '4px',
         }}
       >
-        {ext}
+        .{ext}
       </span>
     );
   };
 
   return (
     <div className="container py-4" style={{ maxWidth: '980px' }}>
-      {/* Slim Header Bar */}
-      <div className="d-flex justify-content-between align-items-center mb-3">
-        <div>
-          <h4 className="fw-bold mb-0 text-slate-900">Document OCR Upload</h4>
+      {/* Executive Page Header */}
+      <div className="page-header-bar">
+        <div className="page-title-group">
+          <h4 className="page-title">Document OCR Upload</h4>
         </div>
+
         <div className="d-flex align-items-center gap-2">
           <span className="small text-muted fw-semibold">Language:</span>
           <select
-            className="form-select form-select-sm"
-            style={{ width: '130px', borderRadius: '6px', fontSize: '0.82rem' }}
+            className="form-select form-select-sm bg-white"
+            style={{ width: '135px', borderRadius: '7px', fontSize: '0.82rem' }}
             value={language}
             onChange={(e) => setLanguage(e.target.value)}
           >
@@ -189,22 +190,23 @@ export const UploadPage: React.FC = () => {
             <option value="tam">Tamil (tam)</option>
           </select>
           <button
-            className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1"
+            className="btn btn-outline-secondary btn-toolbar-action bg-white"
             onClick={() => navigate('/documents')}
           >
-            <i className="bi bi-table"></i> Repository
+            <i className="bi bi-table"></i>
+            <span>Repository</span>
           </button>
         </div>
       </div>
 
-      {/* Main Slim Card */}
-      <div className="card-enterprise p-3 mb-3">
+      {/* Main Upload Console Card */}
+      <div className="card-enterprise p-4 mb-3">
         {/* Document Type Selector - Slim Pills */}
         <div className="mb-3">
           <div className="small fw-bold text-uppercase text-muted mb-2" style={{ fontSize: '0.72rem', letterSpacing: '0.05em' }}>
-            Document Type
+            Select Document Classification
           </div>
-          <div className="d-flex flex-wrap gap-1.5">
+          <div className="d-flex flex-wrap gap-2">
             {DOC_TYPES.map((dt) => {
               const active = selectedType === dt.type;
               return (
@@ -212,15 +214,16 @@ export const UploadPage: React.FC = () => {
                   key={dt.type}
                   type="button"
                   onClick={() => setSelectedType(dt.type)}
-                  className="btn btn-sm d-flex align-items-center gap-1.5"
+                  className="btn btn-sm d-inline-flex align-items-center gap-2"
                   style={{
-                    borderRadius: '7px',
-                    padding: '6px 12px',
+                    borderRadius: '8px',
+                    padding: '6px 14px',
                     fontSize: '0.82rem',
-                    fontWeight: active ? 600 : 500,
+                    fontWeight: active ? 700 : 600,
                     background: active ? dt.color : '#f8fafc',
                     color: active ? '#ffffff' : '#334155',
-                    border: active ? `1px solid ${dt.color}` : '1px solid #e2e8f0',
+                    border: active ? `1px solid ${dt.color}` : '1px solid #cbd5e1',
+                    boxShadow: active ? `0 2px 6px ${dt.color}35` : 'none',
                     transition: 'all 0.15s ease',
                   }}
                 >
@@ -234,8 +237,7 @@ export const UploadPage: React.FC = () => {
 
         {/* Slim Dropzone */}
         <div
-          className={`dropzone-enterprise py-4 px-3 ${isDragging ? 'dragging' : ''}`}
-          style={{ borderRadius: '12px' }}
+          className={`dropzone-enterprise ${isDragging ? 'dragging' : ''}`}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
@@ -254,25 +256,26 @@ export const UploadPage: React.FC = () => {
             <div
               className="mb-2 d-flex align-items-center justify-content-center"
               style={{
-                width: '48px',
-                height: '48px',
+                width: '52px',
+                height: '52px',
                 borderRadius: '12px',
                 background: '#eff6ff',
                 color: '#2563eb',
-                fontSize: '1.4rem',
+                fontSize: '1.5rem',
+                border: '1px solid #bfdbfe',
               }}
             >
               <i className="bi bi-cloud-arrow-up-fill"></i>
             </div>
-            <div className="fw-bold text-slate-900 mb-1" style={{ fontSize: '0.95rem' }}>
+            <div className="fw-bold text-slate-900 mb-1" style={{ fontSize: '0.96rem' }}>
               Drag & drop files here, or <span className="text-primary text-decoration-underline">browse</span>
             </div>
-            <div className="d-flex gap-1.5 flex-wrap justify-content-center mt-1">
-              {['JPG', 'PNG', 'PDF', 'DOCX', 'TXT'].map((f) => (
+            <div className="d-flex gap-2 flex-wrap justify-content-center mt-2">
+              {['.JPG', '.PNG', '.PDF', '.DOCX', '.TXT'].map((f) => (
                 <span
                   key={f}
-                  className="badge bg-white text-secondary border"
-                  style={{ fontSize: '0.68rem', fontWeight: 600, padding: '3px 7px' }}
+                  className="badge bg-white text-secondary border font-monospace"
+                  style={{ fontSize: '0.7rem', fontWeight: 600, padding: '4px 8px' }}
                 >
                   {f}
                 </span>
@@ -285,22 +288,20 @@ export const UploadPage: React.FC = () => {
       {/* Compact Upload Queue Table */}
       {uploads.length > 0 && (
         <div className="card-enterprise overflow-hidden">
-          <div className="px-3 py-2.5 bg-light border-bottom d-flex justify-content-between align-items-center">
-            <span className="fw-bold small text-slate-800">
+          <div className="datatable-toolbar">
+            <span className="fw-bold small text-slate-900">
               Upload Queue ({uploads.length})
             </span>
             <div className="d-flex gap-2">
               <button
-                className="btn btn-sm btn-outline-secondary py-1 px-2"
-                style={{ fontSize: '0.78rem' }}
+                className="btn btn-sm btn-outline-secondary bg-white"
                 onClick={() => setUploads([])}
                 disabled={uploadingAll}
               >
                 Clear
               </button>
               <button
-                className="btn btn-sm btn-primary py-1 px-3 fw-semibold d-flex align-items-center gap-1.5"
-                style={{ fontSize: '0.8rem' }}
+                className="btn btn-sm btn-primary btn-toolbar-action"
                 onClick={startUpload}
                 disabled={uploadingAll || uploads.every((u) => u.status === 'completed')}
               >
@@ -320,31 +321,31 @@ export const UploadPage: React.FC = () => {
           </div>
 
           <div className="table-responsive">
-            <table className="table table-sm align-middle mb-0" style={{ fontSize: '0.85rem' }}>
-              <thead className="table-light text-muted" style={{ fontSize: '0.74rem', textTransform: 'uppercase' }}>
+            <table className="table-enterprise">
+              <thead>
                 <tr>
-                  <th className="ps-3 py-2">File</th>
-                  <th className="py-2">Format</th>
-                  <th className="py-2">Size</th>
-                  <th className="py-2">Document Type</th>
-                  <th className="py-2">Status</th>
-                  <th className="pe-3 py-2 text-end">Action</th>
+                  <th>File</th>
+                  <th>Format</th>
+                  <th>Size</th>
+                  <th>Document Type</th>
+                  <th>Status</th>
+                  <th className="text-end">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {uploads.map((item) => (
                   <tr key={item.id}>
-                    <td className="ps-3 py-2 fw-semibold text-truncate" style={{ maxWidth: '240px' }} title={item.file.name}>
+                    <td className="fw-semibold text-truncate" style={{ maxWidth: '240px' }} title={item.file.name}>
                       {item.file.name}
                     </td>
-                    <td className="py-2">{getExtBadge(item.file.name)}</td>
-                    <td className="py-2 text-muted font-monospace" style={{ fontSize: '0.78rem' }}>
+                    <td>{getExtBadge(item.file.name)}</td>
+                    <td className="text-muted font-monospace" style={{ fontSize: '0.78rem' }}>
                       {formatSize(item.file.size)}
                     </td>
-                    <td className="py-2">
+                    <td>
                       <select
-                        className="form-select form-select-sm py-0.5"
-                        style={{ width: '140px', fontSize: '0.78rem' }}
+                        className="form-select form-select-sm"
+                        style={{ width: '145px', fontSize: '0.78rem' }}
                         value={item.documentType}
                         disabled={item.status === 'completed' || item.status === 'uploading'}
                         onChange={(e) => updateItemDocType(item.id, e.target.value as DocumentType)}
@@ -356,7 +357,7 @@ export const UploadPage: React.FC = () => {
                         ))}
                       </select>
                     </td>
-                    <td className="py-2" style={{ minWidth: '130px' }}>
+                    <td style={{ minWidth: '130px' }}>
                       {item.status === 'uploading' ? (
                         <div className="progress" style={{ height: '6px' }}>
                           <div
@@ -376,10 +377,10 @@ export const UploadPage: React.FC = () => {
                         <span className="badge bg-secondary-subtle text-secondary">Queued</span>
                       )}
                     </td>
-                    <td className="pe-3 py-2 text-end">
+                    <td className="text-end">
                       {item.status === 'completed' && item.documentId ? (
                         <button
-                          className="btn btn-sm btn-primary py-0.5 px-2"
+                          className="btn btn-sm btn-primary px-2 py-1"
                           style={{ fontSize: '0.76rem' }}
                           onClick={() => navigate(`/documents/${item.documentId}`)}
                         >

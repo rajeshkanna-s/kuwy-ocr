@@ -22,7 +22,7 @@ export const App: React.FC = () => {
         </main>
         <footer className="bg-white border-top py-3 text-center text-muted small mt-auto">
           <div className="container">
-            Kuwy OCR Document Processing Platform &copy; 2026. High-Accuracy OCR & Extraction Engine.
+            &copy; 2026  Kuwy technology
           </div>
         </footer>
       </div>

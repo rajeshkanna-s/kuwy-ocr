@@ -93,9 +93,9 @@ export const AuditPage: React.FC = () => {
       return <i className="bi bi-arrow-down-up text-muted opacity-50 ms-1" style={{ fontSize: '0.68rem' }}></i>;
     }
     return sortOrder === 'asc' ? (
-      <i className="bi bi-sort-up text-primary ms-1" style={{ fontSize: '0.75rem' }}></i>
+      <i className="bi bi-sort-up text-primary ms-1" style={{ fontSize: '0.78rem' }}></i>
     ) : (
-      <i className="bi bi-sort-down text-primary ms-1" style={{ fontSize: '0.75rem' }}></i>
+      <i className="bi bi-sort-down text-primary ms-1" style={{ fontSize: '0.78rem' }}></i>
     );
   };
 
@@ -250,6 +250,12 @@ export const AuditPage: React.FC = () => {
     setCurrentPage(1);
   };
 
+  const hasActiveFilters =
+    searchQuery.trim() !== '' ||
+    actionFilter !== 'ALL' ||
+    channelFilter !== 'ALL' ||
+    statusFilter !== 'ALL';
+
   const renderActionBadge = (action: string) => {
     const map: Record<string, { bg: string; color: string }> = {
       DOCUMENT_UPLOADED: { bg: '#eff6ff', color: '#2563eb' },
@@ -281,18 +287,18 @@ export const AuditPage: React.FC = () => {
 
   return (
     <div className="container-fluid px-lg-4 px-3 py-3">
-      {/* Slim Header */}
-      <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-        <div className="d-flex align-items-center gap-2">
-          <h4 className="fw-bold mb-0 text-slate-900">Audit & Extraction Telemetry</h4>
-          <span className="badge bg-secondary-subtle text-secondary border font-monospace">
+      {/* Executive Page Header */}
+      <div className="page-header-bar">
+        <div className="page-title-group">
+          <h4 className="page-title">Audit & Extraction Telemetry</h4>
+          <span className="record-count-pill">
             {totalFiltered} / {logs.length} events
           </span>
         </div>
 
         <div className="d-flex align-items-center gap-2">
           <button
-            className="btn btn-sm btn-outline-success d-flex align-items-center gap-1"
+            className="btn btn-outline-success btn-toolbar-action bg-white"
             onClick={exportAuditCsv}
             disabled={totalFiltered === 0}
           >
@@ -300,31 +306,41 @@ export const AuditPage: React.FC = () => {
             <span>Export CSV</span>
           </button>
 
-          <button className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1" onClick={loadData}>
+          <button className="btn btn-outline-secondary btn-toolbar-action bg-white" onClick={loadData}>
             <i className="bi bi-arrow-clockwise"></i>
             <span>Refresh</span>
           </button>
         </div>
       </div>
 
-      {/* 6 Slim KPI Cards */}
-      <div className="row g-2 mb-2">
+      {/* Executive KPI Cards Strip */}
+      <div className="row g-3 mb-3">
         <div className="col-xl-2 col-md-4 col-6">
-          <div className="card-enterprise p-2.5 px-3">
-            <div className="text-muted fw-bold text-uppercase" style={{ fontSize: '0.68rem' }}>Audit Events</div>
-            <div className="d-flex align-items-baseline justify-content-between mt-0.5">
-              <span className="fs-4 fw-bolder text-slate-900">{metrics.totalEvents}</span>
-              <span className="small text-muted">Recorded</span>
+          <div className="kpi-card accent-blue">
+            <div className="kpi-header">
+              <span className="kpi-label">Audit Events</span>
+              <span className="kpi-icon" style={{ background: '#eff6ff', color: '#2563eb' }}>
+                <i className="bi bi-journal-text"></i>
+              </span>
+            </div>
+            <div className="kpi-body">
+              <span className="kpi-value">{metrics.totalEvents}</span>
+              <span className="kpi-subtext">Recorded</span>
             </div>
           </div>
         </div>
 
         <div className="col-xl-2 col-md-4 col-6">
-          <div className="card-enterprise p-2.5 px-3">
-            <div className="text-muted fw-bold text-uppercase" style={{ fontSize: '0.68rem' }}>Success Rate</div>
-            <div className="d-flex align-items-baseline justify-content-between mt-0.5">
-              <span className="fs-4 fw-bolder text-success">{metrics.successEvents}</span>
-              <span className="badge bg-success-subtle text-success">
+          <div className="kpi-card accent-emerald">
+            <div className="kpi-header">
+              <span className="kpi-label">Success Rate</span>
+              <span className="kpi-icon" style={{ background: '#ecfdf5', color: '#059669' }}>
+                <i className="bi bi-shield-check"></i>
+              </span>
+            </div>
+            <div className="kpi-body">
+              <span className="kpi-value" style={{ color: '#059669' }}>{metrics.successEvents}</span>
+              <span className="badge bg-success-subtle text-success border border-success-subtle">
                 {metrics.totalEvents ? Math.round((metrics.successEvents / metrics.totalEvents) * 100) : 100}%
               </span>
             </div>
@@ -332,159 +348,189 @@ export const AuditPage: React.FC = () => {
         </div>
 
         <div className="col-xl-2 col-md-4 col-6">
-          <div className="card-enterprise p-2.5 px-3">
-            <div className="text-muted fw-bold text-uppercase" style={{ fontSize: '0.68rem' }}>Failed Events</div>
-            <div className="d-flex align-items-baseline justify-content-between mt-0.5">
-              <span className="fs-4 fw-bolder text-danger">{metrics.failedEvents}</span>
-              <span className="small text-muted">Errors</span>
+          <div className="kpi-card accent-rose">
+            <div className="kpi-header">
+              <span className="kpi-label">Failed Events</span>
+              <span className="kpi-icon" style={{ background: '#fef2f2', color: '#e11d48' }}>
+                <i className="bi bi-exclamation-octagon"></i>
+              </span>
+            </div>
+            <div className="kpi-body">
+              <span className="kpi-value" style={{ color: '#e11d48' }}>{metrics.failedEvents}</span>
+              <span className="kpi-subtext">Errors</span>
             </div>
           </div>
         </div>
 
         <div className="col-xl-2 col-md-4 col-6">
-          <div className="card-enterprise p-2.5 px-3">
-            <div className="text-muted fw-bold text-uppercase" style={{ fontSize: '0.68rem' }}>OCR Extractions</div>
-            <div className="d-flex align-items-baseline justify-content-between mt-0.5">
-              <span className="fs-4 fw-bolder text-primary">{metrics.totalExtractions}</span>
-              <span className="small text-muted">Total Runs</span>
+          <div className="kpi-card accent-indigo">
+            <div className="kpi-header">
+              <span className="kpi-label">OCR Extractions</span>
+              <span className="kpi-icon" style={{ background: '#eef2ff', color: '#4f46e5' }}>
+                <i className="bi bi-cpu"></i>
+              </span>
+            </div>
+            <div className="kpi-body">
+              <span className="kpi-value" style={{ color: '#4f46e5' }}>{metrics.totalExtractions}</span>
+              <span className="kpi-subtext">Total Runs</span>
             </div>
           </div>
         </div>
 
         <div className="col-xl-2 col-md-4 col-6">
-          <div className="card-enterprise p-2.5 px-3">
-            <div className="text-muted fw-bold text-uppercase" style={{ fontSize: '0.68rem' }}>REST API Channel</div>
-            <div className="d-flex align-items-baseline justify-content-between mt-0.5">
-              <span className="fs-4 fw-bolder text-indigo-600">{metrics.apiEvents}</span>
-              <span className="small text-muted">API Logs</span>
+          <div className="kpi-card accent-blue">
+            <div className="kpi-header">
+              <span className="kpi-label">REST API Channel</span>
+              <span className="kpi-icon" style={{ background: '#eff6ff', color: '#2563eb' }}>
+                <i className="bi bi-braces"></i>
+              </span>
+            </div>
+            <div className="kpi-body">
+              <span className="kpi-value">{metrics.apiEvents}</span>
+              <span className="kpi-subtext">API Logs</span>
             </div>
           </div>
         </div>
 
         <div className="col-xl-2 col-md-4 col-6">
-          <div className="card-enterprise p-2.5 px-3">
-            <div className="text-muted fw-bold text-uppercase" style={{ fontSize: '0.68rem' }}>Frontend Channel</div>
-            <div className="d-flex align-items-baseline justify-content-between mt-0.5">
-              <span className="fs-4 fw-bolder text-slate-800">{metrics.webEvents}</span>
-              <span className="small text-muted">Web Logs</span>
+          <div className="kpi-card accent-slate">
+            <div className="kpi-header">
+              <span className="kpi-label">Frontend Channel</span>
+              <span className="kpi-icon" style={{ background: '#f1f5f9', color: '#334155' }}>
+                <i className="bi bi-window-desktop"></i>
+              </span>
+            </div>
+            <div className="kpi-body">
+              <span className="kpi-value">{metrics.webEvents}</span>
+              <span className="kpi-subtext">Web Logs</span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Action Quick-Filter Pills */}
-      <div className="card-enterprise p-2 px-3 mb-2 d-flex align-items-center gap-1.5 flex-wrap">
-        <span className="small fw-bold text-muted me-1" style={{ fontSize: '0.72rem' }}>EVENTS:</span>
-        <button
-          type="button"
-          onClick={() => setActionFilter('ALL')}
-          className={`btn btn-sm py-0.5 px-2 ${actionFilter === 'ALL' ? 'btn-dark' : 'btn-light border'}`}
-          style={{ fontSize: '0.72rem', fontWeight: 600 }}
-        >
-          ALL ({logs.length})
-        </button>
-        {Object.entries(actionCounts).map(([act, count]) => (
-          <button
-            key={act}
-            type="button"
-            onClick={() => setActionFilter(actionFilter === act ? 'ALL' : act)}
-            className={`btn btn-sm py-0.5 px-2 font-monospace ${actionFilter === act ? 'btn-primary' : 'btn-light border'}`}
-            style={{ fontSize: '0.71rem', fontWeight: 600 }}
-          >
-            {act} ({count})
-          </button>
-        ))}
-      </div>
-
-      {/* Multi-Criteria Filter Bar */}
-      <div className="card-enterprise p-2.5 mb-3">
-        <div className="row g-2 align-items-center">
-          <div className="col-lg-4 col-md-6">
-            <div className="input-group input-group-sm">
-              <span className="input-group-text bg-white text-muted"><i className="bi bi-search"></i></span>
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Search details, #docId, file name, IP, user-agent..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-              {searchQuery && (
-                <button className="btn btn-outline-secondary" type="button" onClick={() => setSearchQuery('')}>
-                  <i className="bi bi-x"></i>
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="col-lg-3 col-md-3 col-6">
-            <select className="form-select form-select-sm" value={actionFilter} onChange={(e) => setActionFilter(e.target.value)}>
-              <option value="ALL">All Actions</option>
-              {Object.keys(actionCounts).map((act) => (
-                <option key={act} value={act}>{act}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="col-lg-2 col-md-3 col-6">
-            <select className="form-select form-select-sm" value={channelFilter} onChange={(e) => setChannelFilter(e.target.value)}>
-              <option value="ALL">All Channels</option>
-              <option value="FRONTEND">FRONTEND (Web UI)</option>
-              <option value="API">REST_API (Programmatic)</option>
-            </select>
-          </div>
-
-          <div className="col-lg-2 col-md-3 col-6">
-            <select className="form-select form-select-sm" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-              <option value="ALL">All Statuses</option>
-              <option value="SUCCESS">SUCCESS</option>
-              <option value="IN_PROGRESS">IN_PROGRESS</option>
-              <option value="FAILED">FAILED</option>
-            </select>
-          </div>
-
-          <div className="col-lg-1 col-md-3 col-6">
-            <button className="btn btn-sm btn-outline-secondary w-100" onClick={resetFilters}>
-              Reset
+      {/* Unified Filter & Event Facet Surface */}
+      <div className="filter-surface">
+        {/* Top Row: Event Quick-Filter Chips */}
+        <div className="facet-strip">
+          <div className="facet-group">
+            <span className="facet-group-label">
+              <i className="bi bi-lightning-charge"></i> Events:
+            </span>
+            <button
+              type="button"
+              onClick={() => setActionFilter('ALL')}
+              className={`facet-pill ${actionFilter === 'ALL' ? 'active' : ''}`}
+            >
+              <span>ALL</span>
+              <span className="facet-pill-count">{logs.length}</span>
             </button>
+            {Object.entries(actionCounts).map(([act, count]) => (
+              <button
+                key={act}
+                type="button"
+                onClick={() => setActionFilter(actionFilter === act ? 'ALL' : act)}
+                className={`facet-pill font-monospace ${actionFilter === act ? 'active' : ''}`}
+              >
+                <span>{act}</span>
+                <span className="facet-pill-count">{count}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Bottom Row: Search & Dropdown Filters */}
+        <div className="filter-controls-row">
+          <div className="row g-2 align-items-center">
+            <div className="col-lg-4 col-md-6">
+              <div className="input-group input-group-sm">
+                <span className="input-group-text bg-light text-muted">
+                  <i className="bi bi-search"></i>
+                </span>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Search details, #docId, file name, IP, user-agent..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                {searchQuery && (
+                  <button className="btn btn-outline-secondary" type="button" onClick={() => setSearchQuery('')}>
+                    <i className="bi bi-x-lg"></i>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="col-lg-3 col-md-3 col-6">
+              <select className="form-select form-select-sm" value={actionFilter} onChange={(e) => setActionFilter(e.target.value)}>
+                <option value="ALL">All Actions</option>
+                {Object.keys(actionCounts).map((act) => (
+                  <option key={act} value={act}>{act}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="col-lg-2 col-md-3 col-6">
+              <select className="form-select form-select-sm" value={channelFilter} onChange={(e) => setChannelFilter(e.target.value)}>
+                <option value="ALL">All Channels</option>
+                <option value="FRONTEND">FRONTEND (Web UI)</option>
+                <option value="API">REST_API (Programmatic)</option>
+              </select>
+            </div>
+
+            <div className="col-lg-2 col-md-3 col-6">
+              <select className="form-select form-select-sm" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                <option value="ALL">All Statuses</option>
+                <option value="SUCCESS">SUCCESS</option>
+                <option value="IN_PROGRESS">IN_PROGRESS</option>
+                <option value="FAILED">FAILED</option>
+              </select>
+            </div>
+
+            <div className="col-lg-1 col-md-3 col-6">
+              <button
+                className={`btn btn-sm w-100 fw-semibold ${
+                  hasActiveFilters ? 'btn-danger' : 'btn-outline-secondary'
+                }`}
+                onClick={resetFilters}
+              >
+                <i className="bi bi-arrow-counterclockwise me-1"></i>Reset
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
       {/* DataTable Card */}
       <div className="card-enterprise overflow-hidden">
-        {/* DataTable Top Control Bar (Show 25 / 50 / 100 / 500 + Range Info + Pagination) */}
-        <div className="px-3 py-2 bg-light border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+        {/* DataTable Top Control Bar */}
+        <div className="datatable-toolbar">
           <div className="d-flex align-items-center gap-2 flex-wrap">
-            <span className="small fw-semibold text-muted">Show</span>
-            <div className="btn-group btn-group-sm" role="group" aria-label="Rows per page">
+            <span className="small fw-bold text-muted">Show</span>
+            <div className="entries-selector-group" role="group" aria-label="Rows per page">
               {PAGE_SIZE_OPTIONS.map((size) => (
                 <button
                   key={size}
                   type="button"
                   onClick={() => setPageSize(size)}
-                  className={`btn font-monospace fw-bold ${
-                    pageSize === size ? 'btn-primary' : 'btn-outline-secondary bg-white'
-                  }`}
-                  style={{ fontSize: '0.75rem', padding: '2px 9px' }}
+                  className={`entries-btn ${pageSize === size ? 'active' : ''}`}
                 >
                   {size}
                 </button>
               ))}
             </div>
-            <span className="small fw-semibold text-muted">entries</span>
+            <span className="small fw-bold text-muted">entries</span>
             <span className="text-muted small ms-2 d-none d-md-inline">
-              | Showing <strong className="text-slate-900">{totalFiltered === 0 ? 0 : startIndex + 1}</strong> to{' '}
+              | Showing <strong className="text-slate-900">{totalFiltered === 0 ? 0 : startIndex + 1}</strong>–
               <strong className="text-slate-900">{endIndex}</strong> of{' '}
               <strong className="text-slate-900">{totalFiltered}</strong> events
-              {totalFiltered !== logs.length && ` (filtered from ${logs.length} total)`}
+              {totalFiltered !== logs.length && ` (filtered from ${logs.length})`}
             </span>
           </div>
 
-          {/* Top Quick Pagination */}
-          <div className="d-flex align-items-center gap-1.5">
-            <span className="small text-muted font-monospace me-1">
-              Page <strong>{safePage}</strong> of <strong>{totalPages}</strong> (Max {MAX_PAGES})
+          <div className="d-flex align-items-center gap-2">
+            <span className="small text-muted font-monospace">
+              Page <strong className="text-slate-900">{safePage}</strong> / <strong>{totalPages}</strong>
             </span>
             <div className="btn-group btn-group-sm">
               <button
@@ -539,44 +585,35 @@ export const AuditPage: React.FC = () => {
           </div>
         ) : (
           <div className="table-responsive">
-            <table className="table-enterprise" style={{ fontSize: '0.82rem' }}>
+            <table className="table-enterprise">
               <thead>
                 <tr>
-                  <th style={{ width: '50px' }} className="text-center">#</th>
-                  <th
-                    style={{ width: '75px', cursor: 'pointer', userSelect: 'none' }}
-                    onClick={() => handleSort('id')}
-                  >
+                  <th style={{ width: '48px' }} className="text-center">#</th>
+                  <th style={{ width: '75px' }} className="sortable-th" onClick={() => handleSort('id')}>
                     Log # {renderSortIcon('id')}
                   </th>
-                  <th
-                    style={{ width: '165px', cursor: 'pointer', userSelect: 'none' }}
-                    onClick={() => handleSort('createdAt')}
-                  >
+                  <th style={{ width: '165px' }} className="sortable-th" onClick={() => handleSort('createdAt')}>
                     Timestamp {renderSortIcon('createdAt')}
                   </th>
-                  <th
-                    style={{ width: '85px', cursor: 'pointer', userSelect: 'none' }}
-                    onClick={() => handleSort('documentId')}
-                  >
+                  <th style={{ width: '85px' }} className="sortable-th" onClick={() => handleSort('documentId')}>
                     Doc ID {renderSortIcon('documentId')}
                   </th>
-                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('fileName')}>
+                  <th className="sortable-th" onClick={() => handleSort('fileName')}>
                     File Name & Type {renderSortIcon('fileName')}
                   </th>
-                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('action')}>
+                  <th className="sortable-th" onClick={() => handleSort('action')}>
                     Action / Event {renderSortIcon('action')}
                   </th>
-                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('source')}>
+                  <th className="sortable-th" onClick={() => handleSort('source')}>
                     Channel {renderSortIcon('source')}
                   </th>
-                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('status')}>
+                  <th className="sortable-th" onClick={() => handleSort('status')}>
                     Status {renderSortIcon('status')}
                   </th>
-                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('details')}>
+                  <th className="sortable-th" onClick={() => handleSort('details')}>
                     Execution Details {renderSortIcon('details')}
                   </th>
-                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('ipAddress')}>
+                  <th className="sortable-th" onClick={() => handleSort('ipAddress')}>
                     Client IP {renderSortIcon('ipAddress')}
                   </th>
                   <th>User Agent</th>
@@ -694,7 +731,7 @@ export const AuditPage: React.FC = () => {
         )}
 
         {/* DataTable Bottom Pagination Footer */}
-        <div className="px-3 py-2.5 bg-light border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div className="datatable-footer">
           <div className="d-flex align-items-center gap-2 flex-wrap">
             <span className="small text-muted">
               Showing <strong className="text-slate-900">{totalFiltered === 0 ? 0 : startIndex + 1}</strong> to{' '}
@@ -703,7 +740,7 @@ export const AuditPage: React.FC = () => {
             </span>
             <select
               className="form-select form-select-sm font-monospace"
-              style={{ width: '130px', fontSize: '0.76rem' }}
+              style={{ width: '125px', fontSize: '0.76rem' }}
               value={pageSize}
               onChange={(e) => setPageSize(Number(e.target.value))}
             >

@@ -114,7 +114,7 @@ export const DocumentResultPage: React.FC = () => {
   };
 
   const getFileExtension = (filename: string): string => {
-    const parts = filename.split('.');
+    const parts = (filename || '').split('.');
     return parts.length > 1 ? parts.pop()!.toUpperCase() : 'FILE';
   };
 
@@ -168,87 +168,101 @@ export const DocumentResultPage: React.FC = () => {
 
   return (
     <div className="container-fluid px-lg-4 px-3 py-3">
-      {/* Slim Top Navigation & Actions */}
-      <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-        <div className="d-flex align-items-center gap-2">
+      {/* Executive Page Header */}
+      <div className="page-header-bar">
+        <div className="d-flex align-items-center gap-2 flex-wrap">
           <button
-            className="btn btn-sm btn-light border d-flex align-items-center gap-1"
+            className="btn btn-outline-secondary btn-toolbar-action bg-white"
             onClick={() => navigate('/documents')}
           >
-            <i className="bi bi-arrow-left"></i> Repository
+            <i className="bi bi-arrow-left"></i>
+            <span>Repository</span>
           </button>
-          <span className="text-muted">/</span>
           <span className="badge bg-dark font-monospace">#{document.id}</span>
-          <span className="fw-bold text-slate-900 text-truncate" style={{ maxWidth: '300px' }}>
+          <h5 className="fw-bold mb-0 text-slate-900 text-truncate" style={{ maxWidth: '320px' }}>
             {document.originalFileName}
-          </span>
-          <span className="badge bg-primary-subtle text-primary border border-primary-subtle">
+          </h5>
+          <span className="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace">
             .{getFileExtension(document.originalFileName)}
           </span>
-          <span className="badge bg-indigo-50 text-indigo-700 border" style={{ background: '#eef2ff', color: '#4338ca' }}>
+          <span className="badge border" style={{ background: '#eef2ff', color: '#4338ca' }}>
             {DOCUMENT_TYPE_LABELS[document.documentType] || document.documentType}
           </span>
           <StatusBadge status={document.status} />
         </div>
 
-        <div className="d-flex gap-1.5 flex-wrap">
+        <div className="d-flex gap-2 flex-wrap">
           {document.status === 'COMPLETED' && (
             <>
               <button
-                className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1"
+                className="btn btn-outline-secondary btn-toolbar-action bg-white"
                 onClick={() => api.downloadResult(docId, 'txt', document.originalFileName)}
               >
-                <i className="bi bi-filetype-txt"></i> TXT
+                <i className="bi bi-filetype-txt"></i>
+                <span>TXT</span>
               </button>
               <button
-                className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1"
+                className="btn btn-outline-secondary btn-toolbar-action bg-white"
                 onClick={() => api.downloadResult(docId, 'json', document.originalFileName)}
               >
-                <i className="bi bi-filetype-json"></i> JSON
+                <i className="bi bi-filetype-json"></i>
+                <span>JSON</span>
               </button>
             </>
           )}
           <button
-            className="btn btn-sm btn-outline-warning d-flex align-items-center gap-1"
+            className="btn btn-outline-warning btn-toolbar-action bg-white"
             onClick={handleRetry}
             disabled={retrying}
           >
-            <i className="bi bi-arrow-clockwise"></i> {retrying ? 'Running...' : 'Reprocess'}
+            <i className="bi bi-arrow-clockwise"></i>
+            <span>{retrying ? 'Running...' : 'Reprocess'}</span>
           </button>
         </div>
       </div>
 
-      {/* Slim 6-Column Metadata & Telemetry Bar */}
-      <div className="row g-2 mb-3">
+      {/* Executive 6-Column Metadata & Telemetry Strip */}
+      <div className="row g-3 mb-3">
         <div className="col-xl-2 col-md-4 col-6">
-          <div className="card-enterprise p-2.5 px-3">
-            <div className="text-muted fw-bold text-uppercase" style={{ fontSize: '0.66rem' }}>Format & MIME</div>
-            <div className="fw-bold text-slate-900 mt-0.5" style={{ fontSize: '0.88rem' }}>
-              .{getFileExtension(document.originalFileName)}{' '}
-              <span className="text-muted font-monospace fw-normal" style={{ fontSize: '0.74rem' }}>
-                ({document.fileType})
+          <div className="kpi-card accent-blue">
+            <div className="kpi-header">
+              <span className="kpi-label">Format & MIME</span>
+              <span className="kpi-icon" style={{ background: '#eff6ff', color: '#2563eb' }}>
+                <i className="bi bi-file-earmark-code"></i>
               </span>
+            </div>
+            <div className="kpi-body">
+              <span className="fw-bold text-slate-900">.{getFileExtension(document.originalFileName)}</span>
+              <span className="kpi-subtext font-monospace">{document.fileType}</span>
             </div>
           </div>
         </div>
 
         <div className="col-xl-2 col-md-4 col-6">
-          <div className="card-enterprise p-2.5 px-3">
-            <div className="text-muted fw-bold text-uppercase" style={{ fontSize: '0.66rem' }}>File Size</div>
-            <div className="fw-bold font-monospace text-slate-900 mt-0.5" style={{ fontSize: '0.88rem' }}>
-              {formatFileSize(document.fileSize)}{' '}
-              <span className="text-muted fw-normal" style={{ fontSize: '0.72rem' }}>
-                ({(document.fileSize || 0).toLocaleString()} B)
+          <div className="kpi-card accent-slate">
+            <div className="kpi-header">
+              <span className="kpi-label">File Size</span>
+              <span className="kpi-icon" style={{ background: '#f1f5f9', color: '#334155' }}>
+                <i className="bi bi-hdd"></i>
               </span>
+            </div>
+            <div className="kpi-body">
+              <span className="fw-bold font-monospace text-slate-900">{formatFileSize(document.fileSize)}</span>
+              <span className="kpi-subtext font-monospace">{(document.fileSize || 0).toLocaleString()} B</span>
             </div>
           </div>
         </div>
 
         <div className="col-xl-2 col-md-4 col-6">
-          <div className="card-enterprise p-2.5 px-3">
-            <div className="text-muted fw-bold text-uppercase" style={{ fontSize: '0.66rem' }}>OCR Confidence</div>
-            <div className="d-flex align-items-center gap-2 mt-0.5">
-              <span className="fw-bolder text-slate-900" style={{ fontSize: '0.92rem' }}>
+          <div className="kpi-card accent-emerald">
+            <div className="kpi-header">
+              <span className="kpi-label">OCR Confidence</span>
+              <span className="kpi-icon" style={{ background: '#ecfdf5', color: '#059669' }}>
+                <i className="bi bi-bullseye"></i>
+              </span>
+            </div>
+            <div className="d-flex align-items-center gap-2">
+              <span className="fw-bolder text-slate-900">
                 {ocrResult ? `${ocrResult.averageConfidence.toFixed(1)}%` : '-'}
               </span>
               {ocrResult && (
@@ -261,29 +275,46 @@ export const DocumentResultPage: React.FC = () => {
         </div>
 
         <div className="col-xl-2 col-md-4 col-6">
-          <div className="card-enterprise p-2.5 px-3">
-            <div className="text-muted fw-bold text-uppercase" style={{ fontSize: '0.66rem' }}>Pages & Speed</div>
-            <div className="fw-bold font-monospace text-slate-900 mt-0.5" style={{ fontSize: '0.88rem' }}>
-              {ocrResult?.totalPages || 1} Page(s) • {ocrResult?.processingTimeMs || 0} ms
+          <div className="kpi-card accent-indigo">
+            <div className="kpi-header">
+              <span className="kpi-label">Pages & Speed</span>
+              <span className="kpi-icon" style={{ background: '#eef2ff', color: '#4f46e5' }}>
+                <i className="bi bi-speedometer2"></i>
+              </span>
+            </div>
+            <div className="kpi-body">
+              <span className="fw-bold font-monospace text-slate-900">{ocrResult?.totalPages || 1} Page(s)</span>
+              <span className="kpi-subtext font-monospace">{ocrResult?.processingTimeMs || 0} ms</span>
             </div>
           </div>
         </div>
 
         <div className="col-xl-2 col-md-4 col-6">
-          <div className="card-enterprise p-2.5 px-3">
-            <div className="text-muted fw-bold text-uppercase" style={{ fontSize: '0.66rem' }}>Extraction Runs</div>
-            <div className="fw-bold font-monospace text-primary mt-0.5" style={{ fontSize: '0.88rem' }}>
-              {document.extractionCount || 1}x Executed
+          <div className="kpi-card accent-amber">
+            <div className="kpi-header">
+              <span className="kpi-label">Extraction Runs</span>
+              <span className="kpi-icon" style={{ background: '#fffbeb', color: '#d97706' }}>
+                <i className="bi bi-cpu"></i>
+              </span>
+            </div>
+            <div className="kpi-body">
+              <span className="fw-bold font-monospace text-primary">{document.extractionCount || 1}x</span>
+              <span className="kpi-subtext">Executed</span>
             </div>
           </div>
         </div>
 
         <div className="col-xl-2 col-md-4 col-6">
-          <div className="card-enterprise p-2.5 px-3">
-            <div className="text-muted fw-bold text-uppercase" style={{ fontSize: '0.66rem' }}>Access Hits</div>
-            <div className="fw-bold font-monospace text-slate-900 mt-0.5" style={{ fontSize: '0.84rem' }}>
-              <span className="text-primary">{document.apiAccessCount} API</span> /{' '}
-              <span className="text-success">{document.frontendAccessCount} Web</span>
+          <div className="kpi-card accent-blue">
+            <div className="kpi-header">
+              <span className="kpi-label">Access Hits</span>
+              <span className="kpi-icon" style={{ background: '#eff6ff', color: '#2563eb' }}>
+                <i className="bi bi-activity"></i>
+              </span>
+            </div>
+            <div className="kpi-body">
+              <span className="fw-bold font-monospace text-primary">{document.apiAccessCount} API</span>
+              <span className="kpi-subtext font-monospace text-success">{document.frontendAccessCount} Web</span>
             </div>
           </div>
         </div>
@@ -318,11 +349,11 @@ export const DocumentResultPage: React.FC = () => {
         </div>
 
         {activeTab === 'fields' && (
-          <div className="d-flex gap-1.5">
+          <div className="d-flex gap-2">
             {isEditing ? (
               <>
                 <button
-                  className="btn btn-sm btn-outline-secondary"
+                  className="btn btn-sm btn-outline-secondary bg-white"
                   onClick={() => {
                     setIsEditing(false);
                     if (ocrResult?.extractedFields) setEditForm(ocrResult.extractedFields);
@@ -340,12 +371,12 @@ export const DocumentResultPage: React.FC = () => {
                 </button>
               </>
             ) : (
-              <button className="btn btn-sm btn-outline-primary fw-semibold" onClick={() => setIsEditing(true)}>
+              <button className="btn btn-sm btn-outline-primary bg-white fw-semibold" onClick={() => setIsEditing(true)}>
                 <i className="bi bi-pencil me-1"></i> Edit Fields
               </button>
             )}
             <button
-              className="btn btn-sm btn-outline-secondary"
+              className="btn btn-sm btn-outline-secondary bg-white"
               onClick={() => handleCopy(JSON.stringify(ocrResult?.extractedFields || {}, null, 2))}
             >
               <i className={`bi bi-${copied ? 'check-lg text-success' : 'clipboard'} me-1`}></i>
@@ -358,7 +389,7 @@ export const DocumentResultPage: React.FC = () => {
       {/* TAB 1: Standardized Fields */}
       {activeTab === 'fields' && (
         <div className="card-enterprise p-3">
-          <div className="row g-2.5">
+          <div className="row g-3">
             {[
               { key: 'id', label: 'Document ID (id)', mono: true, col: 'col-lg-3 col-md-6' },
               { key: 'name', label: 'Full Name (name)', mono: false, col: 'col-lg-3 col-md-6' },
@@ -373,8 +404,8 @@ export const DocumentResultPage: React.FC = () => {
               const val = (editForm as any)[item.key];
               return (
                 <div className={item.col} key={item.key}>
-                  <div className="entity-field-card p-2.5 px-3 h-100">
-                    <div className="entity-field-label" style={{ fontSize: '0.68rem' }}>
+                  <div className="entity-field-card h-100">
+                    <div className="entity-field-label">
                       <span>{item.label}</span>
                       {val && !isEditing && (
                         <button className="btn-copy-subtle" onClick={() => handleCopy(String(val))} title="Copy">
@@ -390,7 +421,7 @@ export const DocumentResultPage: React.FC = () => {
                         onChange={(e) => setEditForm({ ...editForm, [item.key]: e.target.value })}
                       />
                     ) : (
-                      <div className={`entity-field-value ${item.mono ? 'font-monospace' : ''} ${!val ? 'empty' : ''}`} style={{ fontSize: '0.95rem' }}>
+                      <div className={`entity-field-value ${item.mono ? 'font-monospace' : ''} ${!val ? 'empty' : ''}`}>
                         {val || '-'}
                       </div>
                     )}
@@ -401,8 +432,8 @@ export const DocumentResultPage: React.FC = () => {
 
             {/* Full Address */}
             <div className="col-12">
-              <div className="entity-field-card p-2.5 px-3">
-                <div className="entity-field-label" style={{ fontSize: '0.68rem' }}>
+              <div className="entity-field-card">
+                <div className="entity-field-label">
                   <span>Address (address)</span>
                 </div>
                 {isEditing ? (
@@ -413,7 +444,7 @@ export const DocumentResultPage: React.FC = () => {
                     onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
                   />
                 ) : (
-                  <div className={`entity-field-value ${!editForm.address ? 'empty' : ''}`} style={{ fontSize: '0.92rem' }}>
+                  <div className={`entity-field-value ${!editForm.address ? 'empty' : ''}`}>
                     {editForm.address || '-'}
                   </div>
                 )}
@@ -492,7 +523,7 @@ export const DocumentResultPage: React.FC = () => {
           </div>
 
           {selectedPage?.blocks && selectedPage.blocks.length > 0 ? (
-            <div className="d-flex flex-wrap gap-1.5 p-2.5 rounded-2 border bg-light">
+            <div className="d-flex flex-wrap gap-2 p-3 rounded-2 border bg-light">
               {selectedPage.blocks.map((b, idx) => (
                 <span
                   key={idx}
@@ -536,7 +567,7 @@ export const DocumentResultPage: React.FC = () => {
       {activeTab === 'audit' && (
         <div className="card-enterprise overflow-hidden">
           <div className="table-responsive">
-            <table className="table-enterprise" style={{ fontSize: '0.82rem' }}>
+            <table className="table-enterprise">
               <thead>
                 <tr>
                   <th>Log #</th>

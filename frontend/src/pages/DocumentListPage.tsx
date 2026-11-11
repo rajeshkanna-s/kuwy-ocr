@@ -138,9 +138,9 @@ export const DocumentListPage: React.FC = () => {
       return <i className="bi bi-arrow-down-up text-muted opacity-50 ms-1" style={{ fontSize: '0.68rem' }}></i>;
     }
     return sortOrder === 'asc' ? (
-      <i className="bi bi-sort-up text-primary ms-1" style={{ fontSize: '0.75rem' }}></i>
+      <i className="bi bi-sort-up text-primary ms-1" style={{ fontSize: '0.78rem' }}></i>
     ) : (
-      <i className="bi bi-sort-down text-primary ms-1" style={{ fontSize: '0.75rem' }}></i>
+      <i className="bi bi-sort-down text-primary ms-1" style={{ fontSize: '0.78rem' }}></i>
     );
   };
 
@@ -205,7 +205,7 @@ export const DocumentListPage: React.FC = () => {
         case 'createdAt':
           return (new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()) * dir;
         default:
-          return (b.id - a.id);
+          return b.id - a.id;
       }
     });
   }, [documents, searchQuery, typeFilter, formatFilter, statusFilter, langFilter, sortField, sortOrder]);
@@ -329,6 +329,13 @@ export const DocumentListPage: React.FC = () => {
     setCurrentPage(1);
   };
 
+  const hasActiveFilters =
+    searchQuery.trim() !== '' ||
+    typeFilter !== 'ALL' ||
+    formatFilter !== 'ALL' ||
+    statusFilter !== 'ALL' ||
+    langFilter !== 'ALL';
+
   const renderFormatBadge = (filename: string) => {
     const ext = getFileExtension(filename);
     const palette: Record<string, { bg: string; color: string; icon: string }> = {
@@ -363,26 +370,26 @@ export const DocumentListPage: React.FC = () => {
 
   return (
     <div className="container-fluid px-lg-4 px-3 py-3">
-      {/* Slim Top Action Bar */}
-      <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-        <div className="d-flex align-items-center gap-2">
-          <h4 className="fw-bold mb-0 text-slate-900">Document Repository</h4>
-          <span className="badge bg-secondary-subtle text-secondary border font-monospace">
+      {/* Executive Page Header */}
+      <div className="page-header-bar">
+        <div className="page-title-group">
+          <h4 className="page-title">Document Repository</h4>
+          <span className="record-count-pill">
             {totalFiltered} / {documents.length} records
           </span>
         </div>
 
         <div className="d-flex align-items-center gap-2 flex-wrap">
           <button
-            className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1"
+            className="btn btn-outline-secondary btn-toolbar-action bg-white"
             onClick={() => setShowReports(!showReports)}
           >
-            <i className="bi bi-bar-chart-steps"></i>
-            <span>{showReports ? 'Hide Reports' : 'Show Reports'}</span>
+            <i className="bi bi-bar-chart-line"></i>
+            <span>{showReports ? 'Hide Metrics' : 'Show Metrics'}</span>
           </button>
 
           <button
-            className="btn btn-sm btn-outline-success d-flex align-items-center gap-1"
+            className="btn btn-outline-success btn-toolbar-action bg-white"
             onClick={exportCsvReport}
             disabled={totalFiltered === 0}
           >
@@ -391,15 +398,17 @@ export const DocumentListPage: React.FC = () => {
           </button>
 
           <button
-            className={`btn btn-sm ${autoRefresh ? 'btn-outline-primary' : 'btn-outline-secondary'} d-flex align-items-center gap-1.5`}
+            className={`btn btn-toolbar-action ${
+              autoRefresh ? 'btn-outline-primary bg-white' : 'btn-outline-secondary bg-white'
+            }`}
             onClick={() => setAutoRefresh(!autoRefresh)}
           >
-            <span className={`live-dot ${autoRefresh ? '' : 'opacity-25'}`} style={{ width: '6px', height: '6px' }}></span>
+            <span className={`live-dot ${autoRefresh ? '' : 'opacity-25'}`}></span>
             <span>Auto-Sync {autoRefresh ? 'ON' : 'OFF'}</span>
           </button>
 
           <button
-            className="btn btn-sm btn-primary fw-semibold d-flex align-items-center gap-1.5"
+            className="btn btn-primary btn-toolbar-action shadow-sm"
             onClick={() => navigate('/')}
           >
             <i className="bi bi-plus-lg"></i>
@@ -408,209 +417,258 @@ export const DocumentListPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Collapsible Reports & Analytics Summary */}
+      {/* Executive KPI Cards Strip */}
       {showReports && (
-        <div className="mb-3">
-          <div className="row g-2 mb-2">
-            <div className="col-xl-2 col-md-4 col-6">
-              <div className="card-enterprise p-2.5 px-3">
-                <div className="text-muted fw-bold text-uppercase" style={{ fontSize: '0.68rem' }}>Total Files</div>
-                <div className="d-flex align-items-baseline justify-content-between mt-0.5">
-                  <span className="fs-4 fw-bolder text-slate-900">{stats.total}</span>
-                  <span className="small text-muted font-monospace">{formatFileSize(stats.totalBytes)}</span>
-                </div>
+        <div className="row g-3 mb-3">
+          <div className="col-xl-2 col-md-4 col-6">
+            <div className="kpi-card accent-blue">
+              <div className="kpi-header">
+                <span className="kpi-label">Total Files</span>
+                <span className="kpi-icon" style={{ background: '#eff6ff', color: '#2563eb' }}>
+                  <i className="bi bi-files"></i>
+                </span>
               </div>
-            </div>
-
-            <div className="col-xl-2 col-md-4 col-6">
-              <div className="card-enterprise p-2.5 px-3">
-                <div className="text-muted fw-bold text-uppercase" style={{ fontSize: '0.68rem' }}>Completed</div>
-                <div className="d-flex align-items-baseline justify-content-between mt-0.5">
-                  <span className="fs-4 fw-bolder text-success">{stats.completed}</span>
-                  <span className="badge bg-success-subtle text-success">
-                    {stats.total ? Math.round((stats.completed / stats.total) * 100) : 0}%
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="col-xl-2 col-md-4 col-6">
-              <div className="card-enterprise p-2.5 px-3">
-                <div className="text-muted fw-bold text-uppercase" style={{ fontSize: '0.68rem' }}>Queue / Failed</div>
-                <div className="d-flex align-items-baseline justify-content-between mt-0.5">
-                  <span className="fs-4 fw-bolder text-warning">{stats.active}</span>
-                  <span className="badge bg-danger-subtle text-danger">{stats.failed} Failed</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="col-xl-2 col-md-4 col-6">
-              <div className="card-enterprise p-2.5 px-3">
-                <div className="text-muted fw-bold text-uppercase" style={{ fontSize: '0.68rem' }}>OCR Runs</div>
-                <div className="d-flex align-items-baseline justify-content-between mt-0.5">
-                  <span className="fs-4 fw-bolder text-primary">{stats.totalRuns}x</span>
-                  <span className="small text-muted">Extractions</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="col-xl-2 col-md-4 col-6">
-              <div className="card-enterprise p-2.5 px-3">
-                <div className="text-muted fw-bold text-uppercase" style={{ fontSize: '0.68rem' }}>API Access</div>
-                <div className="d-flex align-items-baseline justify-content-between mt-0.5">
-                  <span className="fs-4 fw-bolder text-indigo-600">{stats.apiHits}</span>
-                  <span className="small text-muted">REST Hits</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="col-xl-2 col-md-4 col-6">
-              <div className="card-enterprise p-2.5 px-3">
-                <div className="text-muted fw-bold text-uppercase" style={{ fontSize: '0.68rem' }}>Web Access</div>
-                <div className="d-flex align-items-baseline justify-content-between mt-0.5">
-                  <span className="fs-4 fw-bolder text-slate-800">{stats.webHits}</span>
-                  <span className="small text-muted">Total: {stats.totalHits}</span>
-                </div>
+              <div className="kpi-body">
+                <span className="kpi-value">{stats.total}</span>
+                <span className="kpi-subtext font-monospace">{formatFileSize(stats.totalBytes)}</span>
               </div>
             </div>
           </div>
 
-          <div className="card-enterprise p-2.5 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <div className="d-flex align-items-center gap-1.5 flex-wrap">
-              <span className="small fw-bold text-muted me-1" style={{ fontSize: '0.74rem' }}>FORMATS:</span>
-              {Object.entries(stats.byFormat).map(([fmt, count]) => (
-                <button
-                  key={fmt}
-                  type="button"
-                  onClick={() => setFormatFilter(formatFilter === fmt ? 'ALL' : fmt)}
-                  className={`btn btn-sm py-0.5 px-2 font-monospace ${formatFilter === fmt ? 'btn-primary' : 'btn-light border'}`}
-                  style={{ fontSize: '0.73rem', fontWeight: 600 }}
-                >
-                  .{fmt} <span className="opacity-75">({count})</span>
-                </button>
-              ))}
+          <div className="col-xl-2 col-md-4 col-6">
+            <div className="kpi-card accent-emerald">
+              <div className="kpi-header">
+                <span className="kpi-label">Completed</span>
+                <span className="kpi-icon" style={{ background: '#ecfdf5', color: '#059669' }}>
+                  <i className="bi bi-check2-circle"></i>
+                </span>
+              </div>
+              <div className="kpi-body">
+                <span className="kpi-value" style={{ color: '#059669' }}>{stats.completed}</span>
+                <span className="badge bg-success-subtle text-success border border-success-subtle">
+                  {stats.total ? Math.round((stats.completed / stats.total) * 100) : 0}%
+                </span>
+              </div>
             </div>
+          </div>
 
-            <div className="d-flex align-items-center gap-1.5 flex-wrap">
-              <span className="small fw-bold text-muted me-1" style={{ fontSize: '0.74rem' }}>TYPES:</span>
-              {Object.entries(stats.byDocType).map(([dt, count]) => (
-                <button
-                  key={dt}
-                  type="button"
-                  onClick={() => setTypeFilter(typeFilter === dt ? 'ALL' : dt)}
-                  className={`btn btn-sm py-0.5 px-2 ${typeFilter === dt ? 'btn-dark' : 'btn-light border'}`}
-                  style={{ fontSize: '0.73rem', fontWeight: 600 }}
-                >
-                  {DOCUMENT_TYPE_LABELS[dt as keyof typeof DOCUMENT_TYPE_LABELS] || dt} <span className="opacity-75">({count})</span>
-                </button>
-              ))}
+          <div className="col-xl-2 col-md-4 col-6">
+            <div className="kpi-card accent-amber">
+              <div className="kpi-header">
+                <span className="kpi-label">Queue / Failed</span>
+                <span className="kpi-icon" style={{ background: '#fffbeb', color: '#d97706' }}>
+                  <i className="bi bi-exclamation-triangle"></i>
+                </span>
+              </div>
+              <div className="kpi-body">
+                <span className="kpi-value" style={{ color: '#d97706' }}>{stats.active}</span>
+                <span className="badge bg-danger-subtle text-danger border border-danger-subtle">
+                  {stats.failed} Failed
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="col-xl-2 col-md-4 col-6">
+            <div className="kpi-card accent-indigo">
+              <div className="kpi-header">
+                <span className="kpi-label">OCR Runs</span>
+                <span className="kpi-icon" style={{ background: '#eef2ff', color: '#4f46e5' }}>
+                  <i className="bi bi-cpu"></i>
+                </span>
+              </div>
+              <div className="kpi-body">
+                <span className="kpi-value" style={{ color: '#4f46e5' }}>{stats.totalRuns}x</span>
+                <span className="kpi-subtext">Extractions</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="col-xl-2 col-md-4 col-6">
+            <div className="kpi-card accent-blue">
+              <div className="kpi-header">
+                <span className="kpi-label">API Access</span>
+                <span className="kpi-icon" style={{ background: '#eff6ff', color: '#2563eb' }}>
+                  <i className="bi bi-braces"></i>
+                </span>
+              </div>
+              <div className="kpi-body">
+                <span className="kpi-value">{stats.apiHits}</span>
+                <span className="kpi-subtext">REST Hits</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="col-xl-2 col-md-4 col-6">
+            <div className="kpi-card accent-slate">
+              <div className="kpi-header">
+                <span className="kpi-label">Web Access</span>
+                <span className="kpi-icon" style={{ background: '#f1f5f9', color: '#334155' }}>
+                  <i className="bi bi-window-desktop"></i>
+                </span>
+              </div>
+              <div className="kpi-body">
+                <span className="kpi-value">{stats.webHits}</span>
+                <span className="kpi-subtext">Total: {stats.totalHits}</span>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Multi-Criteria Filter Bar */}
-      <div className="card-enterprise p-2.5 mb-3">
-        <div className="row g-2 align-items-center">
-          <div className="col-xl-4 col-md-4">
-            <div className="input-group input-group-sm">
-              <span className="input-group-text bg-white text-muted"><i className="bi bi-search"></i></span>
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Search file name, #ID, MIME, format, document type..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-              {searchQuery && (
-                <button className="btn btn-outline-secondary" type="button" onClick={() => setSearchQuery('')}>
-                  <i className="bi bi-x"></i>
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="col-xl-2 col-md-3 col-6">
-            <select className="form-select form-select-sm" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
-              <option value="ALL">All Document Types</option>
-              {Object.entries(DOCUMENT_TYPE_LABELS).map(([k, label]) => (
-                <option key={k} value={k}>{label}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="col-xl-2 col-md-2 col-6">
-            <select className="form-select form-select-sm" value={formatFilter} onChange={(e) => setFormatFilter(e.target.value)}>
-              <option value="ALL">All File Formats</option>
-              <option value="JPG">.JPG / .JPEG</option>
-              <option value="PNG">.PNG</option>
-              <option value="PDF">.PDF</option>
-              <option value="DOC">.DOC / .DOCX</option>
-              <option value="TXT">.TXT</option>
-            </select>
-          </div>
-
-          <div className="col-xl-2 col-md-2 col-4">
-            <select className="form-select form-select-sm" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-              <option value="ALL">Status: All</option>
-              <option value="COMPLETED">Completed</option>
-              <option value="PROCESSING">Processing</option>
-              <option value="QUEUED">Queued</option>
-              <option value="FAILED">Failed</option>
-            </select>
-          </div>
-
-          <div className="col-xl-1 col-md-2 col-4">
-            <select className="form-select form-select-sm" value={langFilter} onChange={(e) => setLangFilter(e.target.value)}>
-              <option value="ALL">Lang: All</option>
-              <option value="eng">ENG</option>
-              <option value="hin">HIN</option>
-              <option value="tam">TAM</option>
-            </select>
-          </div>
-
-          <div className="col-xl-1 col-md-2 col-4">
-            <button className="btn btn-sm btn-outline-secondary w-100" onClick={resetFilters} title="Reset All Filters">
-              Reset
+      {/* Unified Filter & Quick-Facet Surface */}
+      <div className="filter-surface">
+        {/* Top Row: Quick Facet Distribution Pills */}
+        <div className="facet-strip">
+          <div className="facet-group">
+            <span className="facet-group-label">
+              <i className="bi bi-file-earmark-code"></i> Formats:
+            </span>
+            <button
+              type="button"
+              onClick={() => setFormatFilter('ALL')}
+              className={`facet-pill ${formatFilter === 'ALL' ? 'active' : ''}`}
+            >
+              All
             </button>
+            {Object.entries(stats.byFormat).map(([fmt, count]) => (
+              <button
+                key={fmt}
+                type="button"
+                onClick={() => setFormatFilter(formatFilter === fmt ? 'ALL' : fmt)}
+                className={`facet-pill font-monospace ${formatFilter === fmt ? 'active' : ''}`}
+              >
+                <span>.{fmt}</span>
+                <span className="facet-pill-count">{count}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="facet-group">
+            <span className="facet-group-label">
+              <i className="bi bi-tags"></i> Types:
+            </span>
+            {Object.entries(stats.byDocType).map(([dt, count]) => (
+              <button
+                key={dt}
+                type="button"
+                onClick={() => setTypeFilter(typeFilter === dt ? 'ALL' : dt)}
+                className={`facet-pill ${typeFilter === dt ? 'active' : ''}`}
+              >
+                <span>{DOCUMENT_TYPE_LABELS[dt as keyof typeof DOCUMENT_TYPE_LABELS] || dt}</span>
+                <span className="facet-pill-count">{count}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Bottom Row: Search & Multi-Criteria Selects */}
+        <div className="filter-controls-row">
+          <div className="row g-2 align-items-center">
+            <div className="col-xl-4 col-md-12">
+              <div className="input-group input-group-sm">
+                <span className="input-group-text bg-light text-muted">
+                  <i className="bi bi-search"></i>
+                </span>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Search by file name, #ID, MIME type, format, or classification..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                {searchQuery && (
+                  <button className="btn btn-outline-secondary" type="button" onClick={() => setSearchQuery('')}>
+                    <i className="bi bi-x-lg"></i>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="col-xl-2 col-md-3 col-6">
+              <select className="form-select form-select-sm" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+                <option value="ALL">All Document Types</option>
+                {Object.entries(DOCUMENT_TYPE_LABELS).map(([k, label]) => (
+                  <option key={k} value={k}>{label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="col-xl-2 col-md-3 col-6">
+              <select className="form-select form-select-sm" value={formatFilter} onChange={(e) => setFormatFilter(e.target.value)}>
+                <option value="ALL">All File Formats</option>
+                <option value="JPG">.JPG / .JPEG</option>
+                <option value="PNG">.PNG</option>
+                <option value="PDF">.PDF</option>
+                <option value="DOC">.DOC / .DOCX</option>
+                <option value="TXT">.TXT</option>
+              </select>
+            </div>
+
+            <div className="col-xl-2 col-md-2 col-4">
+              <select className="form-select form-select-sm" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                <option value="ALL">Status: All</option>
+                <option value="COMPLETED">Completed</option>
+                <option value="PROCESSING">Processing</option>
+                <option value="QUEUED">Queued</option>
+                <option value="FAILED">Failed</option>
+              </select>
+            </div>
+
+            <div className="col-xl-1 col-md-2 col-4">
+              <select className="form-select form-select-sm" value={langFilter} onChange={(e) => setLangFilter(e.target.value)}>
+                <option value="ALL">Lang: All</option>
+                <option value="eng">ENG</option>
+                <option value="hin">HIN</option>
+                <option value="tam">TAM</option>
+              </select>
+            </div>
+
+            <div className="col-xl-1 col-md-2 col-4">
+              <button
+                className={`btn btn-sm w-100 fw-semibold ${
+                  hasActiveFilters ? 'btn-danger' : 'btn-outline-secondary'
+                }`}
+                onClick={resetFilters}
+                title="Reset All Filters"
+              >
+                <i className="bi bi-arrow-counterclockwise me-1"></i>Reset
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
       {/* DataTable Card */}
       <div className="card-enterprise overflow-hidden">
-        {/* DataTable Top Control Bar (Show 25 / 50 / 100 / 500 + Range Info + Pagination) */}
-        <div className="px-3 py-2 bg-light border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+        {/* DataTable Top Control Bar */}
+        <div className="datatable-toolbar">
           <div className="d-flex align-items-center gap-2 flex-wrap">
-            <span className="small fw-semibold text-muted">Show</span>
-            <div className="btn-group btn-group-sm" role="group" aria-label="Rows per page">
+            <span className="small fw-bold text-muted">Show</span>
+            <div className="entries-selector-group" role="group" aria-label="Rows per page">
               {PAGE_SIZE_OPTIONS.map((size) => (
                 <button
                   key={size}
                   type="button"
                   onClick={() => setPageSize(size)}
-                  className={`btn font-monospace fw-bold ${
-                    pageSize === size ? 'btn-primary' : 'btn-outline-secondary bg-white'
-                  }`}
-                  style={{ fontSize: '0.75rem', padding: '2px 9px' }}
+                  className={`entries-btn ${pageSize === size ? 'active' : ''}`}
                 >
                   {size}
                 </button>
               ))}
             </div>
-            <span className="small fw-semibold text-muted">entries</span>
+            <span className="small fw-bold text-muted">entries</span>
             <span className="text-muted small ms-2 d-none d-md-inline">
-              | Showing <strong className="text-slate-900">{totalFiltered === 0 ? 0 : startIndex + 1}</strong> to{' '}
+              | Showing <strong className="text-slate-900">{totalFiltered === 0 ? 0 : startIndex + 1}</strong>–
               <strong className="text-slate-900">{endIndex}</strong> of{' '}
-              <strong className="text-slate-900">{totalFiltered}</strong> entries
-              {totalFiltered !== documents.length && ` (filtered from ${documents.length} total)`}
+              <strong className="text-slate-900">{totalFiltered}</strong> records
+              {totalFiltered !== documents.length && ` (filtered from ${documents.length})`}
             </span>
           </div>
 
-          {/* Top Quick Pagination */}
-          <div className="d-flex align-items-center gap-1.5">
-            <span className="small text-muted font-monospace me-1">
-              Page <strong>{safePage}</strong> of <strong>{totalPages}</strong> (Max {MAX_PAGES})
+          <div className="d-flex align-items-center gap-2">
+            <span className="small text-muted font-monospace">
+              Page <strong className="text-slate-900">{safePage}</strong> / <strong>{totalPages}</strong>
             </span>
             <div className="btn-group btn-group-sm">
               <button
@@ -665,66 +723,47 @@ export const DocumentListPage: React.FC = () => {
           </div>
         ) : (
           <div className="table-responsive">
-            <table className="table-enterprise" style={{ fontSize: '0.83rem' }}>
+            <table className="table-enterprise">
               <thead>
                 <tr>
-                  <th style={{ width: '52px' }} className="text-center">#</th>
-                  <th
-                    style={{ width: '75px', cursor: 'pointer', userSelect: 'none' }}
-                    onClick={() => handleSort('id')}
-                  >
+                  <th style={{ width: '48px' }} className="text-center">#</th>
+                  <th style={{ width: '75px' }} className="sortable-th" onClick={() => handleSort('id')}>
                     ID {renderSortIcon('id')}
                   </th>
-                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('originalFileName')}>
+                  <th className="sortable-th" onClick={() => handleSort('originalFileName')}>
                     File Name {renderSortIcon('originalFileName')}
                   </th>
-                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('format')}>
+                  <th className="sortable-th" onClick={() => handleSort('format')}>
                     Format {renderSortIcon('format')}
                   </th>
-                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('fileType')}>
+                  <th className="sortable-th" onClick={() => handleSort('fileType')}>
                     MIME Type {renderSortIcon('fileType')}
                   </th>
-                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('documentType')}>
+                  <th className="sortable-th" onClick={() => handleSort('documentType')}>
                     Document Type {renderSortIcon('documentType')}
                   </th>
-                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('fileSize')}>
+                  <th className="sortable-th" onClick={() => handleSort('fileSize')}>
                     File Size {renderSortIcon('fileSize')}
                   </th>
-                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('language')}>
+                  <th className="sortable-th" onClick={() => handleSort('language')}>
                     Lang {renderSortIcon('language')}
                   </th>
-                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('status')}>
+                  <th className="sortable-th" onClick={() => handleSort('status')}>
                     Status {renderSortIcon('status')}
                   </th>
-                  <th
-                    className="text-center"
-                    style={{ cursor: 'pointer', userSelect: 'none' }}
-                    onClick={() => handleSort('extractionCount')}
-                  >
+                  <th className="text-center sortable-th" onClick={() => handleSort('extractionCount')}>
                     Runs {renderSortIcon('extractionCount')}
                   </th>
-                  <th
-                    className="text-center"
-                    style={{ cursor: 'pointer', userSelect: 'none' }}
-                    onClick={() => handleSort('apiAccessCount')}
-                  >
+                  <th className="text-center sortable-th" onClick={() => handleSort('apiAccessCount')}>
                     API Hits {renderSortIcon('apiAccessCount')}
                   </th>
-                  <th
-                    className="text-center"
-                    style={{ cursor: 'pointer', userSelect: 'none' }}
-                    onClick={() => handleSort('frontendAccessCount')}
-                  >
+                  <th className="text-center sortable-th" onClick={() => handleSort('frontendAccessCount')}>
                     Web Hits {renderSortIcon('frontendAccessCount')}
                   </th>
-                  <th
-                    className="text-center"
-                    style={{ cursor: 'pointer', userSelect: 'none' }}
-                    onClick={() => handleSort('totalHits')}
-                  >
+                  <th className="text-center sortable-th" onClick={() => handleSort('totalHits')}>
                     Total {renderSortIcon('totalHits')}
                   </th>
-                  <th style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('createdAt')}>
+                  <th className="sortable-th" onClick={() => handleSort('createdAt')}>
                     Uploaded At {renderSortIcon('createdAt')}
                   </th>
                   <th className="text-end">Actions</th>
@@ -769,7 +808,7 @@ export const DocumentListPage: React.FC = () => {
                             color: '#1e293b',
                             border: '1px solid #cbd5e1',
                             fontWeight: 600,
-                            fontSize: '0.75rem',
+                            fontSize: '0.74rem',
                           }}
                         >
                           {DOCUMENT_TYPE_LABELS[doc.documentType] || doc.documentType}
@@ -777,7 +816,7 @@ export const DocumentListPage: React.FC = () => {
                       </td>
 
                       <td>
-                        <div className="fw-semibold font-monospace text-slate-800" style={{ fontSize: '0.8rem' }}>
+                        <div className="fw-semibold font-monospace text-slate-800" style={{ fontSize: '0.79rem' }}>
                           {formatFileSize(doc.fileSize)}
                         </div>
                         <div className="text-muted font-monospace" style={{ fontSize: '0.68rem' }}>
@@ -820,14 +859,14 @@ export const DocumentListPage: React.FC = () => {
                       <td className="text-end text-nowrap">
                         <div className="btn-group btn-group-sm">
                           <button
-                            className="btn btn-primary py-0.5 px-2"
+                            className="btn btn-primary px-2 py-1"
                             onClick={() => navigate(`/documents/${doc.id}`)}
                             title="Open Result"
                           >
                             <i className="bi bi-eye"></i>
                           </button>
                           <button
-                            className="btn btn-outline-secondary py-0.5 px-2"
+                            className="btn btn-outline-secondary px-2 py-1"
                             onClick={() => api.downloadResult(doc.id, 'json', doc.originalFileName)}
                             disabled={doc.status !== 'COMPLETED'}
                             title="Download JSON"
@@ -835,7 +874,7 @@ export const DocumentListPage: React.FC = () => {
                             <i className="bi bi-filetype-json"></i>
                           </button>
                           <button
-                            className="btn btn-outline-secondary py-0.5 px-2"
+                            className="btn btn-outline-secondary px-2 py-1"
                             onClick={() => api.downloadResult(doc.id, 'txt', doc.originalFileName)}
                             disabled={doc.status !== 'COMPLETED'}
                             title="Download TXT"
@@ -843,7 +882,7 @@ export const DocumentListPage: React.FC = () => {
                             <i className="bi bi-filetype-txt"></i>
                           </button>
                           <button
-                            className="btn btn-outline-warning py-0.5 px-2"
+                            className="btn btn-outline-warning px-2 py-1"
                             onClick={() => handleRetry(doc.id)}
                             disabled={actionLoadingId === doc.id}
                             title="Reprocess OCR"
@@ -851,7 +890,7 @@ export const DocumentListPage: React.FC = () => {
                             <i className="bi bi-arrow-clockwise"></i>
                           </button>
                           <button
-                            className="btn btn-outline-danger py-0.5 px-2"
+                            className="btn btn-outline-danger px-2 py-1"
                             onClick={() => handleDelete(doc.id, doc.originalFileName)}
                             disabled={actionLoadingId === doc.id}
                             title="Delete"
@@ -869,7 +908,7 @@ export const DocumentListPage: React.FC = () => {
         )}
 
         {/* DataTable Bottom Pagination Footer */}
-        <div className="px-3 py-2.5 bg-light border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div className="datatable-footer">
           <div className="d-flex align-items-center gap-2 flex-wrap">
             <span className="small text-muted">
               Showing <strong className="text-slate-900">{totalFiltered === 0 ? 0 : startIndex + 1}</strong> to{' '}
@@ -878,7 +917,7 @@ export const DocumentListPage: React.FC = () => {
             </span>
             <select
               className="form-select form-select-sm font-monospace"
-              style={{ width: '130px', fontSize: '0.76rem' }}
+              style={{ width: '125px', fontSize: '0.76rem' }}
               value={pageSize}
               onChange={(e) => setPageSize(Number(e.target.value))}
             >
