@@ -129,5 +129,86 @@ export const api = {
   async getDocumentAuditLogs(documentId: number): Promise<AuditLog[]> {
     const response = await apiClient.get<AuditLog[]>(`/audit/document/${documentId}`);
     return response.data;
+  },
+
+  // ============================================================================
+  // PDF Utility Platform API (iLovePDF Style Operations)
+  // ============================================================================
+
+  async submitPdfToolJob(
+    endpoint: string,
+    files: File[],
+    params?: Record<string, any>,
+    onUploadProgress?: (progress: number) => void
+  ): Promise<import('../types').PdfJobResponse> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const targetUrl = `${rootUrl}/api/v1${endpoint.startsWith('/') ? endpoint : '/' + endpoint}`;
+
+    const formData = new FormData();
+    if (files.length === 1 && !endpoint.includes('merge') && !endpoint.includes('images-to-pdf')) {
+      formData.append('file', files[0]);
+    } else {
+      files.forEach((f) => formData.append('files', f));
+    }
+
+    // Append query parameters or form fields
+    const queryParams: Record<string, any> = {};
+    if (params) {
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== '') {
+          queryParams[k] = v;
+        }
+      });
+    }
+
+    const response = await axios.post<import('../types').PdfJobResponse>(targetUrl, formData, {
+      params: queryParams,
+      headers: {
+        'Content-Type': 'multipart/form-data',
+        'X-Client-Source': 'FRONTEND'
+      },
+      onUploadProgress: (progressEvent) => {
+        if (progressEvent.total && onUploadProgress) {
+          const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          onUploadProgress(percentCompleted);
+        }
+      }
+    });
+    return response.data;
+  },
+
+  async getPdfJobStatus(jobId: string): Promise<import('../types').PdfJobResponse> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.get<import('../types').PdfJobResponse>(`${rootUrl}/api/v1/jobs/${jobId}`, {
+      headers: { 'X-Client-Source': 'FRONTEND' }
+    });
+    return response.data;
+  },
+
+  async downloadPdfJobOutput(jobId: string, outputFileName?: string): Promise<void> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.get(`${rootUrl}/api/v1/jobs/${jobId}/download`, {
+      responseType: 'blob',
+      headers: { 'X-Client-Source': 'FRONTEND' }
+    });
+
+    const blob = new Blob([response.data]);
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', outputFileName || `processed_${jobId}.pdf`);
+    document.body.appendChild(link);
+    link.click();
+    link.parentNode?.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  },
+
+  async getPdfJobHistory(limit: number = 20): Promise<import('../types').PdfJobResponse[]> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.get<import('../types').PdfJobResponse[]>(`${rootUrl}/api/v1/history`, {
+      params: { limit },
+      headers: { 'X-Client-Source': 'FRONTEND' }
+    });
+    return response.data;
   }
 };

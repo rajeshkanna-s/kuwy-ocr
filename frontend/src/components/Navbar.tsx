@@ -29,11 +29,26 @@ export const Navbar: React.FC = () => {
         </button>
 
         <div className="collapse navbar-collapse" id="navbarContent">
-          <ul className="navbar-nav ms-3 me-auto mb-2 mb-lg-0 gap-1">
+          <ul className="navbar-nav ms-3 me-auto mb-2 mb-lg-0 gap-1 align-items-center">
             <li className="nav-item">
-              <NavLink className={({ isActive }) => `nav-link nav-link-pill ${isActive ? 'active' : ''}`} to="/">
-                <i className="bi bi-cloud-arrow-up"></i>
-                <span>Upload</span>
+              <NavLink className={({ isActive }) => `nav-link nav-link-pill ${isActive ? 'active' : ''}`} to="/" end>
+                <i className="bi bi-file-earmark-person"></i>
+                <span>Document OCR</span>
+              </NavLink>
+            </li>
+            <li className="nav-item">
+              <NavLink
+                className={({ isActive }) => `nav-link nav-link-pill ${isActive ? 'active' : ''}`}
+                to="/pdf-tools"
+              >
+                <i className="bi bi-file-pdf text-danger"></i>
+                <span>PDF Utility Hub</span>
+                <span
+                  className="badge bg-danger text-white rounded-pill ms-1"
+                  style={{ fontSize: '0.65rem', padding: '2px 6px' }}
+                >
+                  13 Tools
+                </span>
               </NavLink>
             </li>
             <li className="nav-item">

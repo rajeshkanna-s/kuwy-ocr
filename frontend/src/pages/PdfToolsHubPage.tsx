@@ -1,0 +1,369 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import type { PdfToolItem } from '../types';
+
+export const PDF_TOOLS: PdfToolItem[] = [
+  // Organize
+  {
+    id: 'merge',
+    title: 'Merge PDF',
+    category: 'Organize',
+    description: 'Combine multiple PDF files into a single unified document in your specified sequence.',
+    icon: 'bi-files',
+    color: '#2563eb',
+    badge: 'Popular',
+    endpoint: '/organize/merge',
+    multiple: true,
+    acceptedFormats: '.pdf',
+  },
+  {
+    id: 'split',
+    title: 'Split PDF',
+    category: 'Organize',
+    description: 'Separate individual pages or extract page ranges into independent PDF documents.',
+    icon: 'bi-scissors',
+    color: '#0284c7',
+    badge: 'Essential',
+    endpoint: '/organize/split',
+    multiple: false,
+    acceptedFormats: '.pdf',
+  },
+  {
+    id: 'rotate',
+    title: 'Rotate PDF',
+    category: 'Organize',
+    description: 'Rotate all or selected PDF pages 90°, 180°, or 270° clockwise with permanent orientation saving.',
+    icon: 'bi-arrow-repeat',
+    color: '#4f46e5',
+    endpoint: '/organize/rotate',
+    multiple: false,
+    acceptedFormats: '.pdf',
+  },
+  {
+    id: 'delete-pages',
+    title: 'Remove Pages',
+    category: 'Organize',
+    description: 'Delete unwanted, blank, or sensitive pages from your PDF file while keeping remaining pages intact.',
+    icon: 'bi-file-earmark-x',
+    color: '#dc2626',
+    endpoint: '/organize/delete-pages',
+    multiple: false,
+    acceptedFormats: '.pdf',
+  },
+  {
+    id: 'extract-pages',
+    title: 'Extract Pages',
+    category: 'Organize',
+    description: 'Pick and extract only the relevant pages from your PDF into a brand-new concise document.',
+    icon: 'bi-file-earmark-arrow-up',
+    color: '#0891b2',
+    endpoint: '/organize/extract-pages',
+    multiple: false,
+    acceptedFormats: '.pdf',
+  },
+
+  // Optimize
+  {
+    id: 'compress',
+    title: 'Compress PDF',
+    category: 'Optimize',
+    description: 'Reduce PDF file size for fast email sharing and web uploads while preserving crisp reading quality.',
+    icon: 'bi-file-zip',
+    color: '#059669',
+    badge: 'High Impact',
+    endpoint: '/optimize/compress',
+    multiple: false,
+    acceptedFormats: '.pdf',
+  },
+  {
+    id: 'ocr',
+    title: 'OCR PDF',
+    category: 'Optimize',
+    description: 'Convert scanned or image-based PDF pages into searchable, copyable text using Tesseract OCR.',
+    icon: 'bi-eye',
+    color: '#7c3aed',
+    badge: 'AI Powered',
+    endpoint: '/optimize/ocr',
+    multiple: false,
+    acceptedFormats: '.pdf',
+  },
+
+  // Convert
+  {
+    id: 'images-to-pdf',
+    title: 'Images to PDF',
+    category: 'Convert',
+    description: 'Convert JPG, PNG, and WebP photos and scans into a single, beautifully formatted PDF document.',
+    icon: 'bi-images',
+    color: '#d97706',
+    badge: 'Fast',
+    endpoint: '/convert/images-to-pdf',
+    multiple: true,
+    acceptedFormats: '.jpg,.jpeg,.png,.webp',
+  },
+  {
+    id: 'pdf-to-images',
+    title: 'PDF to Images',
+    category: 'Convert',
+    description: 'Extract every page of your PDF file as crystal-clear high-DPI JPG or PNG images (bundled as ZIP).',
+    icon: 'bi-file-earmark-image',
+    color: '#ea580c',
+    endpoint: '/convert/pdf-to-images',
+    multiple: false,
+    acceptedFormats: '.pdf',
+  },
+
+  // Edit
+  {
+    id: 'watermark',
+    title: 'Add Watermark',
+    category: 'Edit',
+    description: 'Stamp custom diagonal text watermarks (e.g. CONFIDENTIAL, DRAFT, SAMPLE) across your pages.',
+    icon: 'bi-badge-ad',
+    color: '#e11d48',
+    endpoint: '/edit/watermark',
+    multiple: false,
+    acceptedFormats: '.pdf',
+  },
+  {
+    id: 'page-numbers',
+    title: 'Page Numbers',
+    category: 'Edit',
+    description: 'Insert professional page numbers (Page X of Y) at header or footer positions across your PDF.',
+    icon: 'bi-123',
+    color: '#475569',
+    endpoint: '/edit/page-numbers',
+    multiple: false,
+    acceptedFormats: '.pdf',
+  },
+
+  // Security
+  {
+    id: 'protect',
+    title: 'Protect PDF',
+    category: 'Security',
+    description: 'Encrypt your confidential PDF with strong 128-bit AES password protection against unauthorized viewing.',
+    icon: 'bi-lock-fill',
+    color: '#b91c1c',
+    badge: 'Security',
+    endpoint: '/security/protect',
+    multiple: false,
+    acceptedFormats: '.pdf',
+  },
+  {
+    id: 'unlock',
+    title: 'Unlock PDF',
+    category: 'Security',
+    description: 'Remove password restrictions and security encryption from authorized password-protected PDF files.',
+    icon: 'bi-unlock-fill',
+    color: '#15803d',
+    endpoint: '/security/unlock',
+    multiple: false,
+    acceptedFormats: '.pdf',
+  },
+];
+
+export const PdfToolsHubPage: React.FC = () => {
+  const navigate = useNavigate();
+  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const categories: { key: string; label: string; count: number }[] = [
+    { key: 'ALL', label: 'All Tools', count: PDF_TOOLS.length },
+    { key: 'Organize', label: 'Organize PDF', count: PDF_TOOLS.filter((t) => t.category === 'Organize').length },
+    { key: 'Optimize', label: 'Optimize PDF', count: PDF_TOOLS.filter((t) => t.category === 'Optimize').length },
+    { key: 'Convert', label: 'Convert', count: PDF_TOOLS.filter((t) => t.category === 'Convert').length },
+    { key: 'Edit', label: 'Edit PDF', count: PDF_TOOLS.filter((t) => t.category === 'Edit').length },
+    { key: 'Security', label: 'Security', count: PDF_TOOLS.filter((t) => t.category === 'Security').length },
+  ];
+
+  const filteredTools = PDF_TOOLS.filter((tool) => {
+    const matchesCat = selectedCategory === 'ALL' || tool.category === selectedCategory;
+    const matchesSearch =
+      searchQuery.trim() === '' ||
+      tool.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      tool.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      tool.category.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesCat && matchesSearch;
+  });
+
+  return (
+    <div className="container-fluid px-lg-4 px-3 py-3">
+      {/* Executive Hero Banner */}
+      <div
+        className="card border-0 text-white p-4 p-lg-5 mb-4 shadow-sm"
+        style={{
+          background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #0f172a 100%)',
+          borderRadius: '16px',
+          position: 'relative',
+          overflow: 'hidden',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
+        }}
+      >
+        <div className="row align-items-center">
+          <div className="col-lg-8">
+            <div className="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-3" style={{ background: 'rgba(59, 130, 246, 0.15)', border: '1px solid rgba(96, 165, 250, 0.3)' }}>
+              <i className="bi bi-cpu-fill text-info"></i>
+              <span className="small fw-bold text-info text-uppercase" style={{ fontSize: '0.74rem', letterSpacing: '0.05em' }}>
+                Apache PDFBox 3.x & Tess4J OCR Processing Platform
+              </span>
+            </div>
+            <h2 className="fw-bold text-white mb-2" style={{ letterSpacing: '-0.02em' }}>
+              PDF Utility Hub — Every PDF Tool You Need
+            </h2>
+            <p className="text-slate-300 mb-0" style={{ maxWidth: '640px', fontSize: '0.96rem', lineHeight: '1.6' }}>
+              Organize, convert, edit, compress, secure, and run optical character recognition on your PDF documents. Fully local, high-speed processing without external cloud data sharing.
+            </p>
+          </div>
+
+          <div className="col-lg-4 text-lg-end mt-3 mt-lg-0">
+            <div className="d-flex justify-content-lg-end gap-2 flex-wrap">
+              <button
+                className="btn btn-primary d-inline-flex align-items-center gap-2 px-3 py-2 fw-semibold shadow-xs"
+                onClick={() => navigate('/')}
+              >
+                <i className="bi bi-file-earmark-person"></i>
+                <span>Document OCR & KYC</span>
+              </button>
+              <button
+                className="btn btn-outline-light d-inline-flex align-items-center gap-2 px-3 py-2 fw-semibold"
+                onClick={() => navigate('/documents')}
+              >
+                <i className="bi bi-folder2-open"></i>
+                <span>Repository</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter Ribbon & Live Search Toolbar */}
+      <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        {/* Category Pills */}
+        <div className="d-flex gap-1 flex-wrap">
+          {categories.map((c) => {
+            const active = selectedCategory === c.key;
+            return (
+              <button
+                key={c.key}
+                className={`btn btn-sm ${active ? 'btn-primary' : 'btn-outline-secondary bg-white'} shadow-xs fw-semibold`}
+                style={{ fontSize: '0.8rem', borderRadius: '8px', padding: '6px 14px' }}
+                onClick={() => setSelectedCategory(c.key)}
+              >
+                <span>{c.label}</span>
+                <span className={`badge ms-1 ${active ? 'bg-white text-primary' : 'bg-light text-muted border'}`}>
+                  {c.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Search Input */}
+        <div className="d-flex align-items-center gap-2">
+          <div className="input-group input-group-sm" style={{ width: '260px' }}>
+            <span className="input-group-text bg-white border-end-0 text-muted">
+              <i className="bi bi-search"></i>
+            </span>
+            <input
+              type="text"
+              className="form-control bg-white border-start-0"
+              placeholder="Search PDF tools..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            {searchQuery && (
+              <button
+                className="btn btn-outline-secondary bg-white border-start-0"
+                onClick={() => setSearchQuery('')}
+              >
+                <i className="bi bi-x"></i>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* PDF Tool Cards Grid */}
+      <div className="row g-3">
+        {filteredTools.map((tool) => (
+          <div className="col-xl-3 col-lg-4 col-md-6 col-12" key={tool.id}>
+            <div
+              className="card-enterprise h-100 p-3 d-flex flex-column justify-content-between transition-all"
+              style={{
+                cursor: 'pointer',
+                border: '1px solid #e2e8f0',
+                transition: 'transform 0.18s ease, box-shadow 0.18s ease',
+              }}
+              onClick={() => navigate(`/pdf-tools/${tool.id}`)}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.transform = 'translateY(-3px)';
+                e.currentTarget.style.boxShadow = '0 8px 20px rgba(15, 23, 42, 0.08)';
+                e.currentTarget.style.borderColor = tool.color;
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = 'translateY(0)';
+                e.currentTarget.style.boxShadow = 'var(--shadow-xs)';
+                e.currentTarget.style.borderColor = '#e2e8f0';
+              }}
+            >
+              <div>
+                <div className="d-flex align-items-center justify-content-between mb-3">
+                  <div
+                    className="d-flex align-items-center justify-content-center shadow-xs"
+                    style={{
+                      width: '44px',
+                      height: '44px',
+                      borderRadius: '11px',
+                      background: `${tool.color}15`,
+                      color: tool.color,
+                      fontSize: '1.3rem',
+                    }}
+                  >
+                    <i className={`bi ${tool.icon}`}></i>
+                  </div>
+
+                  <div className="d-flex align-items-center gap-1">
+                    {tool.badge && (
+                      <span
+                        className="badge font-monospace"
+                        style={{
+                          background: `${tool.color}15`,
+                          color: tool.color,
+                          border: `1px solid ${tool.color}35`,
+                          fontSize: '0.68rem',
+                        }}
+                      >
+                        {tool.badge}
+                      </span>
+                    )}
+                    <span className="badge bg-light text-muted border font-monospace" style={{ fontSize: '0.68rem' }}>
+                      {tool.category}
+                    </span>
+                  </div>
+                </div>
+
+                <h6 className="fw-bold text-slate-900 mb-1" style={{ fontSize: '0.98rem' }}>
+                  {tool.title}
+                </h6>
+                <p className="text-muted small mb-3" style={{ fontSize: '0.78rem', lineHeight: '1.5' }}>
+                  {tool.description}
+                </p>
+              </div>
+
+              <div className="pt-2 border-top d-flex align-items-center justify-content-between">
+                <span className="text-muted small font-monospace" style={{ fontSize: '0.7rem' }}>
+                  {tool.multiple ? 'Batch files supported' : 'Single PDF file'}
+                </span>
+                <span className="text-primary fw-bold small d-inline-flex align-items-center gap-1">
+                  <span>Open Tool</span>
+                  <i className="bi bi-arrow-right"></i>
+                </span>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};

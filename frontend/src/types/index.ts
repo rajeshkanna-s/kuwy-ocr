@@ -124,3 +124,42 @@ export interface AuditLog {
   details: string;
   createdAt: string;
 }
+
+// ============================================================================
+// PDF Utility Hub Types (iLovePDF Style Architecture)
+// ============================================================================
+
+export type PdfToolCategory = 'Organize' | 'Optimize' | 'Convert' | 'Edit' | 'Security';
+
+export interface PdfToolItem {
+  id: string;
+  title: string;
+  category: PdfToolCategory;
+  description: string;
+  icon: string;
+  color: string;
+  badge?: string;
+  endpoint: string;
+  multiple: boolean;
+  acceptedFormats: string;
+}
+
+export interface PdfJobResponse {
+  jobId: string;
+  toolName: string;
+  toolDisplayName: string;
+  category: string;
+  status: 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+  progress: number;
+  inputFileCount: number;
+  outputFileName: string | null;
+  outputFileSize: number;
+  outputFileFormattedSize: string;
+  downloadUrl: string | null;
+  processingTimeMs: number;
+  processingDuration: string;
+  errorMessage: string | null;
+  createdAt: string;
+  completedAt: string | null;
+}
+

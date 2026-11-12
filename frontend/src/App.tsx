@@ -5,6 +5,8 @@ import { UploadPage } from './pages/UploadPage';
 import { DocumentListPage } from './pages/DocumentListPage';
 import { DocumentResultPage } from './pages/DocumentResultPage';
 import { AuditPage } from './pages/AuditPage';
+import { PdfToolsHubPage } from './pages/PdfToolsHubPage';
+import { PdfToolWorkspacePage } from './pages/PdfToolWorkspacePage';
 
 export const App: React.FC = () => {
   return (
@@ -14,6 +16,8 @@ export const App: React.FC = () => {
         <main className="flex-grow-1">
           <Routes>
             <Route path="/" element={<UploadPage />} />
+            <Route path="/pdf-tools" element={<PdfToolsHubPage />} />
+            <Route path="/pdf-tools/:toolId" element={<PdfToolWorkspacePage />} />
             <Route path="/documents" element={<DocumentListPage />} />
             <Route path="/documents/:id" element={<DocumentResultPage />} />
             <Route path="/audit" element={<AuditPage />} />
