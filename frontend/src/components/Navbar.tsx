@@ -7,7 +7,6 @@ export const Navbar: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [showAllTools, setShowAllTools] = useState(false);
-  const [showConvertMenu, setShowConvertMenu] = useState(false);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(getStoredUser());
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -21,7 +20,6 @@ export const Navbar: React.FC = () => {
   // Close menus on route change or click outside
   useEffect(() => {
     setShowAllTools(false);
-    setShowConvertMenu(false);
     setMobileNavOpen(false);
   }, [location.pathname]);
 
@@ -29,7 +27,6 @@ export const Navbar: React.FC = () => {
     const handleClickOutside = (e: MouseEvent) => {
       if (navRef.current && !navRef.current.contains(e.target as Node)) {
         setShowAllTools(false);
-        setShowConvertMenu(false);
         setUserDropdownOpen(false);
         setMobileNavOpen(false);
       }
@@ -40,7 +37,6 @@ export const Navbar: React.FC = () => {
 
   const handleToolClick = (path: string) => {
     setShowAllTools(false);
-    setShowConvertMenu(false);
     setMobileNavOpen(false);
     navigate(path);
   };
@@ -81,59 +77,15 @@ export const Navbar: React.FC = () => {
                 </NavLink>
               </li>
 
-              <li className="nav-item">
-                <NavLink
-                  className={({ isActive }) => `kuwy-nav-link ${isActive ? 'active' : ''}`}
-                  to="/pdf-tools/merge"
-                >
-                  Merge PDF
-                </NavLink>
-              </li>
-
-              <li className="nav-item">
-                <NavLink
-                  className={({ isActive }) => `kuwy-nav-link ${isActive ? 'active' : ''}`}
-                  to="/pdf-tools/split"
-                >
-                  Split PDF
-                </NavLink>
-              </li>
-
-              <li className="nav-item">
-                <NavLink
-                  className={({ isActive }) => `kuwy-nav-link ${isActive ? 'active' : ''}`}
-                  to="/pdf-tools/compress"
-                >
-                  Compress PDF
-                </NavLink>
-              </li>
-
-              {/* CONVERT PDF Dropdown Trigger (Screenshot 2) */}
+              {/* ALL PDF TOOLS Mega-Menu Trigger (Contains ALL 20 PDF Tools) */}
               <li className="nav-item position-relative">
                 <button
                   type="button"
-                  className={`kuwy-nav-link ${showConvertMenu ? 'active' : ''}`}
-                  onClick={() => {
-                    setShowConvertMenu(!showConvertMenu);
-                    setShowAllTools(false);
-                  }}
+                  className={`kuwy-nav-link d-inline-flex align-items-center gap-1.5 ${showAllTools ? 'active text-danger' : ''}`}
+                  onClick={() => setShowAllTools(!showAllTools)}
                 >
-                  <span>Convert PDF</span>
-                  <i className={`bi bi-chevron-${showConvertMenu ? 'up' : 'down'} ms-1`} style={{ fontSize: '0.7rem' }}></i>
-                </button>
-              </li>
-
-              {/* ALL PDF TOOLS Mega-Menu Trigger (Screenshot 1) */}
-              <li className="nav-item position-relative">
-                <button
-                  type="button"
-                  className={`kuwy-nav-link ${showAllTools ? 'active' : ''}`}
-                  onClick={() => {
-                    setShowAllTools(!showAllTools);
-                    setShowConvertMenu(false);
-                  }}
-                >
-                  <span>All PDF Tools</span>
+                  <i className="bi bi-file-earmark-pdf-fill text-danger"></i>
+                  <span className="fw-bold">All PDF Tools</span>
                   <i className={`bi bi-chevron-${showAllTools ? 'up' : 'down'} ms-1`} style={{ fontSize: '0.7rem' }}></i>
                 </button>
               </li>
@@ -281,54 +233,12 @@ export const Navbar: React.FC = () => {
         </div>
       </nav>
 
-      {/* Backdrop for open menus */}
-      {(showAllTools || showConvertMenu) && (
+      {/* Backdrop for open mega menu */}
+      {showAllTools && (
         <div
           className="kuwy-mega-backdrop"
-          onClick={() => {
-            setShowAllTools(false);
-            setShowConvertMenu(false);
-          }}
+          onClick={() => setShowAllTools(false)}
         />
-      )}
-
-      {/* ======================================================================
-          Mega-Menu: "CONVERT PDF" (Only 100% Verified Working Tools)
-          ====================================================================== */}
-      {showConvertMenu && (
-        <div className="kuwy-convert-menu">
-          <div className="row g-4">
-            {/* Column 1: CONVERT TO PDF */}
-            <div className="col-6">
-              <div className="kuwy-menu-col-header">Convert to PDF</div>
-              <div className="d-flex flex-column gap-1">
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/images-to-pdf')}>
-                  <i className="bi bi-images text-warning"></i>
-                  <span>JPG to PDF</span>
-                </div>
-                <div className="kuwy-menu-item active-red" onClick={() => handleToolClick('/pdf-tools/word-to-pdf')}>
-                  <i className="bi bi-file-earmark-word text-primary"></i>
-                  <span>WORD to PDF</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/html-to-pdf')}>
-                  <i className="bi bi-code-slash text-danger"></i>
-                  <span>HTML to PDF</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Column 2: CONVERT FROM PDF */}
-            <div className="col-6">
-              <div className="kuwy-menu-col-header">Convert from PDF</div>
-              <div className="d-flex flex-column gap-1">
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/pdf-to-images')}>
-                  <i className="bi bi-file-earmark-image text-warning"></i>
-                  <span>PDF to JPG</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
       )}
 
       {/* ======================================================================
