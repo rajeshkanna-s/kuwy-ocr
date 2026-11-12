@@ -1,10 +1,14 @@
 package com.kuwy.ocr.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.kuwy.ocr.model.DocumentType;
 
 import java.util.HashMap;
 import java.util.Map;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class ExtractedFieldsDto {
     private String id;
     private String name;

@@ -341,8 +341,9 @@ public class DocumentService {
             storageService.deleteFile(Paths.get(doc.getStoragePath()));
         }
 
+        // Log audit event before deletion with null document ID to prevent foreign key violation on deleted entity
+        auditService.logEvent(null, "DELETE_DOCUMENT", source, "SUCCESS", "Deleted document #" + id + ": " + doc.getOriginalFileName(), request);
         documentRepository.deleteById(id);
-        auditService.logEvent(id, "DELETE_DOCUMENT", source, "SUCCESS", "Deleted document: " + doc.getOriginalFileName(), request);
     }
 
     public void retryProcessing(Long id, String source, HttpServletRequest request) {
