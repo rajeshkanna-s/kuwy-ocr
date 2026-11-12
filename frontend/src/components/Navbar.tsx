@@ -42,7 +42,18 @@ export const Navbar: React.FC = () => {
   };
 
   return (
-    <header className="sticky-top" ref={navRef}>
+    <header
+      className="sticky-top kuwy-frozen-header w-100"
+      ref={navRef}
+      style={{
+        position: 'sticky',
+        top: 0,
+        zIndex: 1060,
+        backgroundColor: '#ffffff',
+        borderBottom: '1px solid #e5e7eb',
+        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
+      }}
+    >
       <nav className="navbar navbar-expand-lg kuwy-navbar py-2 px-lg-4 px-3">
         <div className="container-fluid px-0">
           {/* Brand Logo: Kuwy Tools */}
