@@ -171,3 +171,38 @@ export interface PdfJobResponse {
   completedAt: string | null;
 }
 
+// ============================================================================
+// Authentication & User Types
+// ============================================================================
+
+export interface UserProfile {
+  id: number;
+  name: string;
+  email: string;
+  mobile?: string | null;
+  role: string;
+  isActive: boolean;
+  createdAt?: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  tokenType: string;
+  expiresInSeconds: number;
+  user: UserProfile;
+}
+
+export interface SignUpRequest {
+  name: string;
+  email: string;
+  mobile?: string;
+  password: string;
+  confirmPassword: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+

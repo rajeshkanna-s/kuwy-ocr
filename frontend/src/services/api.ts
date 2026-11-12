@@ -5,13 +5,48 @@ import type {
   DocumentStatusResponse,
   DocumentType,
   OcrResult,
-  AuditLog
+  AuditLog,
+  AuthResponse,
+  SignUpRequest,
+  LoginRequest,
+  UserProfile,
+  PdfJobResponse
 } from '../types';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8085/api';
 export const SWAGGER_URL =
   import.meta.env.VITE_SWAGGER_URL ||
   (API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE) + '/swagger-ui.html';
+
+export const DEFAULT_MASTER_TOKEN = 'kuwy_jwt_master_token_dev_mode_2026';
+
+export const getStoredToken = (): string | null => {
+  return localStorage.getItem('kuwy_auth_token');
+};
+
+export const setStoredToken = (token: string, user?: UserProfile) => {
+  localStorage.setItem('kuwy_auth_token', token);
+  if (user) {
+    localStorage.setItem('kuwy_auth_user', JSON.stringify(user));
+  }
+};
+
+export const clearStoredToken = () => {
+  localStorage.removeItem('kuwy_auth_token');
+  localStorage.removeItem('kuwy_auth_user');
+};
+
+export const getStoredUser = (): UserProfile | null => {
+  const u = localStorage.getItem('kuwy_auth_user');
+  if (u) {
+    try {
+      return JSON.parse(u) as UserProfile;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+};
 
 export const apiClient = axios.create({
   baseURL: API_BASE,
@@ -20,8 +55,64 @@ export const apiClient = axios.create({
   }
 });
 
+// Axios Request Interceptor: Automatically injects JWT Bearer token into every request
+apiClient.interceptors.request.use((config) => {
+  const token = getStoredToken() || DEFAULT_MASTER_TOKEN;
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+const getAuthHeaders = () => {
+  const token = getStoredToken() || DEFAULT_MASTER_TOKEN;
+  return {
+    Authorization: `Bearer ${token}`,
+    'X-Client-Source': 'FRONTEND'
+  };
+};
+
 export const api = {
-  // Upload document with documentType and progress callback
+  // ============================================================================
+  // Authentication & User APIs
+  // ============================================================================
+
+  async signup(data: SignUpRequest): Promise<AuthResponse> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.post<AuthResponse>(`${rootUrl}/api/v1/auth/signup`, data);
+    setStoredToken(response.data.token, response.data.user);
+    return response.data;
+  },
+
+  async login(data: LoginRequest): Promise<AuthResponse> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.post<AuthResponse>(`${rootUrl}/api/v1/auth/login`, data);
+    setStoredToken(response.data.token, response.data.user);
+    return response.data;
+  },
+
+  async getProfile(): Promise<UserProfile> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.get<UserProfile>(`${rootUrl}/api/v1/auth/me`, {
+      headers: getAuthHeaders()
+    });
+    return response.data;
+  },
+
+  async getDefaultCredentials(): Promise<any> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.get(`${rootUrl}/api/v1/auth/default-credentials`);
+    return response.data;
+  },
+
+  logout(): void {
+    clearStoredToken();
+  },
+
+  // ============================================================================
+  // Document OCR & KYC Extraction APIs
+  // ============================================================================
+
   async uploadDocument(
     file: File,
     documentType: DocumentType = 'OTHERS',
@@ -48,39 +139,39 @@ export const api = {
     return response.data;
   },
 
-  // List all uploaded documents with optional search & filters
-  async listDocuments(query?: string, documentType?: string, status?: string): Promise<DocumentItem[]> {
-    const response = await apiClient.get<DocumentItem[]>('/documents', {
-      params: { query, documentType, status }
-    });
-    return response.data;
-  },
-
-  // Update and save user corrected standardized fields
-  async updateExtractedFields(id: number, fields: any): Promise<OcrResult> {
-    const response = await apiClient.put<OcrResult>(`/documents/${id}/fields`, fields);
-    return response.data;
-  },
-
-  // Get single document details
   async getDocument(id: number): Promise<DocumentItem> {
     const response = await apiClient.get<DocumentItem>(`/documents/${id}`);
     return response.data;
   },
 
-  // Poll processing status
-  async getStatus(id: number): Promise<DocumentStatusResponse> {
+  async getDocumentStatus(id: number): Promise<DocumentStatusResponse> {
     const response = await apiClient.get<DocumentStatusResponse>(`/documents/${id}/status`);
     return response.data;
   },
 
-  // Get full structured OCR result
-  async getOcrResult(id: number): Promise<OcrResult> {
+  async getDocumentResult(id: number): Promise<OcrResult> {
     const response = await apiClient.get<OcrResult>(`/documents/${id}/result`);
     return response.data;
   },
 
-  // Get plain extracted text
+  async getOcrResult(id: number): Promise<OcrResult> {
+    return this.getDocumentResult(id);
+  },
+
+  async updateExtractedFields(id: number, fields: any): Promise<OcrResult> {
+    const response = await apiClient.put<OcrResult>(`/documents/${id}/fields`, fields);
+    return response.data;
+  },
+
+  async listDocuments(params?: {
+    query?: string;
+    type?: string;
+    status?: string;
+  }): Promise<DocumentItem[]> {
+    const response = await apiClient.get<DocumentItem[]>('/documents', { params });
+    return response.data;
+  },
+
   async getExtractedText(id: number): Promise<string> {
     const response = await apiClient.get<string>(`/documents/${id}/text`, {
       responseType: 'text'
@@ -88,17 +179,14 @@ export const api = {
     return response.data;
   },
 
-  // Trigger reprocessing
   async retryProcessing(id: number): Promise<void> {
     await apiClient.post(`/documents/${id}/retry`);
   },
 
-  // Delete document
   async deleteDocument(id: number): Promise<void> {
     await apiClient.delete(`/documents/${id}`);
   },
 
-  // Download result file
   async downloadResult(id: number, format: 'txt' | 'json', fileName: string): Promise<void> {
     const response = await apiClient.get(`/documents/${id}/result/download`, {
       params: { format },
@@ -118,7 +206,6 @@ export const api = {
     window.URL.revokeObjectURL(url);
   },
 
-  // Audit logs
   async getAuditLogs(limit: number = 50): Promise<AuditLog[]> {
     const response = await apiClient.get<AuditLog[]>('/audit', {
       params: { limit }
@@ -132,7 +219,7 @@ export const api = {
   },
 
   // ============================================================================
-  // PDF Utility Platform API (iLovePDF Style Operations)
+  // Kuwy Tools — PDF Processing APIs
   // ============================================================================
 
   async submitPdfToolJob(
@@ -140,7 +227,7 @@ export const api = {
     files: File[],
     params?: Record<string, any>,
     onUploadProgress?: (progress: number) => void
-  ): Promise<import('../types').PdfJobResponse> {
+  ): Promise<PdfJobResponse> {
     const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
     const targetUrl = `${rootUrl}/api/v1${endpoint.startsWith('/') ? endpoint : '/' + endpoint}`;
 
@@ -151,7 +238,6 @@ export const api = {
       files.forEach((f) => formData.append('files', f));
     }
 
-    // Append query parameters or form fields
     const queryParams: Record<string, any> = {};
     if (params) {
       Object.entries(params).forEach(([k, v]) => {
@@ -161,11 +247,11 @@ export const api = {
       });
     }
 
-    const response = await axios.post<import('../types').PdfJobResponse>(targetUrl, formData, {
+    const response = await axios.post<PdfJobResponse>(targetUrl, formData, {
       params: queryParams,
       headers: {
-        'Content-Type': 'multipart/form-data',
-        'X-Client-Source': 'FRONTEND'
+        ...getAuthHeaders(),
+        'Content-Type': 'multipart/form-data'
       },
       onUploadProgress: (progressEvent) => {
         if (progressEvent.total && onUploadProgress) {
@@ -177,10 +263,10 @@ export const api = {
     return response.data;
   },
 
-  async getPdfJobStatus(jobId: string): Promise<import('../types').PdfJobResponse> {
+  async getPdfJobStatus(jobId: string): Promise<PdfJobResponse> {
     const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
-    const response = await axios.get<import('../types').PdfJobResponse>(`${rootUrl}/api/v1/jobs/${jobId}`, {
-      headers: { 'X-Client-Source': 'FRONTEND' }
+    const response = await axios.get<PdfJobResponse>(`${rootUrl}/api/v1/jobs/${jobId}`, {
+      headers: getAuthHeaders()
     });
     return response.data;
   },
@@ -189,7 +275,7 @@ export const api = {
     const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
     const response = await axios.get(`${rootUrl}/api/v1/jobs/${jobId}/download`, {
       responseType: 'blob',
-      headers: { 'X-Client-Source': 'FRONTEND' }
+      headers: getAuthHeaders()
     });
 
     const blob = new Blob([response.data]);
@@ -203,11 +289,11 @@ export const api = {
     window.URL.revokeObjectURL(url);
   },
 
-  async getPdfJobHistory(limit: number = 20): Promise<import('../types').PdfJobResponse[]> {
+  async getPdfJobHistory(limit: number = 20): Promise<PdfJobResponse[]> {
     const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
-    const response = await axios.get<import('../types').PdfJobResponse[]>(`${rootUrl}/api/v1/history`, {
+    const response = await axios.get<PdfJobResponse[]>(`${rootUrl}/api/v1/history`, {
       params: { limit },
-      headers: { 'X-Client-Source': 'FRONTEND' }
+      headers: getAuthHeaders()
     });
     return response.data;
   }

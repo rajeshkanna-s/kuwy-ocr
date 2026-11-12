@@ -1,12 +1,24 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { AuthModal } from './AuthModal';
+import { getStoredUser, clearStoredToken } from '../services/api';
+import type { UserProfile } from '../types';
 
 export const Navbar: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [showAllTools, setShowAllTools] = useState(false);
   const [showConvertMenu, setShowConvertMenu] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'signup'>('login');
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(getStoredUser());
+  const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const navRef = useRef<HTMLDivElement>(null);
+
+  // Sync stored user
+  useEffect(() => {
+    setCurrentUser(getStoredUser());
+  }, [location.pathname]);
 
   // Close menus on route change or click outside
   useEffect(() => {
@@ -114,6 +126,18 @@ export const Navbar: React.FC = () => {
 
             {/* Right Side Utilities & User Actions */}
             <div className="d-flex align-items-center gap-2 flex-wrap">
+              {/* API Documentation Page Link */}
+              <NavLink
+                to="/api-docs"
+                className={({ isActive }) =>
+                  `btn btn-sm ${isActive ? 'btn-danger text-white' : 'btn-outline-danger'} d-inline-flex align-items-center gap-1 fw-bold px-3 py-1 rounded-pill`
+                }
+                style={{ fontSize: '0.78rem' }}
+              >
+                <i className="bi bi-file-earmark-code"></i>
+                <span>API Docs</span>
+              </NavLink>
+
               {/* Document OCR & KYC Switcher Pill */}
               <NavLink
                 to="/"
@@ -135,15 +159,88 @@ export const Navbar: React.FC = () => {
 
               <span className="text-muted d-none d-lg-inline px-1">|</span>
 
-              <button className="btn btn-sm text-dark fw-bold px-2" style={{ fontSize: '0.84rem' }}>
-                Login
-              </button>
+              {/* Auth Buttons or User Profile Dropdown */}
+              {currentUser ? (
+                <div className="dropdown position-relative">
+                  <button
+                    className="btn btn-sm d-flex align-items-center gap-2 border rounded-pill bg-light px-2 py-1"
+                    type="button"
+                    onClick={() => setUserDropdownOpen(!userDropdownOpen)}
+                  >
+                    <div
+                      className="rounded-circle bg-danger text-white d-flex align-items-center justify-content-center fw-bold"
+                      style={{ width: '26px', height: '26px', fontSize: '0.75rem' }}
+                    >
+                      {currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'U'}
+                    </div>
+                    <span className="small fw-bold text-dark d-none d-sm-inline">{currentUser.name}</span>
+                    <i className="bi bi-chevron-down text-muted" style={{ fontSize: '0.65rem' }}></i>
+                  </button>
 
-              <button className="btn kuwy-nav-btn-signup">
-                Sign up
-              </button>
+                  {userDropdownOpen && (
+                    <div
+                      className="dropdown-menu show shadow-sm border p-2 position-absolute end-0 mt-1"
+                      style={{ minWidth: '220px', borderRadius: '10px', zIndex: 1055 }}
+                    >
+                      <div className="px-2 py-1 mb-1 border-bottom">
+                        <div className="fw-bold small text-dark">{currentUser.name}</div>
+                        <div className="text-muted small" style={{ fontSize: '0.72rem' }}>{currentUser.email}</div>
+                        <span className="badge bg-danger-subtle text-danger border border-danger-subtle mt-1 font-monospace" style={{ fontSize: '0.65rem' }}>
+                          {currentUser.role}
+                        </span>
+                      </div>
+                      <NavLink
+                        to="/api-docs"
+                        className="dropdown-item small py-1 rounded-2"
+                        onClick={() => setUserDropdownOpen(false)}
+                      >
+                        <i className="bi bi-code-slash me-2 text-danger"></i>
+                        <span>Developer API Docs</span>
+                      </NavLink>
+                      <button
+                        className="dropdown-item small py-1 rounded-2 text-danger"
+                        onClick={() => {
+                          clearStoredToken();
+                          setCurrentUser(null);
+                          setUserDropdownOpen(false);
+                        }}
+                      >
+                        <i className="bi bi-box-arrow-right me-2"></i>
+                        <span>Sign Out</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="d-flex align-items-center gap-1">
+                  <button
+                    className="btn btn-sm text-dark fw-bold px-2"
+                    style={{ fontSize: '0.84rem' }}
+                    onClick={() => {
+                      setAuthModalMode('login');
+                      setAuthModalOpen(true);
+                    }}
+                  >
+                    Login
+                  </button>
 
-              <button className="btn btn-sm text-muted p-1 ms-1 d-none d-md-inline" title="Kuwy Apps">
+                  <button
+                    className="btn kuwy-nav-btn-signup"
+                    onClick={() => {
+                      setAuthModalMode('signup');
+                      setAuthModalOpen(true);
+                    }}
+                  >
+                    Sign up
+                  </button>
+                </div>
+              )}
+
+              <button
+                className="btn btn-sm text-muted p-1 ms-1 d-none d-md-inline"
+                title="Developer Documentation"
+                onClick={() => navigate('/api-docs')}
+              >
                 <i className="bi bi-grid-3x3-gap-fill fs-5"></i>
               </button>
             </div>
@@ -416,6 +513,17 @@ export const Navbar: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Authentication Modal */}
+      <AuthModal
+        isOpen={authModalOpen}
+        initialMode={authModalMode}
+        onClose={() => setAuthModalOpen(false)}
+        onSuccess={(user) => {
+          setCurrentUser(user);
+          setAuthModalOpen(false);
+        }}
+      />
     </header>
   );
 };
