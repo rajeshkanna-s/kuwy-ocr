@@ -1,13 +1,20 @@
-import React, { useState } from 'react';
-import { api, DEFAULT_MASTER_TOKEN } from '../services/api';
+import React, { useState, useEffect } from 'react';
+import { api, getStoredToken } from '../services/api';
 
 export const ApiDocsPage: React.FC = () => {
   // Live Token Generator State
   const [authEmail, setAuthEmail] = useState('demo@kuwy.com');
   const [authPassword, setAuthPassword] = useState('Password@123');
-  const [liveToken, setLiveToken] = useState(DEFAULT_MASTER_TOKEN);
+  const [liveToken, setLiveToken] = useState<string>(getStoredToken() || '');
   const [tokenLoading, setTokenLoading] = useState(false);
   const [tokenError, setTokenError] = useState<string | null>(null);
+
+  // Auto-fetch demo token if none stored
+  useEffect(() => {
+    if (!liveToken) {
+      handleGenerateLiveToken();
+    }
+  }, []);
 
   // Copy feedback state
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -31,7 +38,7 @@ export const ApiDocsPage: React.FC = () => {
     }
   };
 
-  const activeToken = liveToken || DEFAULT_MASTER_TOKEN;
+  const activeToken = liveToken || '<YOUR_JWT_TOKEN>';
 
   return (
     <div className="container-fluid px-lg-5 px-3 py-4" style={{ maxWidth: '1280px' }}>
@@ -614,3 +621,4 @@ language: "eng" (or tam, hin)`}
     </div>
   );
 };
+

@@ -23,9 +23,6 @@ public class JwtTokenService {
     private static final Logger log = LoggerFactory.getLogger(JwtTokenService.class);
     private static final String HMAC_ALGORITHM = "HmacSHA256";
 
-    // Master token for developer convenience
-    public static final String MASTER_DEV_TOKEN = "kuwy_jwt_master_token_dev_mode_2026";
-
     private final ObjectMapper objectMapper;
     private final byte[] secretKeyBytes;
     private final long expirationSeconds;
@@ -79,11 +76,10 @@ public class JwtTokenService {
     }
 
     /**
-     * Validate token signature and check expiration.
+     * Validate token signature and check expiration strictly.
      */
     public boolean validateToken(String token) {
         if (token == null || token.isBlank()) return false;
-        if (MASTER_DEV_TOKEN.equals(token)) return true;
 
         String[] parts = token.split("\\.");
         if (parts.length != 3) return false;
@@ -112,9 +108,7 @@ public class JwtTokenService {
      * Extract email (sub) claim from JWT token.
      */
     public String extractEmail(String token) {
-        if (MASTER_DEV_TOKEN.equals(token)) {
-            return "demo@kuwy.com";
-        }
+        if (token == null || token.isBlank()) return null;
         String[] parts = token.split("\\.");
         if (parts.length != 3) return null;
         Map<String, Object> claims = parsePayload(parts[1]);
@@ -125,13 +119,7 @@ public class JwtTokenService {
      * Extract all claims from token.
      */
     public Map<String, Object> extractClaims(String token) {
-        if (MASTER_DEV_TOKEN.equals(token)) {
-            Map<String, Object> devClaims = new HashMap<>();
-            devClaims.put("sub", "demo@kuwy.com");
-            devClaims.put("name", "Kuwy Demo User");
-            devClaims.put("role", "ROLE_USER");
-            return devClaims;
-        }
+        if (token == null || token.isBlank()) return null;
         String[] parts = token.split("\\.");
         if (parts.length != 3) return null;
         return parsePayload(parts[1]);

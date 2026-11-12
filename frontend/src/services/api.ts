@@ -18,8 +18,6 @@ export const SWAGGER_URL =
   import.meta.env.VITE_SWAGGER_URL ||
   (API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE) + '/swagger-ui.html';
 
-export const DEFAULT_MASTER_TOKEN = 'kuwy_jwt_master_token_dev_mode_2026';
-
 export const getStoredToken = (): string | null => {
   return localStorage.getItem('kuwy_auth_token');
 };
@@ -57,19 +55,40 @@ export const apiClient = axios.create({
 
 // Axios Request Interceptor: Automatically injects JWT Bearer token into every request
 apiClient.interceptors.request.use((config) => {
-  const token = getStoredToken() || DEFAULT_MASTER_TOKEN;
+  const token = getStoredToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
 
-const getAuthHeaders = () => {
-  const token = getStoredToken() || DEFAULT_MASTER_TOKEN;
-  return {
-    Authorization: `Bearer ${token}`,
+// Global Axios Response Interceptor: Redirect to /login on 401 Unauthorized
+axios.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response && error.response.status === 401) {
+      clearStoredToken();
+      if (
+        !window.location.pathname.startsWith('/login') &&
+        !window.location.pathname.startsWith('/signup') &&
+        !window.location.pathname.startsWith('/api-docs')
+      ) {
+        window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
+const getAuthHeaders = (): Record<string, string> => {
+  const token = getStoredToken();
+  const headers: Record<string, string> = {
     'X-Client-Source': 'FRONTEND'
   };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
 };
 
 export const api = {

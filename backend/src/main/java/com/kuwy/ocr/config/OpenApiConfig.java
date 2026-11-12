@@ -30,7 +30,7 @@ public class OpenApiConfig {
                                 .type(SecurityScheme.Type.HTTP)
                                 .scheme("bearer")
                                 .bearerFormat("JWT")
-                                .description("Input your JWT token obtained from POST /api/v1/auth/login or use 'kuwy_jwt_master_token_dev_mode_2026'")));
+                                .description("Input your signed JWT Bearer token obtained from POST /api/v1/auth/login")));
     }
 }
 

@@ -66,9 +66,8 @@ public class AuthController {
                 "password", "Password@123",
                 "role", "ROLE_ADMIN"
         ));
-        details.put("masterDevToken", JwtTokenService.MASTER_DEV_TOKEN);
         details.put("tokenHeaderFormat", "Authorization: Bearer <token>");
-        details.put("message", "Use demo@kuwy.com / Password@123 at POST /api/v1/auth/login or use masterDevToken directly in Authorization header.");
+        details.put("message", "Authenticate with demo@kuwy.com / Password@123 at POST /api/v1/auth/login to obtain your signed JWT Bearer token.");
         return ResponseEntity.ok(details);
     }
 }

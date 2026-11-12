@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { AuthModal } from './AuthModal';
 import { getStoredUser, clearStoredToken } from '../services/api';
 import type { UserProfile } from '../types';
 
@@ -9,8 +8,6 @@ export const Navbar: React.FC = () => {
   const location = useLocation();
   const [showAllTools, setShowAllTools] = useState(false);
   const [showConvertMenu, setShowConvertMenu] = useState(false);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authModalMode, setAuthModalMode] = useState<'login' | 'signup'>('login');
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(getStoredUser());
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const navRef = useRef<HTMLDivElement>(null);
@@ -203,6 +200,7 @@ export const Navbar: React.FC = () => {
                           clearStoredToken();
                           setCurrentUser(null);
                           setUserDropdownOpen(false);
+                          navigate('/login');
                         }}
                       >
                         <i className="bi bi-box-arrow-right me-2"></i>
@@ -213,26 +211,20 @@ export const Navbar: React.FC = () => {
                 </div>
               ) : (
                 <div className="d-flex align-items-center gap-1">
-                  <button
-                    className="btn btn-sm text-dark fw-bold px-2"
+                  <NavLink
+                    to="/login"
+                    className="btn btn-sm text-dark fw-bold px-2 text-decoration-none"
                     style={{ fontSize: '0.84rem' }}
-                    onClick={() => {
-                      setAuthModalMode('login');
-                      setAuthModalOpen(true);
-                    }}
                   >
                     Login
-                  </button>
+                  </NavLink>
 
-                  <button
-                    className="btn kuwy-nav-btn-signup"
-                    onClick={() => {
-                      setAuthModalMode('signup');
-                      setAuthModalOpen(true);
-                    }}
+                  <NavLink
+                    to="/signup"
+                    className="btn kuwy-nav-btn-signup text-decoration-none text-white"
                   >
                     Sign up
-                  </button>
+                  </NavLink>
                 </div>
               )}
 
@@ -513,17 +505,6 @@ export const Navbar: React.FC = () => {
           </div>
         </div>
       )}
-
-      {/* Authentication Modal */}
-      <AuthModal
-        isOpen={authModalOpen}
-        initialMode={authModalMode}
-        onClose={() => setAuthModalOpen(false)}
-        onSuccess={(user) => {
-          setCurrentUser(user);
-          setAuthModalOpen(false);
-        }}
-      />
     </header>
   );
 };
