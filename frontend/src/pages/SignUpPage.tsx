@@ -61,9 +61,7 @@ export const SignUpPage: React.FC = () => {
             {/* Header Banner */}
             <div className="bg-danger text-white p-4 text-center">
               <div className="d-flex align-items-center justify-content-center mb-2">
-                <span className="fs-2 fw-bold text-white">Kuwy</span>
-                <span className="fs-2 text-warning mx-1">❤</span>
-                <span className="fs-2 fw-bold text-white">Tools</span>
+                <span className="fs-2 fw-bold text-white">Kuwy Tools</span>
               </div>
               <h5 className="mb-1 text-white fw-semibold">Create your Kuwy Tools account</h5>
               <p className="text-white-50 small mb-0">

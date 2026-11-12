@@ -44,10 +44,11 @@ export const Navbar: React.FC = () => {
     <header className="sticky-top" ref={navRef}>
       <nav className="navbar navbar-expand-lg kuwy-navbar py-2 px-lg-4 px-3">
         <div className="container-fluid px-0">
-          {/* Brand Logo: Kuwy Tools (iLovePDF Style) */}
+          {/* Brand Logo: Kuwy Tools */}
           <NavLink className="navbar-brand d-flex align-items-center text-decoration-none py-0 me-3 me-xl-4" to="/pdf-tools">
             <span className="kuwy-brand-text d-flex align-items-center">
-              Kuwy<span className="kuwy-brand-heart">❤</span>Tools
+              <span className="text-dark">Kuwy</span>
+              <span className="text-danger ms-1">Tools</span>
             </span>
           </NavLink>
 

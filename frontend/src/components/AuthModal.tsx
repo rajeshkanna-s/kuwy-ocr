@@ -102,7 +102,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div className="modal-header border-0 pb-0 pt-4 px-4 position-relative">
             <div className="w-100 text-center">
               <div className="kuwy-brand-text mb-1 d-flex justify-content-center align-items-center">
-                Kuwy<span className="kuwy-brand-heart">❤</span>Tools
+                <span className="text-dark">Kuwy</span>
+                <span className="text-danger ms-1">Tools</span>
               </div>
               <p className="text-muted small mb-3">
                 {mode === 'login' ? 'Sign in to access high-speed PDF & OCR tools' : 'Create your Kuwy account in seconds'}

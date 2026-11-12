@@ -1304,13 +1304,6 @@ body {
   letter-spacing: -0.03em;
 }
 
-.kuwy-brand-heart {
-  color: #e5322d;
-  margin: 0 3px;
-  display: inline-block;
-  transform: translateY(-1px);
-}
-
 .kuwy-nav-link {
   font-size: 0.82rem;
   font-weight: 700;
