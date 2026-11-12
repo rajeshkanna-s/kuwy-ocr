@@ -1717,6 +1717,7 @@ body {
   background-color: transparent !important;
   cursor: pointer !important;
   user-select: none !important;
+  border-radius: 12px !important;
   -webkit-appearance: none !important;
 }
 
@@ -1729,9 +1730,9 @@ body {
 .sidebar-category-btn.active {
   background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%) !important;
   color: #ffffff !important;
-  border-left: 4px solid #3730a3 !important;
-  box-shadow: 0 4px 14px -2px rgba(79, 70, 229, 0.35) !important;
-  border-radius: 0 10px 10px 0 !important;
+  box-shadow: 0 4px 12px -2px rgba(79, 70, 229, 0.35) !important;
+  border-radius: 12px !important;
+  border-left: none !important;
 }
 
 .sidebar-category-btn.active * {
@@ -1747,15 +1748,15 @@ body {
   color: #475569 !important;
   background-color: transparent !important;
   cursor: pointer !important;
-  font-size: 13px !important;
+  font-size: 13.5px !important;
   font-weight: 500 !important;
   line-height: 1.4 !important;
   display: flex !important;
   align-items: center !important;
-  gap: 9px !important;
+  gap: 10px !important;
   width: 100% !important;
-  padding: 8px 12px 8px 18px !important;
-  border-radius: 0 6px 6px 0 !important;
+  padding: 7px 12px 7px 16px !important;
+  border-radius: 0 8px 8px 0 !important;
   position: relative !important;
   text-align: left !important;
   transition: all 0.12s ease-in-out !important;
@@ -1769,11 +1770,11 @@ body {
 }
 
 .sidebar-sub-btn.active {
-  background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%) !important;
+  background: #4f46e5 !important;
   color: #ffffff !important;
-  font-weight: 700 !important;
-  font-size: 13px !important;
-  box-shadow: 0 2px 8px -2px rgba(79, 70, 229, 0.4) !important;
+  font-weight: 600 !important;
+  font-size: 13.5px !important;
+  box-shadow: 0 2px 6px -1px rgba(79, 70, 229, 0.3) !important;
   text-decoration: none !important;
 }
 
@@ -1785,6 +1786,22 @@ body {
 .sidebar-sub-btn:active {
   outline: none !important;
   box-shadow: none !important;
+}
+
+/* Tool Card Typography Overrides */
+.tools-card-title {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+  text-decoration: none !important;
+  line-height: 1.35 !important;
+}
+
+.tools-card-desc {
+  font-size: 12px !important;
+  color: #64748b !important;
+  text-decoration: none !important;
+  line-height: 1.45 !important;
 }
 
 

@@ -16,7 +16,7 @@ import {
     Truck, Fuel,
     Hammer, Ruler, KeyRound, CalendarMinus,
     Activity, Shield, GitCompare, UserCheck,
-    Heart, CalendarCheck, GraduationCap, Armchair, PieChart,
+    CalendarCheck, GraduationCap, Armchair, PieChart,
     ClipboardCheck,
     Gift, Users,
     Braces, CheckCircle2, ArrowLeftRight, FileCode2, MousePointer, Layers3,
@@ -535,7 +535,7 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                                                 <div className="flex items-center gap-1.5">
                                                     <span className="whitespace-nowrap">{section.label}</span>
                                                     {section.id === 'learn-ai' && (
-                                                        <span className="px-1.5 py-0.5 text-[9px] font-extrabold uppercase rounded bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-xs">
+                                                        <span className="px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider rounded bg-indigo-600 text-white shadow-xs">
                                                             AI
                                                         </span>
                                                     )}
@@ -555,9 +555,9 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                                         data-sidebar-id={section.id}
                                         onClick={() => handleSectionClick(section)}
                                         title={collapsed ? section.label : undefined}
-                                        className={`sidebar-category-btn ${isActiveSection ? 'active' : ''} w-full flex items-center ${collapsed ? 'justify-center px-0 py-2' : 'justify-between px-3 py-2.5'} text-[13px] font-bold tracking-tight transition-all duration-150 rounded-r-lg ${isActiveSection
+                                        className={`sidebar-category-btn ${isActiveSection ? 'active' : ''} w-full flex items-center ${collapsed ? 'justify-center px-0 py-2' : 'justify-between px-3 py-2.5'} text-[13.5px] font-bold tracking-tight transition-all duration-150 rounded-xl ${isActiveSection
                                             ? 'text-white'
-                                            : 'text-slate-800 hover:bg-slate-50 border-l-[4px] border-transparent'
+                                            : 'text-slate-800 hover:bg-slate-100/70'
                                             }`}
                                     >
                                         <div className={`flex items-center ${collapsed ? '' : 'gap-2.5'}`}>
@@ -584,7 +584,7 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
 
                                 {/* ── Sub Menu Items ── */}
                                 {isExpanded && section.items.length > 0 && (
-                                    <div className="relative ml-[22px] border-l-2 border-slate-200/80">
+                                    <div className="relative ml-[22px] border-l-2 border-slate-200/80 my-1 space-y-0.5">
                                         {section.items.map((item, idx) => {
                                             const isActive = activeTool === item.id;
                                             const Icon = item.icon;
@@ -615,18 +615,13 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
             {/* ── Brand Attribution Footer ── */}
             {!collapsed && (
                 <div className="p-2.5 border-t border-slate-100 bg-slate-50/60 mt-auto shrink-0">
-                    <a
-                        href="https://zezha.in"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white border border-slate-200/80 hover:border-primary/40 text-slate-700 hover:text-primary transition-all text-[11px] font-semibold group shadow-2xs"
-                    >
+                    <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white border border-slate-200/80 text-slate-700 text-[11px] font-semibold group shadow-2xs">
                         <span className="flex items-center gap-1.5 truncate">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                            <span className="truncate">by ZEZHA Technology</span>
+                            <span className="truncate">Kuwy Tools • Intelligent Suite</span>
                         </span>
-                        <ExternalLink size={11} className="text-slate-400 group-hover:text-primary shrink-0 ml-1" />
-                    </a>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">v2.0</span>
+                    </div>
                 </div>
             )}
 

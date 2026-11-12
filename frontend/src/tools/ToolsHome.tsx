@@ -144,13 +144,13 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
                         </button>
                       </div>
                       <div>
-                        <div className="font-bold text-slate-800 text-sm group-hover:text-primary transition-colors">{tool.label}</div>
-                        <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-1">{tool.sectionLabel}</p>
+                        <div className="tools-card-title group-hover:text-primary transition-colors">{tool.label}</div>
+                        <p className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider mb-1">{tool.sectionLabel}</p>
                         {(() => {
                           const meta = getToolMetadata(tool.id);
                           if (!meta) return null;
                           return (
-                            <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed mt-0.5 mb-0">
+                            <p className="tools-card-desc line-clamp-2 leading-relaxed mt-0.5 mb-0">
                               {meta.description}
                             </p>
                           );
@@ -245,7 +245,7 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
                               <Star size={16} className={isFav ? "fill-amber-400 text-amber-400" : ""} />
                             </button>
                           </div>
-                          <div className="font-bold text-slate-800 text-sm group-hover:text-primary transition-colors leading-tight">
+                          <div className="tools-card-title group-hover:text-primary transition-colors leading-tight">
                             {item.label}
                           </div>
                         </div>
@@ -281,3 +281,4 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
     </div>
   );
 };
+
