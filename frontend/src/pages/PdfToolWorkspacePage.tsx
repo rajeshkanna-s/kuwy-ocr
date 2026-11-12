@@ -45,6 +45,20 @@ export const PdfToolWorkspacePage: React.FC = () => {
   const [dpi, setDpi] = useState<number>(150);
   const [ocrLanguage, setOcrLanguage] = useState<string>('eng');
 
+  // Extended Tool Options
+  const [cropTop, setCropTop] = useState<number>(36);
+  const [cropBottom, setCropBottom] = useState<number>(36);
+  const [cropLeft, setCropLeft] = useState<number>(36);
+  const [cropRight, setCropRight] = useState<number>(36);
+  const [imageQuality, setImageQuality] = useState<number>(0.7);
+  const [customText, setCustomText] = useState<string>('Approved & Verified');
+  const [xPos, setXPos] = useState<number>(50);
+  const [yPos, setYPos] = useState<number>(700);
+  const [customFontSize, setCustomFontSize] = useState<number>(14);
+  const [textColor, setTextColor] = useState<string>('#000000');
+  const [pageOrder, setPageOrder] = useState<string>('1');
+  const [htmlContent, setHtmlContent] = useState<string>('');
+
   // Poll for job completion when status is QUEUED or PROCESSING
   useEffect(() => {
     if (!jobResponse || jobResponse.status === 'COMPLETED' || jobResponse.status === 'FAILED') return;
@@ -127,6 +141,30 @@ export const PdfToolWorkspacePage: React.FC = () => {
         return { format: imageFormat, dpi };
       case 'ocr':
         return { language: ocrLanguage };
+      case 'image-to-text':
+        return { language: ocrLanguage };
+      case 'crop-pdf':
+      case 'crop':
+        return {
+          top: cropTop,
+          bottom: cropBottom,
+          left: cropLeft,
+          right: cropRight,
+        };
+      case 'compress-image':
+        return { quality: imageQuality };
+      case 'edit-pdf':
+        return {
+          text: customText,
+          x: xPos,
+          y: yPos,
+          fontSize: customFontSize,
+          color: textColor,
+        };
+      case 'organize-pdf':
+        return { pageOrder, degrees };
+      case 'html-to-pdf':
+        return { html: htmlContent };
       default:
         return {};
     }
@@ -555,6 +593,193 @@ export const PdfToolWorkspacePage: React.FC = () => {
                     <i className="bi bi-shield-check text-success me-1"></i> Extreme Compression
                   </div>
                   Stream objects and fonts will be compressed while retaining high reading clarity.
+                </div>
+              )}
+
+              {tool.id === 'compress-image' && (
+                <div className="d-flex flex-column gap-3 mb-4">
+                  <div>
+                    <label className="form-label small fw-bold text-dark mb-1">
+                      Compression Quality: {Math.round(imageQuality * 100)}%
+                    </label>
+                    <input
+                      type="range"
+                      className="form-range"
+                      min="0.2"
+                      max="0.9"
+                      step="0.05"
+                      value={imageQuality}
+                      onChange={(e) => setImageQuality(parseFloat(e.target.value))}
+                    />
+                    <div className="d-flex justify-content-between text-muted small" style={{ fontSize: '0.72rem' }}>
+                      <span>Smallest File (30%)</span>
+                      <span>Balanced (60%)</span>
+                      <span>High Fidelity (85%)</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {(tool.id === 'crop-pdf' || tool.id === 'crop') && (
+                <div className="d-flex flex-column gap-3 mb-4">
+                  <div className="row g-2">
+                    <div className="col-6">
+                      <label className="form-label small fw-bold text-dark mb-1">Top Margin (pt):</label>
+                      <input
+                        type="number"
+                        className="form-control form-control-sm"
+                        value={cropTop}
+                        onChange={(e) => setCropTop(parseFloat(e.target.value) || 0)}
+                      />
+                    </div>
+                    <div className="col-6">
+                      <label className="form-label small fw-bold text-dark mb-1">Bottom Margin (pt):</label>
+                      <input
+                        type="number"
+                        className="form-control form-control-sm"
+                        value={cropBottom}
+                        onChange={(e) => setCropBottom(parseFloat(e.target.value) || 0)}
+                      />
+                    </div>
+                    <div className="col-6">
+                      <label className="form-label small fw-bold text-dark mb-1">Left Margin (pt):</label>
+                      <input
+                        type="number"
+                        className="form-control form-control-sm"
+                        value={cropLeft}
+                        onChange={(e) => setCropLeft(parseFloat(e.target.value) || 0)}
+                      />
+                    </div>
+                    <div className="col-6">
+                      <label className="form-label small fw-bold text-dark mb-1">Right Margin (pt):</label>
+                      <input
+                        type="number"
+                        className="form-control form-control-sm"
+                        value={cropRight}
+                        onChange={(e) => setCropRight(parseFloat(e.target.value) || 0)}
+                      />
+                    </div>
+                  </div>
+                  <div className="text-muted small" style={{ fontSize: '0.75rem' }}>
+                    Tip: 72 points equals 1 inch (2.54 cm).
+                  </div>
+                </div>
+              )}
+
+              {tool.id === 'edit-pdf' && (
+                <div className="d-flex flex-column gap-3 mb-4">
+                  <div>
+                    <label className="form-label small fw-bold text-dark mb-1">Custom Text / Annotation:</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      value={customText}
+                      placeholder="e.g. APPROVED & VERIFIED"
+                      onChange={(e) => setCustomText(e.target.value)}
+                    />
+                  </div>
+                  <div className="row g-2">
+                    <div className="col-6">
+                      <label className="form-label small fw-bold text-dark mb-1">X Position (pt):</label>
+                      <input
+                        type="number"
+                        className="form-control form-control-sm"
+                        value={xPos}
+                        onChange={(e) => setXPos(parseFloat(e.target.value) || 0)}
+                      />
+                    </div>
+                    <div className="col-6">
+                      <label className="form-label small fw-bold text-dark mb-1">Y Position (pt):</label>
+                      <input
+                        type="number"
+                        className="form-control form-control-sm"
+                        value={yPos}
+                        onChange={(e) => setYPos(parseFloat(e.target.value) || 0)}
+                      />
+                    </div>
+                    <div className="col-6">
+                      <label className="form-label small fw-bold text-dark mb-1">Font Size:</label>
+                      <input
+                        type="number"
+                        className="form-control form-control-sm"
+                        value={customFontSize}
+                        onChange={(e) => setCustomFontSize(parseInt(e.target.value, 10) || 12)}
+                      />
+                    </div>
+                    <div className="col-6">
+                      <label className="form-label small fw-bold text-dark mb-1">Text Color:</label>
+                      <input
+                        type="color"
+                        className="form-control form-control-sm form-control-color w-100"
+                        value={textColor}
+                        onChange={(e) => setTextColor(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {tool.id === 'image-to-text' && (
+                <div className="mb-4">
+                  <label className="form-label small fw-bold text-dark mb-1">OCR Recognition Language:</label>
+                  <select
+                    className="form-select form-select-sm"
+                    value={ocrLanguage}
+                    onChange={(e) => setOcrLanguage(e.target.value)}
+                  >
+                    <option value="eng">English (eng)</option>
+                    <option value="tam">Tamil (தமிழ்)</option>
+                    <option value="hin">Hindi (हिन्दी)</option>
+                  </select>
+                </div>
+              )}
+
+              {tool.id === 'organize-pdf' && (
+                <div className="d-flex flex-column gap-3 mb-4">
+                  <div>
+                    <label className="form-label small fw-bold text-dark mb-1">New Page Order (comma-separated):</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      value={pageOrder}
+                      placeholder="e.g. 3, 1, 2"
+                      onChange={(e) => setPageOrder(e.target.value)}
+                    />
+                    <div className="text-muted small mt-1" style={{ fontSize: '0.74rem' }}>
+                      Specify the target order of pages (e.g. "2, 1" to swap pages 1 and 2).
+                    </div>
+                  </div>
+                  <div>
+                    <label className="form-label small fw-bold text-dark mb-1">Page Rotation:</label>
+                    <div className="d-flex gap-2">
+                      {[0, 90, 180, 270].map((deg) => (
+                        <button
+                          key={deg}
+                          type="button"
+                          className={`btn btn-sm flex-fill ${degrees === deg ? 'btn-danger' : 'btn-outline-secondary'}`}
+                          onClick={() => setDegrees(deg)}
+                        >
+                          {deg}°
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {tool.id === 'html-to-pdf' && (
+                <div className="d-flex flex-column gap-3 mb-4">
+                  <div>
+                    <label className="form-label small fw-bold text-dark mb-1">Raw HTML Snippet (Optional):</label>
+                    <textarea
+                      className="form-control font-monospace small"
+                      rows={4}
+                      value={htmlContent}
+                      placeholder="Or upload .html / .htm file on the left"
+                      onChange={(e) => setHtmlContent(e.target.value)}
+                      style={{ fontSize: '0.75rem' }}
+                    ></textarea>
+                  </div>
                 </div>
               )}
             </div>

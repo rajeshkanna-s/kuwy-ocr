@@ -19,6 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -59,12 +60,16 @@ public class PdfJobService {
      * Submit and queue a new PDF processing job.
      */
     public PdfJobResponse submitJob(PdfToolType toolType, List<MultipartFile> files, PdfToolParams params, String source) {
-        if (files == null || files.isEmpty()) {
-            throw new IllegalArgumentException("At least one document file is required for processing.");
+        boolean hasFiles = files != null && !files.isEmpty();
+        boolean hasHtmlSnippet = toolType == PdfToolType.HTML_TO_PDF && params != null && params.getHtmlContent() != null && !params.getHtmlContent().isBlank();
+
+        if (!hasFiles && !hasHtmlSnippet) {
+            throw new IllegalArgumentException("At least one document file or input text is required for processing.");
         }
 
         String jobUuid = UUID.randomUUID().toString();
-        log.info("Creating PDF job [{} - {}] with {} input files", jobUuid, toolType.name(), files.size());
+        int inputCount = hasFiles ? files.size() : 1;
+        log.info("Creating PDF job [{} - {}] with {} input files", jobUuid, toolType.name(), inputCount);
 
         Path jobDir = Paths.get(baseUploadDir, "pdf-jobs", jobUuid).toAbsolutePath().normalize();
         Path inputDir = jobDir.resolve("inputs");
@@ -90,7 +95,7 @@ public class PdfJobService {
                 .status("QUEUED")
                 .progress(10)
                 .source(source != null ? source : "WEB")
-                .inputFileCount(files.size())
+                .inputFileCount(inputCount)
                 .parametersJson(paramsJson)
                 .createdAt(LocalDateTime.now())
                 .build();
@@ -100,30 +105,54 @@ public class PdfJobService {
         // Store each uploaded input file
         List<File> storedFiles = new ArrayList<>();
         int order = 0;
-        for (MultipartFile mf : files) {
-            String originalName = mf.getOriginalFilename() != null ? mf.getOriginalFilename() : "file_" + order;
-            String cleanName = originalName.replaceAll("[^a-zA-Z0-9._-]", "_");
-            Path targetPath = inputDir.resolve(String.format("%02d_%s", order, cleanName));
 
+        if (hasFiles) {
+            for (MultipartFile mf : files) {
+                String originalName = mf.getOriginalFilename() != null ? mf.getOriginalFilename() : "file_" + order;
+                String cleanName = originalName.replaceAll("[^a-zA-Z0-9._-]", "_");
+                Path targetPath = inputDir.resolve(String.format("%02d_%s", order, cleanName));
+
+                try {
+                    Files.copy(mf.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
+                    String detectedMime = tika.detect(targetPath.toFile());
+
+                    PdfJobFile jobFile = PdfJobFile.builder()
+                            .jobId(job.getId())
+                            .fileRole("INPUT")
+                            .originalName(originalName)
+                            .storedPath(targetPath.toAbsolutePath().toString())
+                            .fileSize(mf.getSize())
+                            .mimeType(detectedMime)
+                            .sortOrder(order++)
+                            .createdAt(LocalDateTime.now())
+                            .build();
+
+                    jobFileRepository.save(jobFile);
+                    storedFiles.add(targetPath.toFile());
+                } catch (IOException e) {
+                    throw new RuntimeException("Failed to save input file " + originalName + ": " + e.getMessage(), e);
+                }
+            }
+        } else if (hasHtmlSnippet) {
+            // Write direct HTML content into input file
+            Path targetPath = inputDir.resolve("00_direct_input.html");
             try {
-                Files.copy(mf.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
-                String detectedMime = tika.detect(targetPath.toFile());
-
+                Files.writeString(targetPath, params.getHtmlContent(), StandardCharsets.UTF_8);
                 PdfJobFile jobFile = PdfJobFile.builder()
                         .jobId(job.getId())
                         .fileRole("INPUT")
-                        .originalName(originalName)
+                        .originalName("direct_input.html")
                         .storedPath(targetPath.toAbsolutePath().toString())
-                        .fileSize(mf.getSize())
-                        .mimeType(detectedMime)
-                        .sortOrder(order++)
+                        .fileSize(Files.size(targetPath))
+                        .mimeType("text/html")
+                        .sortOrder(0)
                         .createdAt(LocalDateTime.now())
                         .build();
 
                 jobFileRepository.save(jobFile);
                 storedFiles.add(targetPath.toFile());
             } catch (IOException e) {
-                throw new RuntimeException("Failed to save input file " + originalName + ": " + e.getMessage(), e);
+                throw new RuntimeException("Failed to save HTML snippet: " + e.getMessage(), e);
             }
         }
 
@@ -213,6 +242,45 @@ public class PdfJobService {
                     String lang = (params != null && params.getOcrLanguage() != null) ? params.getOcrLanguage() : "eng";
                     resultFile = new File(outputDir, "ocr_extracted_text.txt");
                     processingEngine.ocrPdf(inputFiles.get(0), lang, resultFile);
+                }
+                case CROP_PDF -> {
+                    Float top = (params != null) ? params.getCropMarginTop() : null;
+                    Float bottom = (params != null) ? params.getCropMarginBottom() : null;
+                    Float left = (params != null) ? params.getCropMarginLeft() : null;
+                    Float right = (params != null) ? params.getCropMarginRight() : null;
+                    resultFile = new File(outputDir, "cropped_document.pdf");
+                    processingEngine.cropPdf(inputFiles.get(0), top, bottom, left, right, resultFile);
+                }
+                case COMPRESS_IMAGE -> {
+                    float q = (params != null && params.getImageQuality() != null) ? params.getImageQuality() : 0.7f;
+                    resultFile = processingEngine.compressImage(inputFiles, q, outputDir);
+                }
+                case EDIT_PDF -> {
+                    String txt = (params != null) ? params.getCustomText() : "Approved";
+                    Float x = (params != null) ? params.getXPosition() : null;
+                    Float y = (params != null) ? params.getYPosition() : null;
+                    Integer size = (params != null) ? params.getCustomFontSize() : null;
+                    String color = (params != null) ? params.getTextColor() : null;
+                    File sig = (inputFiles.size() > 1) ? inputFiles.get(1) : null;
+                    resultFile = new File(outputDir, "edited_document.pdf");
+                    processingEngine.editPdf(inputFiles.get(0), txt, x, y, size, color, sig, resultFile);
+                }
+                case IMAGE_TO_TEXT -> {
+                    String lang = (params != null && params.getOcrLanguage() != null) ? params.getOcrLanguage() : "eng";
+                    resultFile = new File(outputDir, "extracted_text.txt");
+                    processingEngine.imageToText(inputFiles, lang, resultFile);
+                }
+                case ORGANIZE_PDF -> {
+                    String order = (params != null) ? params.getPageOrder() : null;
+                    Integer rot = (params != null) ? params.getDegrees() : null;
+                    resultFile = new File(outputDir, "organized_document.pdf");
+                    processingEngine.organizePdf(inputFiles.get(0), order, rot, resultFile);
+                }
+                case HTML_TO_PDF -> {
+                    String html = (params != null) ? params.getHtmlContent() : null;
+                    File hFile = !inputFiles.isEmpty() ? inputFiles.get(0) : null;
+                    resultFile = new File(outputDir, "html_converted.pdf");
+                    processingEngine.htmlToPdf(hFile, html, resultFile);
                 }
             }
 

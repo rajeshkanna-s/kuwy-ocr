@@ -14,7 +14,13 @@ public enum PdfToolType {
     WATERMARK("Add Watermark", "Edit", "Stamp custom text watermarks diagonally across your PDF pages."),
     PAGE_NUMBERS("Page Numbers", "Edit", "Insert professional page numbering at top or bottom positions."),
     PROTECT("Protect PDF", "Security", "Encrypt your PDF with a password to prevent unauthorized access."),
-    UNLOCK("Unlock PDF", "Security", "Remove password security from your encrypted PDF documents.");
+    UNLOCK("Unlock PDF", "Security", "Remove password security from your encrypted PDF documents."),
+    EDIT_PDF("Edit PDF", "Edit", "Add text, signatures, and annotations to your PDF pages."),
+    COMPRESS_IMAGE("Compress Image", "Optimize", "Compress JPG, PNG, and WebP images to reduce file size."),
+    IMAGE_TO_TEXT("Image to Text", "Optimize", "Extract plain text and structured data from images using OCR."),
+    ORGANIZE_PDF("Organize PDF", "Organize", "Reorder, rotate, or delete PDF pages easily with custom sequence."),
+    HTML_TO_PDF("HTML to PDF", "Convert", "Convert HTML code or web page documents directly into PDF format."),
+    CROP_PDF("Crop PDF", "Edit", "Crop page margins, trim white space, and resize PDF page boundaries.");
 
     private final String displayName;
     private final String category;

@@ -577,6 +577,186 @@ language: "eng" (or tam, hin)`}
           </pre>
         </div>
 
+        {/* 3.5 Edit PDF */}
+        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+            <div className="d-flex align-items-center gap-2">
+              <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
+              <span className="fw-bold font-monospace text-dark">/api/v1/edit/edit-pdf</span>
+              <span className="text-muted small ms-2">— Add Text, Annotations & Signatures</span>
+            </div>
+            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token</span>
+          </div>
+
+          <div className="d-flex justify-content-between align-items-center mb-1">
+            <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
+            <button
+              className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
+              onClick={() => handleCopy('editPdfCurl', `curl -X POST "http://localhost:8085/api/v1/edit/edit-pdf?text=APPROVED&x=50&y=720&fontSize=16&color=%230055ff" \\
+  -H "Authorization: Bearer ${activeToken}" \\
+  -F "file=@document.pdf"`)}
+            >
+              <i className="bi bi-clipboard me-1"></i>
+              {copiedId === 'editPdfCurl' ? 'Copied cURL!' : 'Copy cURL'}
+            </button>
+          </div>
+          <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
+{`curl -X POST "http://localhost:8085/api/v1/edit/edit-pdf?text=APPROVED&x=50&y=720&fontSize=16&color=%230055ff" \\
+  -H "Authorization: Bearer ${activeToken}" \\
+  -F "file=@document.pdf"`}
+          </pre>
+        </div>
+
+        {/* 3.6 Crop PDF */}
+        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+            <div className="d-flex align-items-center gap-2">
+              <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
+              <span className="fw-bold font-monospace text-dark">/api/v1/edit/crop</span>
+              <span className="text-muted small ms-2">— Crop Margins and Resize Pages</span>
+            </div>
+            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token</span>
+          </div>
+
+          <div className="d-flex justify-content-between align-items-center mb-1">
+            <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
+            <button
+              className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
+              onClick={() => handleCopy('cropCurl', `curl -X POST "http://localhost:8085/api/v1/edit/crop?top=20&bottom=20&left=20&right=20" \\
+  -H "Authorization: Bearer ${activeToken}" \\
+  -F "file=@document.pdf"`)}
+            >
+              <i className="bi bi-clipboard me-1"></i>
+              {copiedId === 'cropCurl' ? 'Copied cURL!' : 'Copy cURL'}
+            </button>
+          </div>
+          <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
+{`curl -X POST "http://localhost:8085/api/v1/edit/crop?top=20&bottom=20&left=20&right=20" \\
+  -H "Authorization: Bearer ${activeToken}" \\
+  -F "file=@document.pdf"`}
+          </pre>
+        </div>
+
+        {/* 3.7 Compress Image */}
+        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+            <div className="d-flex align-items-center gap-2">
+              <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
+              <span className="fw-bold font-monospace text-dark">/api/v1/optimize/compress-image</span>
+              <span className="text-muted small ms-2">— Compress JPG, PNG, and WebP Images</span>
+            </div>
+            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token</span>
+          </div>
+
+          <div className="d-flex justify-content-between align-items-center mb-1">
+            <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
+            <button
+              className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
+              onClick={() => handleCopy('compImgCurl', `curl -X POST "http://localhost:8085/api/v1/optimize/compress-image?quality=0.7" \\
+  -H "Authorization: Bearer ${activeToken}" \\
+  -F "files=@photo.jpg"`)}
+            >
+              <i className="bi bi-clipboard me-1"></i>
+              {copiedId === 'compImgCurl' ? 'Copied cURL!' : 'Copy cURL'}
+            </button>
+          </div>
+          <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
+{`curl -X POST "http://localhost:8085/api/v1/optimize/compress-image?quality=0.7" \\
+  -H "Authorization: Bearer ${activeToken}" \\
+  -F "files=@photo.jpg"`}
+          </pre>
+        </div>
+
+        {/* 3.8 Image to Text */}
+        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+            <div className="d-flex align-items-center gap-2">
+              <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
+              <span className="fw-bold font-monospace text-dark">/api/v1/optimize/image-to-text</span>
+              <span className="text-muted small ms-2">— OCR Image to Plain Text</span>
+            </div>
+            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token</span>
+          </div>
+
+          <div className="d-flex justify-content-between align-items-center mb-1">
+            <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
+            <button
+              className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
+              onClick={() => handleCopy('imgTxtCurl', `curl -X POST "http://localhost:8085/api/v1/optimize/image-to-text?language=eng" \\
+  -H "Authorization: Bearer ${activeToken}" \\
+  -F "file=@receipt.png"`)}
+            >
+              <i className="bi bi-clipboard me-1"></i>
+              {copiedId === 'imgTxtCurl' ? 'Copied cURL!' : 'Copy cURL'}
+            </button>
+          </div>
+          <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
+{`curl -X POST "http://localhost:8085/api/v1/optimize/image-to-text?language=eng" \\
+  -H "Authorization: Bearer ${activeToken}" \\
+  -F "file=@receipt.png"`}
+          </pre>
+        </div>
+
+        {/* 3.9 Organize PDF */}
+        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+            <div className="d-flex align-items-center gap-2">
+              <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
+              <span className="fw-bold font-monospace text-dark">/api/v1/organize/organize-pdf</span>
+              <span className="text-muted small ms-2">— Reorder, Sequence & Rotate Pages</span>
+            </div>
+            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token</span>
+          </div>
+
+          <div className="d-flex justify-content-between align-items-center mb-1">
+            <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
+            <button
+              className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
+              onClick={() => handleCopy('orgCurl', `curl -X POST "http://localhost:8085/api/v1/organize/organize-pdf?pageOrder=2,1" \\
+  -H "Authorization: Bearer ${activeToken}" \\
+  -F "file=@document.pdf"`)}
+            >
+              <i className="bi bi-clipboard me-1"></i>
+              {copiedId === 'orgCurl' ? 'Copied cURL!' : 'Copy cURL'}
+            </button>
+          </div>
+          <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
+{`curl -X POST "http://localhost:8085/api/v1/organize/organize-pdf?pageOrder=2,1" \\
+  -H "Authorization: Bearer ${activeToken}" \\
+  -F "file=@document.pdf"`}
+          </pre>
+        </div>
+
+        {/* 3.10 HTML to PDF */}
+        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+            <div className="d-flex align-items-center gap-2">
+              <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
+              <span className="fw-bold font-monospace text-dark">/api/v1/convert/html-to-pdf</span>
+              <span className="text-muted small ms-2">— Convert HTML Document or Snippet to PDF</span>
+            </div>
+            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token</span>
+          </div>
+
+          <div className="d-flex justify-content-between align-items-center mb-1">
+            <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
+            <button
+              className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
+              onClick={() => handleCopy('htmlCurl', `curl -X POST "http://localhost:8085/api/v1/convert/html-to-pdf" \\
+  -H "Authorization: Bearer ${activeToken}" \\
+  -F "file=@document.html"`)}
+            >
+              <i className="bi bi-clipboard me-1"></i>
+              {copiedId === 'htmlCurl' ? 'Copied cURL!' : 'Copy cURL'}
+            </button>
+          </div>
+          <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
+{`curl -X POST "http://localhost:8085/api/v1/convert/html-to-pdf" \\
+  -H "Authorization: Bearer ${activeToken}" \\
+  -F "file=@document.html"`}
+          </pre>
+        </div>
+
         {/* 3.5 Check Status & Download Result */}
         <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
           <h5 className="fw-bold text-dark mb-3">Checking Status & Downloading Processed Output</h5>

@@ -270,6 +270,10 @@ export const Navbar: React.FC = () => {
                   <i className="bi bi-file-earmark-word text-primary"></i>
                   <span>WORD to PDF</span>
                 </div>
+                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/html-to-pdf')}>
+                  <i className="bi bi-code-slash text-danger"></i>
+                  <span>HTML to PDF</span>
+                </div>
               </div>
             </div>
 
@@ -309,6 +313,10 @@ export const Navbar: React.FC = () => {
                   <i className="bi bi-file-earmark-x text-danger"></i>
                   <span>Remove pages</span>
                 </div>
+                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/organize-pdf')}>
+                  <i className="bi bi-arrow-down-up text-danger"></i>
+                  <span>Organize PDF</span>
+                </div>
                 <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/extract-pages')}>
                   <i className="bi bi-file-earmark-arrow-up text-danger"></i>
                   <span>Extract pages</span>
@@ -327,6 +335,14 @@ export const Navbar: React.FC = () => {
                 <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/compress')}>
                   <i className="bi bi-file-zip text-success"></i>
                   <span>Compress PDF</span>
+                </div>
+                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/compress-image')}>
+                  <i className="bi bi-arrows-angle-contract text-success"></i>
+                  <span>Compress Image</span>
+                </div>
+                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/image-to-text')}>
+                  <i className="bi bi-file-earmark-font text-success"></i>
+                  <span>Image to Text</span>
                 </div>
                 <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/ocr')}>
                   <i className="bi bi-eye text-success"></i>
@@ -347,6 +363,10 @@ export const Navbar: React.FC = () => {
                   <i className="bi bi-file-earmark-word text-primary"></i>
                   <span>WORD to PDF</span>
                 </div>
+                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/html-to-pdf')}>
+                  <i className="bi bi-code-slash text-danger"></i>
+                  <span>HTML to PDF</span>
+                </div>
               </div>
             </div>
 
@@ -365,6 +385,14 @@ export const Navbar: React.FC = () => {
             <div className="col">
               <div className="kuwy-menu-col-header">Edit PDF</div>
               <div className="d-flex flex-column gap-1">
+                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/edit-pdf')}>
+                  <i className="bi bi-pencil-square text-secondary"></i>
+                  <span>Edit PDF</span>
+                </div>
+                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/crop-pdf')}>
+                  <i className="bi bi-crop text-secondary"></i>
+                  <span>Crop PDF</span>
+                </div>
                 <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/watermark')}>
                   <i className="bi bi-badge-ad text-secondary"></i>
                   <span>Add watermark</span>

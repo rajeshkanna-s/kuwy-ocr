@@ -103,6 +103,13 @@
             <version>2.16.1</version>
         </dependency>
 
+        <!-- JSoup HTML Parser for HTML to PDF -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>1.18.1</version>
+        </dependency>
+
         <!-- Tess4J OCR -->
         <dependency>
             <groupId>net.sourceforge.tess4j</groupId>

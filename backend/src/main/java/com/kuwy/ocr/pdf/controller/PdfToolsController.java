@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -219,6 +220,125 @@ public class PdfToolsController {
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
+    private List<MultipartFile> resolveFiles(MultipartFile file, List<MultipartFile> files) {
+        if (files != null && !files.isEmpty()) {
+            List<MultipartFile> valid = files.stream().filter(f -> f != null && !f.isEmpty()).toList();
+            if (!valid.isEmpty()) return valid;
+        }
+        if (file != null && !file.isEmpty()) {
+            return List.of(file);
+        }
+        return List.of();
+    }
+
+    /* -------------------------------------------------------------
+       Module 6 — Extended Tools (Crop, Compress Image, Edit PDF, Image to Text, Organize, HTML to PDF)
+       ------------------------------------------------------------- */
+
+    @PostMapping(value = "/edit/crop", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Crop PDF margins and resize pages")
+    public ResponseEntity<PdfJobResponse> cropPdf(
+            @RequestParam(value = "file", required = false) MultipartFile file,
+            @RequestParam(value = "files", required = false) List<MultipartFile> files,
+            @RequestParam(value = "top", required = false) Float top,
+            @RequestParam(value = "bottom", required = false) Float bottom,
+            @RequestParam(value = "left", required = false) Float left,
+            @RequestParam(value = "right", required = false) Float right,
+            HttpServletRequest request) {
+        PdfToolParams params = PdfToolParams.builder()
+                .cropMarginTop(top)
+                .cropMarginBottom(bottom)
+                .cropMarginLeft(left)
+                .cropMarginRight(right)
+                .build();
+        List<MultipartFile> inputFiles = resolveFiles(file, files);
+        PdfJobResponse res = jobService.submitJob(PdfToolType.CROP_PDF, inputFiles, params, resolveSource(request));
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
+    }
+
+    @PostMapping(value = "/optimize/compress-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Compress JPG, PNG, and WebP images")
+    public ResponseEntity<PdfJobResponse> compressImage(
+            @RequestParam(value = "file", required = false) MultipartFile file,
+            @RequestParam(value = "files", required = false) List<MultipartFile> files,
+            @RequestParam(value = "quality", defaultValue = "0.7") float quality,
+            HttpServletRequest request) {
+        PdfToolParams params = PdfToolParams.builder().imageQuality(quality).build();
+        List<MultipartFile> inputFiles = resolveFiles(file, files);
+        PdfJobResponse res = jobService.submitJob(PdfToolType.COMPRESS_IMAGE, inputFiles, params, resolveSource(request));
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
+    }
+
+    @PostMapping(value = "/edit/edit-pdf", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Add text, signatures, and annotations to PDF")
+    public ResponseEntity<PdfJobResponse> editPdf(
+            @RequestParam(value = "file", required = false) MultipartFile file,
+            @RequestParam(value = "files", required = false) List<MultipartFile> files,
+            @RequestParam(value = "signature", required = false) MultipartFile signature,
+            @RequestParam(value = "text", required = false) String text,
+            @RequestParam(value = "x", required = false) Float x,
+            @RequestParam(value = "y", required = false) Float y,
+            @RequestParam(value = "fontSize", required = false) Integer fontSize,
+            @RequestParam(value = "color", required = false) String color,
+            HttpServletRequest request) {
+        PdfToolParams params = PdfToolParams.builder()
+                .customText(text)
+                .xPosition(x)
+                .yPosition(y)
+                .customFontSize(fontSize)
+                .textColor(color)
+                .build();
+        List<MultipartFile> inputFiles = new ArrayList<>(resolveFiles(file, files));
+        if (signature != null && !signature.isEmpty()) {
+            inputFiles.add(signature);
+        }
+        PdfJobResponse res = jobService.submitJob(PdfToolType.EDIT_PDF, inputFiles, params, resolveSource(request));
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
+    }
+
+    @PostMapping(value = "/optimize/image-to-text", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Extract text from images using OCR")
+    public ResponseEntity<PdfJobResponse> imageToText(
+            @RequestParam(value = "file", required = false) MultipartFile file,
+            @RequestParam(value = "files", required = false) List<MultipartFile> files,
+            @RequestParam(value = "language", defaultValue = "eng") String language,
+            HttpServletRequest request) {
+        PdfToolParams params = PdfToolParams.builder().ocrLanguage(language).build();
+        List<MultipartFile> inputFiles = resolveFiles(file, files);
+        PdfJobResponse res = jobService.submitJob(PdfToolType.IMAGE_TO_TEXT, inputFiles, params, resolveSource(request));
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
+    }
+
+    @PostMapping(value = "/organize/organize-pdf", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Reorder, rotate, and organize PDF pages")
+    public ResponseEntity<PdfJobResponse> organizePdf(
+            @RequestParam(value = "file", required = false) MultipartFile file,
+            @RequestParam(value = "files", required = false) List<MultipartFile> files,
+            @RequestParam(value = "pageOrder", required = false) String pageOrder,
+            @RequestParam(value = "degrees", required = false) Integer degrees,
+            HttpServletRequest request) {
+        PdfToolParams params = PdfToolParams.builder()
+                .pageOrder(pageOrder)
+                .degrees(degrees)
+                .build();
+        List<MultipartFile> inputFiles = resolveFiles(file, files);
+        PdfJobResponse res = jobService.submitJob(PdfToolType.ORGANIZE_PDF, inputFiles, params, resolveSource(request));
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
+    }
+
+    @PostMapping(value = "/convert/html-to-pdf", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Convert HTML code or files to PDF")
+    public ResponseEntity<PdfJobResponse> htmlToPdf(
+            @RequestParam(value = "file", required = false) MultipartFile file,
+            @RequestParam(value = "files", required = false) List<MultipartFile> files,
+            @RequestParam(value = "html", required = false) String html,
+            HttpServletRequest request) {
+        PdfToolParams params = PdfToolParams.builder().htmlContent(html).build();
+        List<MultipartFile> inputFiles = resolveFiles(file, files);
+        PdfJobResponse res = jobService.submitJob(PdfToolType.HTML_TO_PDF, inputFiles, params, resolveSource(request));
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
+    }
+
     /* -------------------------------------------------------------
        Job Monitoring & File Download
        ------------------------------------------------------------- */
@@ -233,13 +353,23 @@ public class PdfToolsController {
     @Operation(summary = "Download completed processed PDF or ZIP output")
     public ResponseEntity<Resource> downloadJobOutput(@PathVariable("jobId") String jobId) {
         File file = jobService.getJobOutputFile(jobId);
-        String name = file.getName();
-        MediaType mediaType = name.endsWith(".zip") ? MediaType.parseMediaType("application/zip")
-                : (name.endsWith(".txt") ? MediaType.TEXT_PLAIN : MediaType.APPLICATION_PDF);
+        String name = file.getName().toLowerCase();
+        MediaType mediaType;
+        if (name.endsWith(".zip")) {
+            mediaType = MediaType.parseMediaType("application/zip");
+        } else if (name.endsWith(".txt")) {
+            mediaType = MediaType.TEXT_PLAIN;
+        } else if (name.endsWith(".jpg") || name.endsWith(".jpeg")) {
+            mediaType = MediaType.IMAGE_JPEG;
+        } else if (name.endsWith(".png")) {
+            mediaType = MediaType.IMAGE_PNG;
+        } else {
+            mediaType = MediaType.APPLICATION_PDF;
+        }
 
         return ResponseEntity.ok()
                 .contentType(mediaType)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + name + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + file.getName() + "\"")
                 .body(new FileSystemResource(file));
     }
 

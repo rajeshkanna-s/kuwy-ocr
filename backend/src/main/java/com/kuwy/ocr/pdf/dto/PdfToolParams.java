@@ -27,5 +27,27 @@ public class PdfToolParams {
     private String imageFormat; // JPG, PNG
     private Integer dpi; // 150, 300
     private String ocrLanguage; // eng, tam, hin
+
+    // Crop PDF
+    private Float cropMarginTop;
+    private Float cropMarginBottom;
+    private Float cropMarginLeft;
+    private Float cropMarginRight;
+
+    // Compress Image
+    private Float imageQuality; // 0.1 to 1.0 (default 0.7)
+
+    // Edit PDF
+    private String customText;
+    private Float xPosition;
+    private Float yPosition;
+    private Integer customFontSize;
+    private String textColor; // hex e.g. #000000
+
+    // Organize PDF
+    private String pageOrder; // e.g. "3,1,2,4"
+
+    // HTML to PDF
+    private String htmlContent;
 }
 
