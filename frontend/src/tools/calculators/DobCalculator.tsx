@@ -33,11 +33,12 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 const fmt = (n: number) => n.toLocaleString('en-IN');
 
 export const DobCalculator: React.FC = () => {
-    const [dob, setDob] = useState('');
-    const [now, setNow] = useState(() => {
+    const todayStr = useMemo(() => {
         const t = new Date();
         return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
-    });
+    }, []);
+    const [dob, setDob] = useState(todayStr);
+    const [now, setNow] = useState(todayStr);
 
     // Live tick
     const [tick, setTick] = useState(0);

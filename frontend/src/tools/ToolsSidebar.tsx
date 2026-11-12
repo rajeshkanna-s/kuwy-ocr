@@ -392,7 +392,7 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
     const actualWidth = collapsed ? SIDEBAR_MIN_W : sidebarWidth;
 
     const sidebarContent = (
-        <aside className="shrink-0 bg-white border-r border-slate-200/80 overflow-y-auto h-full flex flex-col relative transition-[width] duration-200 ease-in-out shadow-xl md:shadow-none" style={{ width: actualWidth, maxWidth: '85vw' }}>
+        <aside className="shrink-0 bg-white border-r border-slate-200/80 overflow-y-auto tools-sidebar-aside h-full flex flex-col relative transition-[width] duration-200 ease-in-out shadow-xl md:shadow-none" style={{ width: actualWidth, maxWidth: '85vw' }}>
             {/* Header */}
             <div className={`flex items-center px-2 pt-3 pb-2 gap-1 ${collapsed ? 'justify-center' : 'justify-between'}`}>
                 {!collapsed && (
@@ -547,11 +547,12 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                                     </a>
                                 ) : (
                                     <button
+                                        type="button"
                                         data-sidebar-id={section.id}
                                         onClick={() => handleSectionClick(section)}
                                         title={collapsed ? section.label : undefined}
-                                        className={`w-full flex items-center ${collapsed ? 'justify-center px-0 py-2' : 'justify-between px-3 py-2.5'} text-[13px] font-bold tracking-tight transition-all duration-150 rounded-r-lg ${isActiveSection
-                                            ? 'bg-gradient-to-r from-primary via-primary to-indigo-500 text-white border-l-[4px] border-primary-dark shadow-md shadow-primary/25'
+                                        className={`sidebar-category-btn ${isActiveSection ? 'active' : ''} w-full flex items-center ${collapsed ? 'justify-center px-0 py-2' : 'justify-between px-3 py-2.5'} text-[13px] font-bold tracking-tight transition-all duration-150 rounded-r-lg ${isActiveSection
+                                            ? 'text-white'
                                             : 'text-slate-800 hover:bg-slate-50 border-l-[4px] border-transparent'
                                             }`}
                                     >
@@ -581,28 +582,22 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                                 {isExpanded && section.items.length > 0 && (
                                     <div className="relative ml-[22px] border-l-2 border-slate-200/80">
                                         {section.items.map((item, idx) => {
-                                            const isActive = activeTool === item.id || activeSection === item.id;
+                                            const isActive = activeTool === item.id;
                                             const Icon = item.icon;
                                             const isLast = idx === section.items.length - 1;
                                             return (
-                                                <a
-                                                    href={`/${section.id}/${item.id}`}
+                                                <button
+                                                    type="button"
                                                     key={item.id}
                                                     data-sidebar-id={item.id}
-                                                    onClick={(e) => {
-                                                        e.preventDefault();
-                                                        handleToolClick(section.id, item.id);
-                                                    }}
-                                                    className={`w-full flex items-center gap-2 pl-4 pr-3 py-[7px] text-[11.5px] text-left transition-all duration-100 relative rounded-r-md no-underline ${isActive
-                                                        ? 'text-white font-bold bg-gradient-to-r from-primary/90 to-indigo-500/80 shadow-sm shadow-primary/20'
-                                                        : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50/80 font-medium'
-                                                        } ${isLast ? 'mb-1' : ''}`}
+                                                    onClick={() => handleToolClick(section.id, item.id)}
+                                                    className={`sidebar-sub-btn ${isActive ? 'active' : ''} ${isLast ? 'mb-1' : ''}`}
                                                 >
                                                     {/* Horizontal connector line */}
                                                     <span className={`absolute left-0 top-1/2 w-3 h-[2px] ${isActive ? 'bg-primary' : 'bg-slate-200/80'}`} />
                                                     <Icon size={12} className={`shrink-0 ${isActive ? 'text-white' : (SECTION_COLORS[section.id]?.text || 'text-slate-400')}`} />
-                                                    <span className="truncate flex-1">{item.label}</span>
-                                                </a>
+                                                    <span className="truncate flex-1 text-left">{item.label}</span>
+                                                </button>
                                             );
                                         })}
                                     </div>

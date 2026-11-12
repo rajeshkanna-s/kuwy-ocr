@@ -243,28 +243,8 @@ export const KuwyToolsPortal: React.FC = () => {
       const ToolComponent = TOOL_COMPONENTS[activeTool];
       const sectionInfo = TOOL_TO_SECTION[activeTool];
       return (
-        <div className="flex flex-col h-full bg-slate-50/50">
-          {/* Breadcrumb Header Bar */}
-          <div className="bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between shadow-xs">
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => handleSelectSection(sectionInfo?.sectionId || activeSection)}
-                className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 rounded-pill px-3 py-1 text-xs font-semibold"
-              >
-                <ArrowLeft size={14} />
-                <span>Back to {sectionInfo?.sectionLabel || 'Dashboard'}</span>
-              </button>
-              <div className="d-flex align-items-center gap-2">
-                <span className="text-muted small d-none d-sm-inline">{sectionInfo?.sectionLabel}</span>
-                <span className="text-muted small d-none d-sm-inline">/</span>
-                <span className="fw-bold text-dark small">
-                  {MENU_SECTIONS.flatMap(s => s.items).find(i => i.id === activeTool)?.label || activeTool}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-3 sm:p-6">
+        <div key={activeTool} className="flex flex-col h-full bg-slate-50">
+          <div className="flex-1 overflow-y-auto py-4 px-3 sm:px-6">
             <Suspense fallback={
               <div className="flex items-center justify-center py-20 text-slate-400">
                 <div className="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
