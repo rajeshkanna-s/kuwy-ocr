@@ -112,9 +112,9 @@ export const ApiDocsPage: React.FC = () => {
       </div>
 
       {/* Primary Category Separation Tabs: Converter Tools vs OCR APIs vs Auth */}
-      <div className="d-flex gap-2 border-bottom mb-4 flex-wrap pb-2">
+      <div className="d-flex align-items-stretch align-items-sm-center gap-2 border-bottom mb-4 flex-column flex-sm-row pb-2">
         <button
-          className={`btn btn-md rounded-pill px-4 py-2 fw-bold d-flex align-items-center gap-2 ${
+          className={`btn btn-md rounded-pill px-3 px-sm-4 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 ${
             activeTab === 'converters' ? 'btn-danger shadow-sm text-white' : 'btn-outline-secondary'
           }`}
           onClick={() => setActiveTab('converters')}
@@ -125,18 +125,18 @@ export const ApiDocsPage: React.FC = () => {
         </button>
 
         <button
-          className={`btn btn-md rounded-pill px-4 py-2 fw-bold d-flex align-items-center gap-2 ${
+          className={`btn btn-md rounded-pill px-3 px-sm-4 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 ${
             activeTab === 'ocr' ? 'btn-danger shadow-sm text-white' : 'btn-outline-secondary'
           }`}
           onClick={() => setActiveTab('ocr')}
         >
           <i className="bi bi-file-earmark-person fs-6"></i>
           <span>2. Document OCR & KYC APIs</span>
-          <span className="badge bg-white text-danger rounded-pill px-2">9 Document Types</span>
+          <span className="badge bg-white text-danger rounded-pill px-2">9 Docs</span>
         </button>
 
         <button
-          className={`btn btn-md rounded-pill px-4 py-2 fw-bold d-flex align-items-center gap-2 ${
+          className={`btn btn-md rounded-pill px-3 px-sm-4 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 ${
             activeTab === 'auth' ? 'btn-danger shadow-sm text-white' : 'btn-outline-secondary'
           }`}
           onClick={() => setActiveTab('auth')}
@@ -212,7 +212,7 @@ export const ApiDocsPage: React.FC = () => {
             {/* Code Snippet Box with DEFAULT TO CURL */}
             <div className="bg-black bg-opacity-50 p-3 rounded-3 border border-secondary border-opacity-30">
               <div className="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-                <div className="d-flex gap-2 align-items-center">
+                <div className="d-flex gap-2 align-items-center flex-wrap">
                   <span className="text-slate-400 small me-1 fw-bold" style={{ fontSize: '0.75rem' }}>Select Language:</span>
                   <button
                     className={`btn btn-xs px-3 py-1 rounded-pill fw-bold ${mobileLang === 'curl' ? 'btn-danger shadow-sm' : 'btn-outline-light'}`}

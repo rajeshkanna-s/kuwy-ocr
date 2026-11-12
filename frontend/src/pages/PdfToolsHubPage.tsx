@@ -346,8 +346,8 @@ export const PdfToolsHubPage: React.FC = () => {
         </div>
 
         {/* Search Input */}
-        <div className="d-flex align-items-center gap-2">
-          <div className="input-group input-group-sm" style={{ width: '260px' }}>
+        <div className="d-flex align-items-center gap-2 w-100 w-md-auto">
+          <div className="input-group input-group-sm w-100" style={{ maxWidth: '320px' }}>
             <span className="input-group-text bg-white border-end-0 text-muted">
               <i className="bi bi-search"></i>
             </span>

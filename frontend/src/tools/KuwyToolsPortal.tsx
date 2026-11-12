@@ -333,16 +333,33 @@ export const KuwyToolsPortal: React.FC = () => {
   return (
     <div className="flex flex-col h-[calc(100vh-56px)] overflow-hidden bg-slate-50">
       {/* Mobile Top Header */}
-      <div className="md:hidden flex items-center justify-between px-3 py-2 bg-white border-b border-slate-200 shrink-0">
-        <button
-          onClick={() => setSidebarOpen(true)}
-          className="btn btn-sm btn-light border d-flex align-items-center gap-1 text-slate-700"
-        >
-          <Menu size={16} />
-          <span className="text-xs fw-bold">Tools Menu</span>
-        </button>
-        <span className="text-xs font-bold text-slate-800">
-          {MENU_SECTIONS.find(s => s.id === activeSection)?.label || 'Developer Toolkit'}
+      <div className="md:hidden flex items-center justify-between px-3 py-2.5 bg-white border-b border-slate-200 shrink-0 gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="btn btn-sm btn-light border d-inline-flex align-items-center gap-1.5 text-slate-700 py-1.5 px-2.5 rounded-lg font-bold"
+            style={{ fontSize: '0.78rem' }}
+            aria-label="Open Tools Menu"
+          >
+            <Menu size={15} />
+            <span>Tools</span>
+          </button>
+
+          {activeTool && (
+            <button
+              onClick={() => handleSelectSection(TOOL_TO_SECTION[activeTool]?.sectionId || activeSection)}
+              className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 py-1.5 px-2 rounded-lg"
+              style={{ fontSize: '0.75rem' }}
+              title="Back to section"
+            >
+              <ArrowLeft size={13} />
+              <span>Back</span>
+            </button>
+          )}
+        </div>
+
+        <span className="text-xs font-bold text-slate-800 truncate text-end">
+          {activeTool ? activeTool.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) : (MENU_SECTIONS.find(s => s.id === activeSection)?.label || 'Suite')}
         </span>
       </div>
 

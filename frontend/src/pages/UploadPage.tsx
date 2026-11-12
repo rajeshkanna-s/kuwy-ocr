@@ -338,9 +338,11 @@ export const UploadPage: React.FC = () => {
                     <i className="bi bi-cloud-arrow-up-fill"></i>
                   </div>
                   <div className="fw-bold text-slate-900 mb-1" style={{ fontSize: '0.98rem' }}>
-                    Drag & drop files here, or <span className="text-primary text-decoration-underline" style={{ cursor: 'pointer' }}>browse computer</span>
+                    <span className="d-none d-md-inline">Drag & drop files here, or </span>
+                    <span className="d-md-none">Tap to choose files, take photo, or </span>
+                    <span className="text-primary text-decoration-underline" style={{ cursor: 'pointer' }}>browse computer</span>
                   </div>
-                  <p className="text-muted small mb-2" style={{ fontSize: '0.76rem', maxWidth: '420px' }}>
+                  <p className="text-muted small mb-2 text-center" style={{ fontSize: '0.76rem', maxWidth: '420px' }}>
                     Supports scanned identity cards, documents, vehicle registers, PDFs, and invoices up to 50MB.
                   </p>
                   <div className="d-flex gap-1 flex-wrap justify-content-center">
@@ -367,11 +369,11 @@ export const UploadPage: React.FC = () => {
                     onClick={() => fileInputRef.current?.click()}
                   >
                     <i className="bi bi-cloud-plus-fill"></i>
-                    <span>Drag more files here or click to add</span>
+                    <span>Tap or drag more files here to add</span>
                   </div>
 
                   {/* Scrollable Queue Table */}
-                  <div className="upload-queue-scrollable mb-2">
+                  <div className="upload-queue-scrollable table-responsive mb-2">
                     <table className="table table-sm table-hover align-middle mb-0" style={{ fontSize: '0.78rem' }}>
                       <thead className="table-light sticky-top">
                         <tr>

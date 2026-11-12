@@ -419,15 +419,15 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                 {/* Close button — visible only on mobile */}
                 <button
                     onClick={onClose}
-                    className={`md:hidden flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors ${collapsed ? 'ml-0' : 'ml-2'}`}
+                    className="md:hidden flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors ml-1"
                     aria-label="Close sidebar"
                 >
                     <X size={16} />
                 </button>
-                {/* Collapse / Expand toggle */}
+                {/* Collapse / Expand toggle — desktop only */}
                 <button
                     onClick={toggleCollapse}
-                    className="w-7 h-7 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-700 transition-colors shrink-0"
+                    className="hidden md:flex w-7 h-7 items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-700 transition-colors shrink-0"
                     title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
                 >
                     {collapsed ? <PanelLeft size={14} /> : <PanelLeftClose size={14} />}
@@ -625,10 +625,10 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                 </div>
             )}
 
-            {/* ── Drag resize handle ── */}
+            {/* ── Drag resize handle — desktop only ── */}
             <div
                 onMouseDown={onDragStart}
-                className="absolute top-0 right-0 w-1.5 h-full cursor-col-resize hover:bg-primary/20 active:bg-primary/30 transition-colors z-10 group"
+                className="hidden md:block absolute top-0 right-0 w-1.5 h-full cursor-col-resize hover:bg-primary/20 active:bg-primary/30 transition-colors z-10 group"
             >
                 <div className="absolute top-1/2 -translate-y-1/2 right-0 w-1 h-8 rounded-full bg-slate-300 group-hover:bg-primary/50 transition-colors" />
             </div>
@@ -645,12 +645,12 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
             {/* ── Mobile: slide-in overlay ── */}
             {/* Backdrop */}
             <div
-                className={`md:hidden fixed inset-0 z-40 bg-black/30 backdrop-blur-sm transition-opacity duration-200 ${isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+                className={`md:hidden fixed inset-0 z-40 bg-black/40 backdrop-blur-xs transition-opacity duration-200 ${isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
                 onClick={onClose}
             />
             {/* Panel */}
             <div
-                className={`md:hidden fixed inset-y-0 left-0 z-50 transition-transform duration-200 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}
+                className={`md:hidden fixed inset-y-0 left-0 z-50 tools-sidebar-mobile-drawer transition-transform duration-200 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}
             >
                 {sidebarContent}
             </div>

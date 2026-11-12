@@ -253,17 +253,17 @@ export const PdfToolWorkspacePage: React.FC = () => {
           STATE 1: INITIAL / EMPTY LANDING STATE (Screenshot 2 Background Style)
           ====================================================================== */}
       {files.length === 0 && !processing && !jobResponse && (
-        <div className="container py-5 my-auto text-center">
+        <div className="container py-4 py-md-5 my-auto text-center px-3">
           <div className="mx-auto" style={{ maxWidth: '780px' }}>
             <h1
-              className="fw-bolder mb-3 text-dark"
-              style={{ fontSize: '2.75rem', letterSpacing: '-0.03em' }}
+              className="fw-bolder mb-3 text-dark display-5"
+              style={{ letterSpacing: '-0.03em' }}
             >
               {tool.title}
             </h1>
             <p
-              className="text-secondary mb-5"
-              style={{ fontSize: '1.25rem', lineHeight: '1.5' }}
+              className="text-secondary mb-4 mb-md-5 fs-6 fs-md-5"
+              style={{ lineHeight: '1.5' }}
             >
               {tool.description || 'Make DOC and DOCX files easy to read by converting them to PDF.'}
             </p>
@@ -271,16 +271,17 @@ export const PdfToolWorkspacePage: React.FC = () => {
             {/* Big Red Button */}
             <div className="d-flex justify-content-center align-items-center gap-3 mb-4 flex-wrap">
               <button
-                className="btn btn-kuwy-primary py-3 px-5 rounded-3 d-inline-flex align-items-center gap-2 shadow"
-                style={{ fontSize: '1.35rem', padding: '16px 44px' }}
+                className="btn btn-kuwy-primary py-2.5 py-md-3 px-4 px-md-5 rounded-3 d-inline-flex align-items-center justify-content-center gap-2 shadow w-100 w-sm-auto"
+                style={{ fontSize: '1.15rem' }}
                 onClick={() => fileInputRef.current?.click()}
               >
                 <span>Select {tool.id === 'word-to-pdf' ? 'WORD' : tool.id === 'images-to-pdf' ? 'IMAGE' : 'PDF'} files</span>
               </button>
             </div>
 
-            <p className="text-muted" style={{ fontSize: '0.95rem' }}>
-              or drop {tool.id === 'word-to-pdf' ? 'WORD' : 'PDF'} documents here
+            <p className="text-muted small" style={{ fontSize: '0.9rem' }}>
+              <span className="d-none d-sm-inline">or drop {tool.id === 'word-to-pdf' ? 'WORD' : 'PDF'} documents here</span>
+              <span className="d-sm-none">Tap button above to select files from device</span>
             </p>
           </div>
         </div>

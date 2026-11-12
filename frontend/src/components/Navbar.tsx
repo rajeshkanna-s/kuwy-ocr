@@ -54,23 +54,24 @@ export const Navbar: React.FC = () => {
           </NavLink>
 
           <button
-            className="navbar-toggler border-0 p-1 d-lg-none"
+            className="navbar-toggler border rounded-2 p-1.5 d-lg-none bg-light"
             type="button"
             onClick={() => setMobileNavOpen(!mobileNavOpen)}
-            aria-label="Toggle navigation"
+            aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'}
           >
-            <i className="bi bi-list fs-3 text-dark"></i>
+            <i className={`bi bi-${mobileNavOpen ? 'x-lg' : 'list'} fs-4 text-dark`}></i>
           </button>
 
           <div className={`navbar-collapse ${mobileNavOpen ? 'show d-block' : 'd-none d-lg-flex'}`} id="navbarContent">
             {/* Main Menu Links */}
-            <ul className="navbar-nav me-auto mb-2 mb-lg-0 gap-1 align-items-center">
+            <ul className="navbar-nav me-auto mb-2 mb-lg-0 gap-1 align-items-lg-center">
               {/* Home Link */}
               <li className="nav-item">
                 <NavLink
                   className={({ isActive }) => `kuwy-nav-link d-inline-flex align-items-center gap-1.5 ${isActive ? 'active' : ''}`}
                   to="/"
                   end
+                  onClick={() => setMobileNavOpen(false)}
                 >
                   <i className="bi bi-house-door-fill text-danger"></i>
                   <span>Home</span>
@@ -82,7 +83,10 @@ export const Navbar: React.FC = () => {
                 <button
                   type="button"
                   className={`kuwy-nav-link d-inline-flex align-items-center gap-1.5 ${showAllTools ? 'active text-danger' : ''}`}
-                  onClick={() => setShowAllTools(!showAllTools)}
+                  onClick={() => {
+                    setShowAllTools(!showAllTools);
+                    setMobileNavOpen(false);
+                  }}
                 >
                   <i className="bi bi-file-earmark-pdf-fill text-danger"></i>
                   <span className="fw-bold">All PDF Tools</span>
@@ -95,6 +99,7 @@ export const Navbar: React.FC = () => {
                 <NavLink
                   className={({ isActive }) => `kuwy-nav-link d-inline-flex align-items-center gap-1 ${isActive ? 'active' : ''}`}
                   to="/tools"
+                  onClick={() => setMobileNavOpen(false)}
                 >
                   <i className="bi bi-tools text-primary"></i>
                   <span>Business & Dev Suite</span>
@@ -111,6 +116,7 @@ export const Navbar: React.FC = () => {
                   `btn btn-sm ${isActive ? 'btn-danger text-white' : 'btn-outline-danger'} d-inline-flex align-items-center gap-1 fw-bold px-3 py-1 rounded-pill`
                 }
                 style={{ fontSize: '0.78rem' }}
+                onClick={() => setMobileNavOpen(false)}
               >
                 <i className="bi bi-file-earmark-code"></i>
                 <span>API Docs</span>
@@ -123,6 +129,7 @@ export const Navbar: React.FC = () => {
                   `btn btn-sm ${isActive ? 'btn-primary text-white' : 'btn-outline-primary'} d-inline-flex align-items-center gap-1 fw-bold px-3 py-1 rounded-pill`
                 }
                 style={{ fontSize: '0.78rem' }}
+                onClick={() => setMobileNavOpen(false)}
               >
                 <i className="bi bi-cpu"></i>
                 <span>Dev & Business Suite</span>
@@ -133,6 +140,7 @@ export const Navbar: React.FC = () => {
                 to="/"
                 className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-2 fw-semibold px-3 py-1 rounded-pill"
                 style={{ fontSize: '0.78rem' }}
+                onClick={() => setMobileNavOpen(false)}
               >
                 <i className="bi bi-file-earmark-person"></i>
                 <span>Document OCR & KYC</span>
@@ -142,6 +150,7 @@ export const Navbar: React.FC = () => {
                 to="/documents"
                 className="btn btn-sm btn-light border d-inline-flex align-items-center gap-1 fw-semibold px-3 py-1 rounded-pill text-muted"
                 style={{ fontSize: '0.78rem' }}
+                onClick={() => setMobileNavOpen(false)}
               >
                 <i className="bi bi-folder2-open"></i>
                 <span>Repository</span>
