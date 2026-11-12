@@ -230,7 +230,7 @@ export const PdfToolWorkspacePage: React.FC = () => {
               {tool.description || 'Make DOC and DOCX files easy to read by converting them to PDF.'}
             </p>
 
-            {/* Big Red Button + Cloud Actions (Screenshot 2 Match) */}
+            {/* Big Red Button */}
             <div className="d-flex justify-content-center align-items-center gap-3 mb-4 flex-wrap">
               <button
                 className="btn btn-kuwy-primary py-3 px-5 rounded-3 d-inline-flex align-items-center gap-2 shadow"
@@ -238,24 +238,6 @@ export const PdfToolWorkspacePage: React.FC = () => {
                 onClick={() => fileInputRef.current?.click()}
               >
                 <span>Select {tool.id === 'word-to-pdf' ? 'WORD' : tool.id === 'images-to-pdf' ? 'IMAGE' : 'PDF'} files</span>
-              </button>
-
-              {/* Google Drive Circle */}
-              <button
-                className="btn-kuwy-circle"
-                title="Select from Google Drive"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <i className="bi bi-google-play"></i>
-              </button>
-
-              {/* Dropbox Circle */}
-              <button
-                className="btn-kuwy-circle"
-                title="Select from Dropbox"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <i className="bi bi-dropbox"></i>
               </button>
             </div>
 
@@ -651,15 +633,6 @@ export const PdfToolWorkspacePage: React.FC = () => {
                 <span>Download PDF</span>
               </button>
 
-              {/* Google Drive Circle */}
-              <button
-                className="btn-kuwy-circle"
-                title="Save to Google Drive"
-                onClick={handleDownload}
-              >
-                <i className="bi bi-google-play"></i>
-              </button>
-
               {/* Copy Share Link Circle */}
               <button
                 className="btn-kuwy-circle"
@@ -669,19 +642,10 @@ export const PdfToolWorkspacePage: React.FC = () => {
                 <i className={`bi ${copiedLink ? 'bi-check-lg' : 'bi-link-45deg'}`}></i>
               </button>
 
-              {/* Dropbox Circle */}
+              {/* Reset / New File Circle */}
               <button
                 className="btn-kuwy-circle"
-                title="Save to Dropbox"
-                onClick={handleDownload}
-              >
-                <i className="bi bi-dropbox"></i>
-              </button>
-
-              {/* Delete / Clear Circle */}
-              <button
-                className="btn-kuwy-circle"
-                title="Delete from server"
+                title="Process another document"
                 onClick={handleReset}
               >
                 <i className="bi bi-trash"></i>
