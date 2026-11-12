@@ -8,6 +8,9 @@ export const ApiDocsPage: React.FC = () => {
   // Mobile code snippet language selector
   const [mobileLang, setMobileLang] = useState<'swift' | 'kotlin' | 'flutter' | 'reactnative' | 'curl'>('swift');
 
+  // Search filter for converters
+  const [converterSearch, setConverterSearch] = useState('');
+
   // Live Token Generator State
   const [authEmail, setAuthEmail] = useState('demo@kuwy.com');
   const [authPassword, setAuthPassword] = useState('Password@123');
@@ -71,8 +74,15 @@ export const ApiDocsPage: React.FC = () => {
   const activeToken = liveToken || '<YOUR_JWT_TOKEN>';
   const mobileApiKey = 'kuwy_mobile_live_key_2026';
 
+  // Filtered direct converters
+  const filteredConverters = DIRECT_CONVERTERS.filter((tool) =>
+    tool.name.toLowerCase().includes(converterSearch.toLowerCase()) ||
+    tool.endpoint.toLowerCase().includes(converterSearch.toLowerCase()) ||
+    tool.desc.toLowerCase().includes(converterSearch.toLowerCase())
+  );
+
   return (
-    <div className="container-fluid px-lg-5 px-3 py-4" style={{ maxWidth: '1360px' }}>
+    <div className="container-fluid px-lg-5 px-3 py-4" style={{ maxWidth: '1380px' }}>
       {/* Page Title & Breadcrumb */}
       <div className="mb-4">
         <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
@@ -80,17 +90,17 @@ export const ApiDocsPage: React.FC = () => {
             REST API v1.0 • Mobile & Cloud Ready
           </span>
           <span className="badge bg-dark text-white rounded-pill px-3 py-1 font-monospace" style={{ fontSize: '0.75rem' }}>
-            API Key Auth Supported: X-API-KEY
+            API Key Auth: X-API-KEY: {mobileApiKey}
           </span>
           <span className="badge bg-light text-muted border rounded-pill px-3 py-1 font-monospace" style={{ fontSize: '0.75rem' }}>
             Base URL: http://localhost:8085
           </span>
         </div>
         <h1 className="fw-bolder text-dark mb-2" style={{ letterSpacing: '-0.02em', fontSize: '2.4rem' }}>
-          API Documentation & Mobile Integration Hub
+          API Documentation & cURL Reference Hub
         </h1>
         <p className="text-secondary" style={{ fontSize: '1.05rem', maxWidth: '880px', lineHeight: '1.6' }}>
-          Complete developer reference for mobile and backend engineers. Includes direct synchronous streaming converter APIs for iOS, Android, and Flutter, OCR KYC document recognition, and developer data utilities.
+          Complete developer reference with copy-paste ready <strong>cURL commands</strong> displayed for every API endpoint. Includes direct streaming document converters for mobile teams, OCR KYC extraction, and developer utilities.
         </p>
       </div>
 
@@ -135,7 +145,7 @@ export const ApiDocsPage: React.FC = () => {
           onClick={() => setActiveTab('pdfjobs')}
         >
           <i className="bi bi-stack"></i>
-          <span>Batch PDF Jobs (Async Processing)</span>
+          <span>Batch PDF Jobs (Async)</span>
         </button>
 
         <button
@@ -145,12 +155,12 @@ export const ApiDocsPage: React.FC = () => {
           onClick={() => setActiveTab('auth')}
         >
           <i className="bi bi-key-fill"></i>
-          <span>Auth & Live Tokens</span>
+          <span>Auth & Tokens</span>
         </button>
       </div>
 
       {/* ======================================================================
-          TAB 1: MOBILE CONVERTER APIS (DIRECT STREAMING)
+          TAB 1: MOBILE CONVERTER APIS (DIRECT STREAMING WITH VISIBLE CURLS)
           ====================================================================== */}
       {activeTab === 'mobile' && (
         <div>
@@ -243,15 +253,31 @@ export const ApiDocsPage: React.FC = () => {
               <div className="d-flex align-items-center gap-2">
                 <span className="badge bg-success px-2 py-1 font-monospace fw-bold">GET</span>
                 <span className="fw-bold font-monospace text-dark">/api/v1/converters</span>
-                <span className="text-secondary small">— Dynamic JSON catalog of all converters, accepted formats & parameters</span>
+                <span className="text-secondary small">— Dynamic JSON catalog of all converters</span>
               </div>
-              <button
-                className="btn btn-sm btn-outline-primary fw-bold"
-                onClick={fetchLiveCatalog}
-                disabled={catalogLoading}
-              >
-                {catalogLoading ? 'Querying Backend...' : 'Test Catalog API Live'}
-              </button>
+              <div className="d-flex gap-2">
+                <button
+                  className="btn btn-sm btn-outline-danger fw-bold"
+                  onClick={() => handleCopy('catalogCurl', `curl -X GET "http://localhost:8085/api/v1/converters" -H "X-API-KEY: ${mobileApiKey}"`)}
+                >
+                  <i className={`bi ${copiedId === 'catalogCurl' ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
+                  {copiedId === 'catalogCurl' ? 'Copied cURL!' : 'Copy cURL'}
+                </button>
+                <button
+                  className="btn btn-sm btn-outline-primary fw-bold"
+                  onClick={fetchLiveCatalog}
+                  disabled={catalogLoading}
+                >
+                  {catalogLoading ? 'Querying Backend...' : 'Test Catalog API Live'}
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-2">
+              <pre className="p-2 bg-dark text-white rounded font-monospace small mb-0" style={{ fontSize: '0.74rem' }}>
+{`curl -X GET "http://localhost:8085/api/v1/converters" \\
+  -H "X-API-KEY: ${mobileApiKey}"`}
+              </pre>
             </div>
 
             {catalogError && (
@@ -281,20 +307,47 @@ export const ApiDocsPage: React.FC = () => {
             )}
           </div>
 
-          {/* Complete 20 Direct Converter Endpoints Directory */}
-          <h3 className="fw-bold text-dark mb-3 d-flex align-items-center gap-2">
-            <i className="bi bi-tools text-danger"></i>
-            <span>All Direct Converter Endpoints for Mobile Apps</span>
-          </h3>
+          {/* Section Header with Live Search Filter */}
+          <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <div>
+              <h3 className="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+                <i className="bi bi-terminal-fill text-danger"></i>
+                <span>Direct Converter APIs & Complete cURL Commands</span>
+              </h3>
+              <p className="text-secondary small mb-0">Every converter shows its ready-to-execute cURL command with parameters, input fields, and output types.</p>
+            </div>
 
+            <div style={{ maxWidth: '300px', width: '100%' }}>
+              <div className="input-group input-group-sm">
+                <span className="input-group-text bg-white border-end-0">
+                  <i className="bi bi-search text-muted"></i>
+                </span>
+                <input
+                  type="text"
+                  className="form-control border-start-0"
+                  placeholder="Filter converters..."
+                  value={converterSearch}
+                  onChange={(e) => setConverterSearch(e.target.value)}
+                />
+                {converterSearch && (
+                  <button className="btn btn-outline-secondary" onClick={() => setConverterSearch('')}>
+                    <i className="bi bi-x"></i>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Complete 20 Direct Converter Endpoints Directory with VISIBLE cURLs */}
           <div className="row g-3">
-            {DIRECT_CONVERTERS.map((tool) => (
+            {filteredConverters.map((tool) => (
               <div key={tool.id} className="col-lg-6">
                 <div className="card h-100 border-0 shadow-sm p-3" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                  {/* Card Header */}
                   <div className="d-flex justify-content-between align-items-start mb-2">
                     <div className="d-flex align-items-center gap-2">
                       <span className="badge bg-danger px-2 py-1 font-monospace fw-bold" style={{ fontSize: '0.7rem' }}>POST</span>
-                      <h5 className="fw-bold text-dark mb-0" style={{ fontSize: '0.98rem' }}>{tool.name}</h5>
+                      <h5 className="fw-bold text-dark mb-0" style={{ fontSize: '1rem' }}>{tool.name}</h5>
                     </div>
                     <span className="badge bg-light text-muted border font-monospace small" style={{ fontSize: '0.68rem' }}>
                       Streams: {tool.returns}
@@ -305,6 +358,7 @@ export const ApiDocsPage: React.FC = () => {
                     {tool.desc}
                   </p>
 
+                  {/* Endpoint & Field Spec */}
                   <div className="p-2 rounded bg-light border mb-2 font-monospace" style={{ fontSize: '0.74rem' }}>
                     <div className="text-dark fw-bold">{tool.endpoint}</div>
                     <div className="text-muted small mt-1">
@@ -313,18 +367,33 @@ export const ApiDocsPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="d-flex justify-content-between align-items-center mt-auto pt-2 border-top">
+                  {/* VISIBLE cURL CODE BLOCK */}
+                  <div className="mt-2">
+                    <div className="d-flex justify-content-between align-items-center mb-1">
+                      <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}>
+                        Ready-to-Run cURL Command
+                      </span>
+                      <button
+                        className="btn btn-xs btn-outline-danger py-1 px-2 fw-semibold"
+                        style={{ fontSize: '0.7rem' }}
+                        onClick={() => handleCopy(tool.id, tool.curl)}
+                      >
+                        <i className={`bi ${copiedId === tool.id ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
+                        {copiedId === tool.id ? 'Copied cURL!' : 'Copy cURL'}
+                      </button>
+                    </div>
+                    <pre className="p-2 bg-dark text-white rounded font-monospace small mb-0" style={{ fontSize: '0.74rem', overflowX: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                      {tool.curl}
+                    </pre>
+                  </div>
+
+                  <div className="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
                     <span className="text-muted small" style={{ fontSize: '0.7rem' }}>
                       Auth: <code>X-API-KEY: {mobileApiKey}</code>
                     </span>
-                    <button
-                      className="btn btn-xs btn-outline-danger fw-semibold py-1 px-2"
-                      style={{ fontSize: '0.72rem' }}
-                      onClick={() => handleCopy(tool.id, generateCurlForTool(tool, mobileApiKey))}
-                    >
-                      <i className={`bi ${copiedId === tool.id ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
-                      {copiedId === tool.id ? 'Copied cURL!' : 'Copy cURL'}
-                    </button>
+                    <span className="text-success small fw-semibold" style={{ fontSize: '0.7rem' }}>
+                      <i className="bi bi-shield-check me-1"></i> Authenticated
+                    </span>
                   </div>
                 </div>
               </div>
@@ -334,7 +403,7 @@ export const ApiDocsPage: React.FC = () => {
       )}
 
       {/* ======================================================================
-          TAB 2: DEVELOPER DATA CONVERTERS
+          TAB 2: DEVELOPER DATA CONVERTERS (WITH VISIBLE CURLS)
           ====================================================================== */}
       {activeTab === 'devconverters' && (
         <div>
@@ -376,15 +445,31 @@ export const ApiDocsPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="d-flex justify-content-between align-items-center pt-2 border-top mt-auto">
+                  {/* VISIBLE cURL CODE BLOCK */}
+                  <div className="mt-2">
+                    <div className="d-flex justify-content-between align-items-center mb-1">
+                      <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}>
+                        cURL Command
+                      </span>
+                      <button
+                        className="btn btn-xs btn-outline-danger py-1 px-2 fw-semibold"
+                        style={{ fontSize: '0.7rem' }}
+                        onClick={() => handleCopy(dc.id, dc.curl)}
+                      >
+                        <i className={`bi ${copiedId === dc.id ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
+                        {copiedId === dc.id ? 'Copied cURL!' : 'Copy cURL'}
+                      </button>
+                    </div>
+                    <pre className="p-2 bg-dark text-white rounded font-monospace small mb-0" style={{ fontSize: '0.74rem', overflowX: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                      {dc.curl}
+                    </pre>
+                  </div>
+
+                  <div className="d-flex justify-content-between align-items-center pt-2 border-top mt-3">
                     <span className="text-muted small" style={{ fontSize: '0.72rem' }}>Content-Type: application/json</span>
-                    <button
-                      className="btn btn-sm btn-outline-danger fw-bold"
-                      onClick={() => handleCopy(dc.id, dc.curl)}
-                    >
-                      <i className={`bi ${copiedId === dc.id ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
-                      {copiedId === dc.id ? 'Copied cURL!' : 'Copy cURL'}
-                    </button>
+                    <span className="text-success small fw-semibold" style={{ fontSize: '0.7rem' }}>
+                      <i className="bi bi-shield-check me-1"></i> Authenticated
+                    </span>
                   </div>
                 </div>
               </div>
@@ -405,7 +490,7 @@ export const ApiDocsPage: React.FC = () => {
                 <span className="fw-bold font-monospace text-dark">/api/documents</span>
                 <span className="text-muted small ms-2">— Upload & Extract Identity Document</span>
               </div>
-              <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token or X-API-KEY</span>
+              <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires X-API-KEY or Bearer Token</span>
             </div>
 
             <p className="small text-secondary mb-3">
@@ -442,18 +527,19 @@ language: "eng" (or tam, hin)`}
               </div>
             </div>
 
-            <div>
+            {/* VISIBLE cURL CODE BLOCK */}
+            <div className="mt-3">
               <div className="d-flex justify-content-between align-items-center mb-1">
-                <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
+                <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>Ready-to-Run cURL Command</span>
                 <button
-                  className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
+                  className="btn btn-sm btn-outline-danger fw-bold"
                   onClick={() => handleCopy('ocrCurl', `curl -X POST "http://localhost:8085/api/documents" \\
   -H "X-API-KEY: ${mobileApiKey}" \\
   -F "file=@/path/to/aadhaar_card.jpg" \\
   -F "documentType=AADHAR_CARD" \\
   -F "language=eng"`)}
                 >
-                  <i className="bi bi-clipboard me-1"></i>
+                  <i className={`bi ${copiedId === 'ocrCurl' ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
                   {copiedId === 'ocrCurl' ? 'Copied cURL!' : 'Copy cURL'}
                 </button>
               </div>
@@ -470,7 +556,7 @@ language: "eng" (or tam, hin)`}
       )}
 
       {/* ======================================================================
-          TAB 4: BATCH PDF JOBS (ASYNC PROCESSING)
+          TAB 4: BATCH PDF JOBS (ASYNC PROCESSING WITH VISIBLE CURLS)
           ====================================================================== */}
       {activeTab === 'pdfjobs' && (
         <div>
@@ -483,7 +569,7 @@ language: "eng" (or tam, hin)`}
             <div className="row g-3">
               <div className="col-lg-6">
                 <div className="d-flex justify-content-between align-items-center mb-1">
-                  <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>1. Check Job Status</span>
+                  <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>1. Check Job Status cURL</span>
                   <button
                     className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
                     onClick={() => handleCopy('statusCurl', `curl -X GET "http://localhost:8085/api/v1/jobs/{jobId}" \\
@@ -501,7 +587,7 @@ language: "eng" (or tam, hin)`}
 
               <div className="col-lg-6">
                 <div className="d-flex justify-content-between align-items-center mb-1">
-                  <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>2. Download Output File</span>
+                  <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>2. Download Output File cURL</span>
                   <button
                     className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
                     onClick={() => handleCopy('downloadCurl', `curl -O -J -X GET "http://localhost:8085/api/v1/jobs/{jobId}/download" \\
@@ -522,7 +608,7 @@ language: "eng" (or tam, hin)`}
       )}
 
       {/* ======================================================================
-          TAB 5: AUTHENTICATION & LIVE TOKENS
+          TAB 5: AUTHENTICATION & LIVE TOKENS (WITH VISIBLE CURLS)
           ====================================================================== */}
       {activeTab === 'auth' && (
         <div>
@@ -594,7 +680,7 @@ language: "eng" (or tam, hin)`}
                       style={{ fontSize: '0.72rem' }}
                       onClick={() => handleCopy('activeToken', activeToken)}
                     >
-                      <i className={`bi ${copiedId === 'activeToken' ? 'bi-check-lg text-success' : 'bi-clipboard'}`}></i>
+                      <i className={`bi ${copiedId === 'activeToken' ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
                       <span className="ms-1">{copiedId === 'activeToken' ? 'Copied!' : 'Copy Token'}</span>
                     </button>
                   </div>
@@ -606,6 +692,61 @@ language: "eng" (or tam, hin)`}
                     {activeToken}
                   </div>
                 </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Auth Endpoints with VISIBLE cURLs */}
+          <div className="row g-3">
+            <div className="col-lg-6">
+              <div className="card h-100 border-0 shadow-sm p-3" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                <div className="d-flex align-items-center gap-2 mb-2">
+                  <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
+                  <span className="fw-bold font-monospace text-dark">/api/v1/auth/login</span>
+                </div>
+                <p className="text-secondary small mb-2">Authenticate and obtain a JWT bearer token.</p>
+                <div className="d-flex justify-content-between align-items-center mb-1">
+                  <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.68rem' }}>cURL Command</span>
+                  <button
+                    className="btn btn-xs btn-outline-danger py-1 px-2 fw-semibold"
+                    style={{ fontSize: '0.7rem' }}
+                    onClick={() => handleCopy('loginCurl', `curl -X POST "http://localhost:8085/api/v1/auth/login" \\
+  -H "Content-Type: application/json" \\
+  -d '{"email":"demo@kuwy.com","password":"Password@123"}'`)}
+                  >
+                    <i className="bi bi-clipboard me-1"></i> Copy
+                  </button>
+                </div>
+                <pre className="p-2 bg-dark text-white rounded font-monospace small mb-0" style={{ fontSize: '0.74rem' }}>
+{`curl -X POST "http://localhost:8085/api/v1/auth/login" \\
+  -H "Content-Type: application/json" \\
+  -d '{"email":"demo@kuwy.com","password":"Password@123"}'`}
+                </pre>
+              </div>
+            </div>
+
+            <div className="col-lg-6">
+              <div className="card h-100 border-0 shadow-sm p-3" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                <div className="d-flex align-items-center gap-2 mb-2">
+                  <span className="badge bg-primary px-2 py-1 font-monospace fw-bold">GET</span>
+                  <span className="fw-bold font-monospace text-dark">/api/v1/auth/me</span>
+                </div>
+                <p className="text-secondary small mb-2">Fetch details of the currently authenticated user.</p>
+                <div className="d-flex justify-content-between align-items-center mb-1">
+                  <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.68rem' }}>cURL Command</span>
+                  <button
+                    className="btn btn-xs btn-outline-danger py-1 px-2 fw-semibold"
+                    style={{ fontSize: '0.7rem' }}
+                    onClick={() => handleCopy('meCurl', `curl -X GET "http://localhost:8085/api/v1/auth/me" \\
+  -H "Authorization: Bearer ${activeToken}"`)}
+                  >
+                    <i className="bi bi-clipboard me-1"></i> Copy
+                  </button>
+                </div>
+                <pre className="p-2 bg-dark text-white rounded font-monospace small mb-0" style={{ fontSize: '0.74rem' }}>
+{`curl -X GET "http://localhost:8085/api/v1/auth/me" \\
+  -H "Authorization: Bearer ${activeToken}"`}
+                </pre>
               </div>
             </div>
           </div>
@@ -668,7 +809,7 @@ import java.io.File
 import java.io.IOException
 
 class KuwyConverterApi(private val client: OkHttpClient = OkHttpClient()) {
-    private val baseUrl = "http://10.0.2.2:8085" // Or server IP
+    private val baseUrl = "http://10.0.2.2:8085" // 10.0.2.2 for Android Emulator, or your server IP
     private val apiKey = "kuwy_mobile_live_key_2026"
 
     fun convertWordToPdf(inputFile: File, outputFile: File, callback: (Result<File>) -> Unit) {
@@ -716,7 +857,7 @@ import 'package:path_provider/path_provider.dart';
 
 class KuwyConverterService {
   final Dio _dio = Dio(BaseOptions(
-    baseUrl: 'http://10.0.2.2:8085', // Or your backend IP
+    baseUrl: 'http://10.0.2.2:8085',
     headers: {
       'X-API-KEY': 'kuwy_mobile_live_key_2026',
     },
@@ -789,22 +930,8 @@ curl -X POST "http://localhost:8085/api/v1/convert/direct/image-to-pdf" \\
   }
 }
 
-function generateCurlForTool(tool: any, apiKey: string): string {
-  if (tool.field === 'files') {
-    return `curl -X POST "http://localhost:8085${tool.endpoint}" \\
-  -H "X-API-KEY: ${apiKey}" \\
-  -F "files=@sample1.jpg" \\
-  -F "files=@sample2.jpg" \\
-  -o output_converted`;
-  }
-  return `curl -X POST "http://localhost:8085${tool.endpoint}" \\
-  -H "X-API-KEY: ${apiKey}" \\
-  -F "file=@document.pdf" \\
-  -o output_converted`;
-}
-
 // ============================================================================
-// DIRECT CONVERTER ENDPOINTS DEFINITIONS
+// DIRECT CONVERTER ENDPOINTS DEFINITIONS (WITH READY-TO-RUN CURLS)
 // ============================================================================
 const DIRECT_CONVERTERS = [
   {
@@ -815,6 +942,10 @@ const DIRECT_CONVERTERS = [
     field: 'file',
     accepts: '.docx, .doc',
     returns: 'application/pdf',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/word-to-pdf" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "file=@document.docx" \\
+  -o converted.pdf`,
   },
   {
     id: 'image-to-pdf',
@@ -824,6 +955,11 @@ const DIRECT_CONVERTERS = [
     field: 'files',
     accepts: '.jpg, .png, .webp',
     returns: 'application/pdf',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/image-to-pdf" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "files=@page1.jpg" \\
+  -F "files=@page2.png" \\
+  -o combined.pdf`,
   },
   {
     id: 'pdf-to-images',
@@ -833,6 +969,10 @@ const DIRECT_CONVERTERS = [
     field: 'file',
     accepts: '.pdf',
     returns: 'image/jpeg or zip',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/pdf-to-images" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "file=@document.pdf" \\
+  -o output_images.zip`,
   },
   {
     id: 'html-to-pdf',
@@ -842,6 +982,10 @@ const DIRECT_CONVERTERS = [
     field: 'file (or param: html)',
     accepts: '.html or text',
     returns: 'application/pdf',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/html-to-pdf" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "file=@invoice.html" \\
+  -o invoice.pdf`,
   },
   {
     id: 'compress-pdf',
@@ -852,6 +996,10 @@ const DIRECT_CONVERTERS = [
     accepts: '.pdf',
     params: 'targetSizeKb (optional)',
     returns: 'application/pdf',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/compress-pdf?targetSizeKb=500" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "file=@large_document.pdf" \\
+  -o compressed.pdf`,
   },
   {
     id: 'compress-image',
@@ -862,6 +1010,10 @@ const DIRECT_CONVERTERS = [
     accepts: '.jpg, .png, .webp',
     params: 'quality (0.1 to 1.0)',
     returns: 'image/jpeg or zip',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/compress-image?quality=0.7" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "files=@photo.jpg" \\
+  -o compressed.jpg`,
   },
   {
     id: 'merge-pdf',
@@ -871,6 +1023,11 @@ const DIRECT_CONVERTERS = [
     field: 'files',
     accepts: 'multiple .pdf',
     returns: 'application/pdf',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/merge" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "files=@part1.pdf" \\
+  -F "files=@part2.pdf" \\
+  -o merged.pdf`,
   },
   {
     id: 'split-pdf',
@@ -881,6 +1038,10 @@ const DIRECT_CONVERTERS = [
     accepts: '.pdf',
     params: 'ranges="1-2,3-5"',
     returns: 'application/pdf or zip',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/split?ranges=1-2,3-5" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "file=@multipage.pdf" \\
+  -o split_documents.zip`,
   },
   {
     id: 'crop-pdf',
@@ -891,6 +1052,10 @@ const DIRECT_CONVERTERS = [
     accepts: '.pdf',
     params: 'top, bottom, left, right',
     returns: 'application/pdf',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/crop?top=20&bottom=20&left=20&right=20" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "file=@document.pdf" \\
+  -o cropped.pdf`,
   },
   {
     id: 'rotate-pdf',
@@ -901,6 +1066,10 @@ const DIRECT_CONVERTERS = [
     accepts: '.pdf',
     params: 'degrees=90',
     returns: 'application/pdf',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/rotate?degrees=90" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "file=@document.pdf" \\
+  -o rotated.pdf`,
   },
   {
     id: 'delete-pages',
@@ -911,6 +1080,10 @@ const DIRECT_CONVERTERS = [
     accepts: '.pdf',
     params: 'pages="2,4"',
     returns: 'application/pdf',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/delete-pages?pages=2,4" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "file=@document.pdf" \\
+  -o pages_deleted.pdf`,
   },
   {
     id: 'extract-pages',
@@ -921,6 +1094,10 @@ const DIRECT_CONVERTERS = [
     accepts: '.pdf',
     params: 'pages="1,3,5"',
     returns: 'application/pdf',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/extract-pages?pages=1,3,5" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "file=@document.pdf" \\
+  -o extracted.pdf`,
   },
   {
     id: 'organize-pdf',
@@ -931,6 +1108,10 @@ const DIRECT_CONVERTERS = [
     accepts: '.pdf',
     params: 'order="3,1,2"',
     returns: 'application/pdf',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/organize?order=3,1,2" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "file=@document.pdf" \\
+  -o reordered.pdf`,
   },
   {
     id: 'protect-pdf',
@@ -939,8 +1120,12 @@ const DIRECT_CONVERTERS = [
     endpoint: '/api/v1/convert/direct/protect',
     field: 'file',
     accepts: '.pdf',
-    params: 'password="Secret123"',
+    params: 'password="KuwyPass123"',
     returns: 'application/pdf',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/protect?password=KuwyPass123" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "file=@document.pdf" \\
+  -o protected.pdf`,
   },
   {
     id: 'unlock-pdf',
@@ -949,8 +1134,12 @@ const DIRECT_CONVERTERS = [
     endpoint: '/api/v1/convert/direct/unlock',
     field: 'file',
     accepts: '.pdf',
-    params: 'password="Secret123"',
+    params: 'password="KuwyPass123"',
     returns: 'application/pdf',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/unlock?password=KuwyPass123" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "file=@protected.pdf" \\
+  -o unlocked.pdf`,
   },
   {
     id: 'watermark-pdf',
@@ -961,6 +1150,10 @@ const DIRECT_CONVERTERS = [
     accepts: '.pdf',
     params: 'text="CONFIDENTIAL"',
     returns: 'application/pdf',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/watermark?text=CONFIDENTIAL" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "file=@document.pdf" \\
+  -o watermarked.pdf`,
   },
   {
     id: 'page-numbers',
@@ -971,6 +1164,10 @@ const DIRECT_CONVERTERS = [
     accepts: '.pdf',
     params: 'position=bottom-right',
     returns: 'application/pdf',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/page-numbers?position=bottom-right" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "file=@document.pdf" \\
+  -o numbered.pdf`,
   },
   {
     id: 'edit-pdf',
@@ -981,6 +1178,10 @@ const DIRECT_CONVERTERS = [
     accepts: '.pdf',
     params: 'text, x, y, fontSize, color',
     returns: 'application/pdf',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/edit-pdf?text=APPROVED&x=50&y=720&fontSize=16&color=%230055ff" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "file=@document.pdf" \\
+  -o edited.pdf`,
   },
   {
     id: 'image-to-text',
@@ -991,6 +1192,9 @@ const DIRECT_CONVERTERS = [
     accepts: '.jpg, .png',
     params: 'language=eng',
     returns: 'application/json or text',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/image-to-text?language=eng" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "files=@receipt.jpg"`,
   },
   {
     id: 'scanned-pdf-ocr',
@@ -1001,6 +1205,9 @@ const DIRECT_CONVERTERS = [
     accepts: '.pdf',
     params: 'language=eng',
     returns: 'application/json or text',
+    curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/ocr?language=eng" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "file=@scanned_doc.pdf"`,
   },
 ];
 
