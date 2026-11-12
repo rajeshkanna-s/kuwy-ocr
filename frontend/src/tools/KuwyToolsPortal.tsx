@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Menu, Wrench } from 'lucide-react';
 import { ToolsSidebar, MENU_SECTIONS } from './ToolsSidebar';
 import { SectionDashboard } from './SectionDashboard';
+import { ToolsHome } from './ToolsHome';
 import {
   CONVERTORS_TOOLS,
   BUSINESS_TAX_TOOLS,
@@ -190,8 +191,7 @@ export const KuwyToolsPortal: React.FC = () => {
     if (urlSection && MENU_SECTIONS.some(s => s.id === urlSection)) {
       return urlSection;
     }
-    // Default to dev-toolkit (as shown in user screenshot)
-    return 'dev-toolkit';
+    return 'home';
   }, [urlSection, urlToolId]);
 
   const [activeSection, setActiveSection] = useState<string>(initialSection);
@@ -234,7 +234,11 @@ export const KuwyToolsPortal: React.FC = () => {
   const handleSelectSection = (sectionId: string) => {
     setActiveSection(sectionId);
     setActiveTool(null);
-    navigate(`/tools/${sectionId}`);
+    if (sectionId === 'home') {
+      navigate('/tools');
+    } else {
+      navigate(`/tools/${sectionId}`);
+    }
   };
 
   const renderContent = () => {
@@ -260,6 +264,8 @@ export const KuwyToolsPortal: React.FC = () => {
 
     // Otherwise render the 4-column section dashboard matching the reference screenshot!
     switch (activeSection) {
+      case 'home':
+        return <ToolsHome onSelectTool={handleSelectTool} onSelectSection={handleSelectSection} />;
       case 'convertors':
         return (
           <SectionDashboard
@@ -274,7 +280,7 @@ export const KuwyToolsPortal: React.FC = () => {
         return (
           <SectionDashboard
             sectionId="business-tax"
-            title="Business & Tax"
+            title="Business & Tax Calculators"
             subtitle="Accurate Indian tax estimation & business valuation"
             tools={BUSINESS_TAX_TOOLS}
             onSelectTool={handleSelectTool}
@@ -284,7 +290,7 @@ export const KuwyToolsPortal: React.FC = () => {
         return (
           <SectionDashboard
             sectionId="loans-emi"
-            title="Loans & EMI"
+            title="Loans & EMI Calculators"
             subtitle="Smart debt planning, EMI & loan comparisons"
             tools={LOANS_EMI_TOOLS}
             onSelectTool={handleSelectTool}
@@ -294,7 +300,7 @@ export const KuwyToolsPortal: React.FC = () => {
         return (
           <SectionDashboard
             sectionId="investments"
-            title="Investments"
+            title="Investments & Wealth"
             subtitle="Live IBJA gold & silver rates, SIP, FD & RD calculators"
             tools={INVESTMENTS_TOOLS}
             onSelectTool={handleSelectTool}
@@ -304,7 +310,7 @@ export const KuwyToolsPortal: React.FC = () => {
         return (
           <SectionDashboard
             sectionId="utilities"
-            title="Utilities"
+            title="Daily Utilities"
             subtitle="Universal unit converters, currency & productivity tools"
             tools={UTILITIES_TOOLS}
             onSelectTool={handleSelectTool}

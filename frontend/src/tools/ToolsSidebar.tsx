@@ -39,6 +39,10 @@ export interface MenuSection {
 
 export const MENU_SECTIONS: MenuSection[] = [
     {
+        id: 'home', label: 'Home', icon: Home,
+        items: [],
+    },
+    {
         id: 'convertors', label: 'Convertors', icon: Wrench,
         items: [
             { id: 'image-to-pdf', label: 'Image to PDF', icon: Image },
@@ -594,9 +598,9 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                                                     className={`sidebar-sub-btn ${isActive ? 'active' : ''} ${isLast ? 'mb-1' : ''}`}
                                                 >
                                                     {/* Horizontal connector line */}
-                                                    <span className={`absolute left-0 top-1/2 w-3 h-[2px] ${isActive ? 'bg-primary' : 'bg-slate-200/80'}`} />
-                                                    <Icon size={12} className={`shrink-0 ${isActive ? 'text-white' : (SECTION_COLORS[section.id]?.text || 'text-slate-400')}`} />
-                                                    <span className="truncate flex-1 text-left">{item.label}</span>
+                                                    <span className={`absolute left-0 top-1/2 w-3.5 h-[2px] ${isActive ? 'bg-primary' : 'bg-slate-200/80'}`} />
+                                                    <Icon size={14} className={`shrink-0 ${isActive ? 'text-white' : (SECTION_COLORS[section.id]?.text || 'text-slate-400')}`} />
+                                                    <span className="truncate flex-1 text-left font-medium">{item.label}</span>
                                                 </button>
                                             );
                                         })}
