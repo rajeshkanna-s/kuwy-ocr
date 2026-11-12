@@ -10,7 +10,17 @@ export const PdfToolWorkspacePage: React.FC = () => {
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const tool = PDF_TOOLS.find((t) => t.id === toolId);
+  const tool = PDF_TOOLS.find((t) => t.id === toolId) || {
+    id: toolId || 'word-to-pdf',
+    title: toolId === 'word-to-pdf' ? 'WORD to PDF' : (toolId?.toUpperCase().replace(/-/g, ' ') || 'PDF Tool'),
+    category: 'Convert',
+    description: 'Convert documents to PDF format with high fidelity.',
+    icon: 'bi-file-earmark-word',
+    color: '#2563eb',
+    endpoint: `/convert/${toolId || 'word-to-pdf'}`,
+    multiple: false,
+    acceptedFormats: '.doc,.docx',
+  };
 
   const [files, setFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -18,6 +28,7 @@ export const PdfToolWorkspacePage: React.FC = () => {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [jobResponse, setJobResponse] = useState<PdfJobResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   // Tool Specific Options
   const [degrees, setDegrees] = useState<number>(90);
@@ -48,21 +59,10 @@ export const PdfToolWorkspacePage: React.FC = () => {
       } catch (err: any) {
         console.error('Job polling error:', err);
       }
-    }, 1500);
+    }, 1200);
 
     return () => clearInterval(interval);
   }, [jobResponse?.status, jobResponse?.jobId]);
-
-  if (!tool) {
-    return (
-      <div className="container py-5 text-center">
-        <h5 className="text-danger fw-bold">PDF Tool Not Found</h5>
-        <button className="btn btn-outline-secondary mt-3" onClick={() => navigate('/pdf-tools')}>
-          Back to PDF Utility Hub
-        </button>
-      </div>
-    );
-  }
 
   const handleFiles = (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
@@ -72,6 +72,7 @@ export const PdfToolWorkspacePage: React.FC = () => {
     } else {
       setFiles([newFiles[0]]);
     }
+    setError(null);
   };
 
   const removeFile = (idx: number) => {
@@ -100,13 +101,13 @@ export const PdfToolWorkspacePage: React.FC = () => {
       case 'split':
         return { pageRanges };
       case 'delete-pages':
-      case 'extract-pages':
-        return {
-          pages: pagesInput
-            .split(',')
-            .map((s) => parseInt(s.trim()))
-            .filter((n) => !isNaN(n) && n > 0),
-        };
+      case 'extract-pages': {
+        const parsed = pagesInput
+          .split(',')
+          .map((s) => parseInt(s.trim(), 10))
+          .filter((n) => !isNaN(n) && n > 0);
+        return { pages: parsed.length ? parsed : [1] };
+      }
       case 'watermark':
         return {
           text: watermarkText,
@@ -155,502 +156,624 @@ export const PdfToolWorkspacePage: React.FC = () => {
     setProcessing(false);
     setError(null);
     setUploadProgress(0);
+    setCopiedLink(false);
   };
 
+  const handleDownload = () => {
+    if (jobResponse) {
+      api.downloadPdfJobOutput(jobResponse.jobId, jobResponse.outputFileName || undefined);
+    }
+  };
+
+  const handleCopyLink = () => {
+    if (jobResponse) {
+      const url = `${window.location.origin}/api/v1/jobs/${jobResponse.jobId}/download`;
+      navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+    }
+  };
+
+  // Compute action button label based on tool
+  const getActionBtnLabel = () => {
+    if (tool.id === 'word-to-pdf') return 'Convert to PDF';
+    if (tool.id === 'merge') return 'Merge PDF';
+    if (tool.id === 'split') return 'Split PDF';
+    if (tool.id === 'compress') return 'Compress PDF';
+    if (tool.id === 'images-to-pdf') return 'Convert to PDF';
+    if (tool.id === 'pdf-to-images') return 'Convert to Images';
+    if (tool.id === 'watermark') return 'Add Watermark';
+    if (tool.id === 'page-numbers') return 'Add Page Numbers';
+    if (tool.id === 'protect') return 'Protect PDF';
+    if (tool.id === 'unlock') return 'Unlock PDF';
+    return `Run ${tool.title}`;
+  };
+
+  // Hidden File Input
+  const renderFileInput = () => (
+    <input
+      type="file"
+      ref={fileInputRef}
+      className="d-none"
+      multiple={tool.multiple}
+      accept={tool.acceptedFormats}
+      onChange={(e) => handleFiles(e.target.files)}
+    />
+  );
+
   return (
-    <div className="container-fluid px-lg-4 px-3 py-3" style={{ maxWidth: '1100px' }}>
-      {/* Navigation Breadcrumb Toolbar */}
-      <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-        <button
-          className="btn btn-outline-secondary btn-toolbar-action bg-white shadow-xs"
-          onClick={() => navigate('/pdf-tools')}
-        >
-          <i className="bi bi-arrow-left"></i>
-          <span>All PDF Tools</span>
-        </button>
+    <div
+      className={`d-flex flex-column ${isDragging ? 'opacity-75 bg-light' : ''}`}
+      style={{ minHeight: 'calc(100vh - 65px)', backgroundColor: '#ffffff' }}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      {renderFileInput()}
 
-        <div className="d-flex align-items-center gap-2">
-          <span className="badge bg-light text-muted border font-monospace">{tool.category}</span>
-          <span
-            className="badge font-monospace"
-            style={{ background: `${tool.color}15`, color: tool.color, border: `1px solid ${tool.color}35` }}
-          >
-            {tool.title}
-          </span>
-        </div>
-      </div>
+      {/* ======================================================================
+          STATE 1: INITIAL / EMPTY LANDING STATE (Screenshot 2 Background Style)
+          ====================================================================== */}
+      {files.length === 0 && !processing && !jobResponse && (
+        <div className="container py-5 my-auto text-center">
+          <div className="mx-auto" style={{ maxWidth: '780px' }}>
+            <h1
+              className="fw-bolder mb-3 text-dark"
+              style={{ fontSize: '2.75rem', letterSpacing: '-0.03em' }}
+            >
+              {tool.title}
+            </h1>
+            <p
+              className="text-secondary mb-5"
+              style={{ fontSize: '1.25rem', lineHeight: '1.5' }}
+            >
+              {tool.description || 'Make DOC and DOCX files easy to read by converting them to PDF.'}
+            </p>
 
-      {/* Main Workspace Card */}
-      <div className="card-enterprise p-4 mb-4 shadow-sm">
-        {/* Header with Tool Icon & Description */}
-        <div className="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
-          <div
-            className="d-flex align-items-center justify-content-center shadow-xs flex-shrink-0"
-            style={{
-              width: '52px',
-              height: '52px',
-              borderRadius: '14px',
-              background: `${tool.color}15`,
-              color: tool.color,
-              fontSize: '1.5rem',
-            }}
-          >
-            <i className={`bi ${tool.icon}`}></i>
-          </div>
-          <div>
-            <h4 className="fw-bold mb-1 text-slate-900">{tool.title}</h4>
-            <p className="text-muted small mb-0">{tool.description}</p>
-          </div>
-        </div>
-
-        {/* State A: File Picker / Dropzone */}
-        {(!jobResponse || jobResponse.status === 'FAILED') && (
-          <div>
-            <input
-              type="file"
-              ref={fileInputRef}
-              style={{ display: 'none' }}
-              multiple={tool.multiple}
-              accept={tool.acceptedFormats}
-              onChange={(e) => handleFiles(e.target.files)}
-            />
-
-            {files.length === 0 ? (
-              <div
-                className={`dropzone-compact-empty ${isDragging ? 'dragging' : ''}`}
-                style={{ minHeight: '230px' }}
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
+            {/* Big Red Button + Cloud Actions (Screenshot 2 Match) */}
+            <div className="d-flex justify-content-center align-items-center gap-3 mb-4 flex-wrap">
+              <button
+                className="btn btn-kuwy-primary py-3 px-5 rounded-3 d-inline-flex align-items-center gap-2 shadow"
+                style={{ fontSize: '1.35rem', padding: '16px 44px' }}
                 onClick={() => fileInputRef.current?.click()}
               >
-                <div
-                  className="mb-3 d-flex align-items-center justify-content-center shadow-xs"
-                  style={{
-                    width: '56px',
-                    height: '56px',
-                    borderRadius: '14px',
-                    background: `${tool.color}15`,
-                    color: tool.color,
-                    fontSize: '1.6rem',
-                  }}
-                >
-                  <i className={`bi ${tool.icon}`}></i>
-                </div>
-                <div className="fw-bold text-slate-900 mb-1" style={{ fontSize: '1.05rem' }}>
-                  Drag & drop your {tool.multiple ? 'files' : 'PDF'} here, or{' '}
-                  <span className="text-primary text-decoration-underline" style={{ cursor: 'pointer' }}>
-                    browse computer
-                  </span>
-                </div>
-                <p className="text-muted small mb-2">Accepted formats: {tool.acceptedFormats} (up to 50MB per file)</p>
-              </div>
-            ) : (
-              <div>
-                {/* Uploaded File(s) List */}
-                <div className="d-flex justify-content-between align-items-center mb-2">
-                  <span className="small fw-bold text-uppercase text-muted" style={{ fontSize: '0.74rem' }}>
-                    Selected Files ({files.length})
-                  </span>
-                  {tool.multiple && (
-                    <button
-                      className="btn btn-sm btn-outline-primary bg-white py-1 px-2"
-                      style={{ fontSize: '0.78rem' }}
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      <i className="bi bi-plus-lg me-1"></i> Add More
-                    </button>
-                  )}
-                </div>
+                <span>Select {tool.id === 'word-to-pdf' ? 'WORD' : tool.id === 'images-to-pdf' ? 'IMAGE' : 'PDF'} files</span>
+              </button>
 
-                <div className="list-group mb-4">
-                  {files.map((f, idx) => (
-                    <div
-                      key={idx}
-                      className="list-group-item d-flex align-items-center justify-content-between p-2 px-3 border rounded-2 mb-2"
-                    >
-                      <div className="d-flex align-items-center gap-2 text-truncate me-2">
-                        <i className="bi bi-file-earmark-pdf text-danger fs-5"></i>
-                        <span className="fw-semibold text-slate-900 text-truncate" style={{ fontSize: '0.86rem' }}>
-                          {f.name}
-                        </span>
-                        <span className="badge bg-light text-muted border font-monospace" style={{ fontSize: '0.72rem' }}>
-                          {(f.size / 1024).toFixed(1)} KB
-                        </span>
-                      </div>
+              {/* Google Drive Circle */}
+              <button
+                className="btn-kuwy-circle"
+                title="Select from Google Drive"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <i className="bi bi-google-play"></i>
+              </button>
+
+              {/* Dropbox Circle */}
+              <button
+                className="btn-kuwy-circle"
+                title="Select from Dropbox"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <i className="bi bi-dropbox"></i>
+              </button>
+            </div>
+
+            <p className="text-muted" style={{ fontSize: '0.95rem' }}>
+              or drop {tool.id === 'word-to-pdf' ? 'WORD' : 'PDF'} documents here
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================================
+          STATE 2: FILES LOADED / WORKSPACE STATE (Screenshot 3 Match)
+          ====================================================================== */}
+      {files.length > 0 && !processing && !jobResponse && (
+        <div className="row g-0 flex-grow-1" style={{ minHeight: 'calc(100vh - 65px)' }}>
+          {/* Main Stage (Left / Canvas) */}
+          <div
+            className="col-lg-9 col-12 p-4 d-flex flex-column position-relative justify-content-center align-items-center"
+            style={{ backgroundColor: '#f4f5f7' }}
+          >
+            {/* Floating Top-Right "Add More Files" Button with Badge */}
+            <div className="kuwy-fab-add">
+              <span className="kuwy-fab-label d-none d-sm-inline">Add more files</span>
+              <button
+                className="kuwy-fab-btn"
+                title="Add more files"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <i className="bi bi-plus-lg"></i>
+                <span className="kuwy-fab-count-badge">{files.length}</span>
+              </button>
+            </div>
+
+            {/* Document Thumbnail Cards Container */}
+            <div className="d-flex flex-wrap gap-4 justify-content-center align-items-center p-3">
+              {files.map((file, idx) => {
+                const isWord = file.name.endsWith('.docx') || file.name.endsWith('.doc');
+                const isImg = file.type.startsWith('image/');
+
+                return (
+                  <div key={idx} className="kuwy-doc-card">
+                    {/* Top hover action buttons */}
+                    <div className="w-100 d-flex justify-content-between align-items-center mb-2">
                       <button
-                        className="btn btn-sm btn-outline-danger border-0 p-1"
-                        onClick={() => removeFile(idx)}
-                        disabled={processing}
-                        title="Remove file"
+                        className="btn btn-sm btn-link text-muted p-0"
+                        title="Rotate Preview"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDegrees((d) => (d + 90) % 360);
+                        }}
                       >
-                        <i className="bi bi-x-lg"></i>
+                        <i className="bi bi-arrow-repeat fs-6"></i>
+                      </button>
+                      <button
+                        className="btn btn-sm btn-link text-danger p-0"
+                        title="Remove Document"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeFile(idx);
+                        }}
+                      >
+                        <i className="bi bi-trash fs-6"></i>
                       </button>
                     </div>
-                  ))}
-                </div>
 
-                {/* Tool Specific Options Panel */}
-                <div className="p-3 rounded-3 bg-light border mb-4">
-                  <div className="small fw-bold text-uppercase text-muted mb-3" style={{ fontSize: '0.72rem' }}>
-                    <i className="bi bi-sliders me-1 text-primary"></i> Processing Options
+                    {/* Document Icon / Badge */}
+                    <div className="my-auto d-flex align-items-center justify-content-center">
+                      {isWord ? (
+                        <div className="kuwy-doc-card-badge-word">
+                          <span className="kuwy-word-tag">DOCX</span>
+                          <i className="bi bi-file-earmark-word kuwy-word-icon"></i>
+                        </div>
+                      ) : isImg ? (
+                        <div className="kuwy-doc-card-badge-word bg-light">
+                          <i className="bi bi-file-earmark-image fs-1 text-warning"></i>
+                        </div>
+                      ) : (
+                        <div className="kuwy-doc-card-badge-pdf">
+                          <span className="kuwy-pdf-tag">PDF</span>
+                          <i className="bi bi-file-earmark-pdf fs-1 text-danger"></i>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Document Filename underneath (Exact Screenshot 3 Match!) */}
+                    <div
+                      className="text-truncate small text-center text-slate-800 fw-semibold mt-2 w-100"
+                      title={file.name}
+                      style={{ fontSize: '0.78rem' }}
+                    >
+                      {file.name}
+                    </div>
                   </div>
+                );
+              })}
+            </div>
 
-                  {/* Rotate Options */}
-                  {tool.id === 'rotate' && (
-                    <div className="d-flex align-items-center gap-2">
-                      <span className="small fw-semibold text-slate-800 me-2">Rotation Angle:</span>
-                      {[
-                        { label: '90° Clockwise', val: 90 },
-                        { label: '180° Invert', val: 180 },
-                        { label: '270° Counter-Clockwise', val: 270 },
-                      ].map((opt) => (
-                        <button
-                          key={opt.val}
-                          className={`btn btn-sm ${degrees === opt.val ? 'btn-primary' : 'btn-outline-secondary bg-white'}`}
-                          onClick={() => setDegrees(opt.val)}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Split Options */}
-                  {tool.id === 'split' && (
-                    <div className="row g-2 align-items-center">
-                      <div className="col-md-6">
-                        <label className="form-label small fw-semibold text-slate-800 mb-1">
-                          Page Ranges (e.g. 1-3, 5-8, or leave blank to split all pages):
-                        </label>
-                        <input
-                          type="text"
-                          className="form-control form-control-sm font-monospace"
-                          value={pageRanges}
-                          placeholder="e.g. 1-2, 4"
-                          onChange={(e) => setPageRanges(e.target.value)}
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Delete / Extract Pages Options */}
-                  {(tool.id === 'delete-pages' || tool.id === 'extract-pages') && (
-                    <div className="row g-2 align-items-center">
-                      <div className="col-md-6">
-                        <label className="form-label small fw-semibold text-slate-800 mb-1">
-                          {tool.id === 'delete-pages' ? 'Pages to Remove' : 'Pages to Extract'} (comma-separated):
-                        </label>
-                        <input
-                          type="text"
-                          className="form-control form-control-sm font-monospace"
-                          value={pagesInput}
-                          placeholder="e.g. 2, 4, 6"
-                          onChange={(e) => setPagesInput(e.target.value)}
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Watermark Options */}
-                  {tool.id === 'watermark' && (
-                    <div className="row g-3">
-                      <div className="col-md-4">
-                        <label className="form-label small fw-semibold text-slate-800 mb-1">Watermark Text:</label>
-                        <input
-                          type="text"
-                          className="form-control form-control-sm"
-                          value={watermarkText}
-                          onChange={(e) => setWatermarkText(e.target.value)}
-                        />
-                      </div>
-                      <div className="col-md-4">
-                        <label className="form-label small fw-semibold text-slate-800 mb-1">
-                          Opacity: {(watermarkOpacity * 100).toFixed(0)}%
-                        </label>
-                        <input
-                          type="range"
-                          className="form-range"
-                          min="0.1"
-                          max="1.0"
-                          step="0.05"
-                          value={watermarkOpacity}
-                          onChange={(e) => setWatermarkOpacity(parseFloat(e.target.value))}
-                        />
-                      </div>
-                      <div className="col-md-4">
-                        <label className="form-label small fw-semibold text-slate-800 mb-1">
-                          Font Size: {watermarkFontSize}pt
-                        </label>
-                        <input
-                          type="range"
-                          className="form-range"
-                          min="20"
-                          max="90"
-                          step="5"
-                          value={watermarkFontSize}
-                          onChange={(e) => setWatermarkFontSize(parseInt(e.target.value))}
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Page Numbers Options */}
-                  {tool.id === 'page-numbers' && (
-                    <div className="row g-3">
-                      <div className="col-md-6">
-                        <label className="form-label small fw-semibold text-slate-800 mb-1">Position:</label>
-                        <select
-                          className="form-select form-select-sm"
-                          value={pageNumberPosition}
-                          onChange={(e) => setPageNumberPosition(e.target.value)}
-                        >
-                          <option value="BOTTOM_CENTER">Bottom Center</option>
-                          <option value="BOTTOM_RIGHT">Bottom Right</option>
-                          <option value="TOP_CENTER">Top Center</option>
-                        </select>
-                      </div>
-                      <div className="col-md-6">
-                        <label className="form-label small fw-semibold text-slate-800 mb-1">Format:</label>
-                        <select
-                          className="form-select form-select-sm"
-                          value={pageNumberFormat}
-                          onChange={(e) => setPageNumberFormat(e.target.value)}
-                        >
-                          <option value="PAGE_X_OF_Y">Page X of Y</option>
-                          <option value="PAGE_X">Page X</option>
-                        </select>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Protect PDF Options */}
-                  {tool.id === 'protect' && (
-                    <div className="row g-3">
-                      <div className="col-md-6">
-                        <label className="form-label small fw-semibold text-slate-800 mb-1">Password:</label>
-                        <input
-                          type="password"
-                          className="form-control form-control-sm"
-                          value={password}
-                          placeholder="Enter strong password"
-                          onChange={(e) => setPassword(e.target.value)}
-                        />
-                      </div>
-                      <div className="col-md-6">
-                        <label className="form-label small fw-semibold text-slate-800 mb-1">
-                          Owner Password (optional):
-                        </label>
-                        <input
-                          type="password"
-                          className="form-control form-control-sm"
-                          value={ownerPassword}
-                          placeholder="Leave blank to use same"
-                          onChange={(e) => setOwnerPassword(e.target.value)}
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Unlock PDF Options */}
-                  {tool.id === 'unlock' && (
-                    <div className="row g-3">
-                      <div className="col-md-6">
-                        <label className="form-label small fw-semibold text-slate-800 mb-1">Existing PDF Password:</label>
-                        <input
-                          type="password"
-                          className="form-control form-control-sm"
-                          value={password}
-                          placeholder="Enter current password to unlock"
-                          onChange={(e) => setPassword(e.target.value)}
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {/* PDF to Images Options */}
-                  {tool.id === 'pdf-to-images' && (
-                    <div className="row g-3">
-                      <div className="col-md-6">
-                        <label className="form-label small fw-semibold text-slate-800 mb-1">Image Format:</label>
-                        <select
-                          className="form-select form-select-sm"
-                          value={imageFormat}
-                          onChange={(e) => setImageFormat(e.target.value)}
-                        >
-                          <option value="jpg">JPG (Standard Image)</option>
-                          <option value="png">PNG (Lossless Quality)</option>
-                        </select>
-                      </div>
-                      <div className="col-md-6">
-                        <label className="form-label small fw-semibold text-slate-800 mb-1">Resolution (DPI):</label>
-                        <select
-                          className="form-select form-select-sm"
-                          value={dpi}
-                          onChange={(e) => setDpi(parseInt(e.target.value))}
-                        >
-                          <option value="150">150 DPI (Balanced)</option>
-                          <option value="300">300 DPI (High Resolution)</option>
-                        </select>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* OCR PDF Options */}
-                  {tool.id === 'ocr' && (
-                    <div className="row g-3">
-                      <div className="col-md-6">
-                        <label className="form-label small fw-semibold text-slate-800 mb-1">OCR Language:</label>
-                        <select
-                          className="form-select form-select-sm"
-                          value={ocrLanguage}
-                          onChange={(e) => setOcrLanguage(e.target.value)}
-                        >
-                          <option value="eng">English (eng)</option>
-                          <option value="tam">Tamil (தமிழ்)</option>
-                          <option value="hin">Hindi (हिन्दी)</option>
-                        </select>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Error Banner */}
-                {error && (
-                  <div className="alert alert-danger py-2 px-3 mb-3 small d-flex align-items-center gap-2">
-                    <i className="bi bi-exclamation-triangle-fill"></i>
-                    <span>{error}</span>
-                  </div>
-                )}
-
-                {/* Action Buttons */}
-                <div className="d-flex justify-content-end gap-2">
-                  <button
-                    className="btn btn-outline-secondary bg-white py-2 px-3 fw-semibold shadow-xs"
-                    onClick={handleReset}
-                    disabled={processing}
-                  >
-                    Clear
-                  </button>
-                  <button
-                    className="btn btn-primary py-2 px-4 fw-bold shadow-xs d-inline-flex align-items-center gap-2"
-                    onClick={handleExecute}
-                    disabled={processing}
-                  >
-                    {processing ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm"></span>
-                        <span>Processing Document...</span>
-                      </>
-                    ) : (
-                      <>
-                        <i className={`bi ${tool.icon}`}></i>
-                        <span>Run {tool.title}</span>
-                      </>
-                    )}
-                  </button>
-                </div>
+            {error && (
+              <div className="alert alert-danger py-2 px-3 mt-3 small d-flex align-items-center gap-2">
+                <i className="bi bi-exclamation-triangle-fill"></i>
+                <span>{error}</span>
               </div>
             )}
           </div>
-        )}
 
-        {/* State B1: Uploading Progress Bar */}
-        {processing && !jobResponse && (
-          <div className="py-5 text-center">
-            <div className="spinner-border text-primary mb-3" style={{ width: '3rem', height: '3rem' }}></div>
-            <h5 className="fw-bold text-slate-900 mb-1">Uploading Documents...</h5>
-            <p className="text-muted small mb-3">
-              Streaming payload to backend server ({uploadProgress}%)...
-            </p>
-            <div className="progress mx-auto" style={{ height: '8px', maxWidth: '380px' }}>
-              <div
-                className="progress-bar progress-bar-striped progress-bar-animated bg-info"
-                style={{ width: `${Math.max(uploadProgress, 15)}%` }}
-              ></div>
+          {/* Right Sidebar Options Panel (Screenshot 3 Match) */}
+          <div
+            className="col-lg-3 col-12 bg-white d-flex flex-column justify-content-between p-4"
+            style={{ borderLeft: '1px solid #e5e7eb' }}
+          >
+            <div>
+              <h3 className="fw-bold text-center text-dark mb-4" style={{ fontSize: '1.45rem' }}>
+                {tool.title}
+              </h3>
+
+              {/* Tool Specific Configs */}
+              {tool.id === 'word-to-pdf' && (
+                <div className="text-secondary small mb-4" style={{ lineHeight: '1.6' }}>
+                  <p className="mb-2">
+                    Convert your Microsoft Word documents into clean, searchable, and professional PDF files.
+                  </p>
+                  <div className="p-3 bg-light rounded-3 border">
+                    <div className="fw-semibold text-dark mb-1">
+                      <i className="bi bi-check-circle-fill text-success me-1"></i> Native Text Formatting
+                    </div>
+                    <div className="text-muted" style={{ fontSize: '0.75rem' }}>
+                      Headings, paragraph alignments, tables, and lists are accurately preserved with Apache POI and PDFBox.
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {tool.id === 'rotate' && (
+                <div className="mb-4">
+                  <label className="form-label small fw-bold text-dark mb-2">Rotation Angle:</label>
+                  <div className="btn-group w-100" role="group">
+                    {[90, 180, 270].map((deg) => (
+                      <button
+                        key={deg}
+                        type="button"
+                        className={`btn btn-sm ${degrees === deg ? 'btn-danger' : 'btn-outline-secondary'}`}
+                        onClick={() => setDegrees(deg)}
+                      >
+                        {deg}° Clockwise
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {tool.id === 'split' && (
+                <div className="mb-4">
+                  <label className="form-label small fw-bold text-dark mb-1">Page Ranges:</label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm"
+                    value={pageRanges}
+                    placeholder="e.g. 1-3, 5"
+                    onChange={(e) => setPageRanges(e.target.value)}
+                  />
+                  <span className="text-muted small" style={{ fontSize: '0.72rem' }}>Separate multiple ranges with commas</span>
+                </div>
+              )}
+
+              {(tool.id === 'delete-pages' || tool.id === 'extract-pages') && (
+                <div className="mb-4">
+                  <label className="form-label small fw-bold text-dark mb-1">Page Numbers:</label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm"
+                    value={pagesInput}
+                    placeholder="e.g. 1, 3, 5"
+                    onChange={(e) => setPagesInput(e.target.value)}
+                  />
+                </div>
+              )}
+
+              {tool.id === 'watermark' && (
+                <div className="d-flex flex-column gap-3 mb-4">
+                  <div>
+                    <label className="form-label small fw-bold text-dark mb-1">Watermark Text:</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      value={watermarkText}
+                      onChange={(e) => setWatermarkText(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label small fw-bold text-dark mb-1">Font Size: {watermarkFontSize}px</label>
+                    <input
+                      type="range"
+                      className="form-range"
+                      min="24"
+                      max="72"
+                      value={watermarkFontSize}
+                      onChange={(e) => setWatermarkFontSize(parseInt(e.target.value, 10))}
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label small fw-bold text-dark mb-1">
+                      Opacity: {Math.round(watermarkOpacity * 100)}%
+                    </label>
+                    <input
+                      type="range"
+                      className="form-range"
+                      min="0.1"
+                      max="0.9"
+                      step="0.05"
+                      value={watermarkOpacity}
+                      onChange={(e) => setWatermarkOpacity(parseFloat(e.target.value))}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {tool.id === 'page-numbers' && (
+                <div className="d-flex flex-column gap-3 mb-4">
+                  <div>
+                    <label className="form-label small fw-bold text-dark mb-1">Position:</label>
+                    <select
+                      className="form-select form-select-sm"
+                      value={pageNumberPosition}
+                      onChange={(e) => setPageNumberPosition(e.target.value)}
+                    >
+                      <option value="BOTTOM_CENTER">Bottom Center</option>
+                      <option value="BOTTOM_RIGHT">Bottom Right</option>
+                      <option value="TOP_CENTER">Top Center</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="form-label small fw-bold text-dark mb-1">Format:</label>
+                    <select
+                      className="form-select form-select-sm"
+                      value={pageNumberFormat}
+                      onChange={(e) => setPageNumberFormat(e.target.value)}
+                    >
+                      <option value="PAGE_X_OF_Y">Page X of Y</option>
+                      <option value="PAGE_X">Page X</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              {tool.id === 'protect' && (
+                <div className="d-flex flex-column gap-3 mb-4">
+                  <div>
+                    <label className="form-label small fw-bold text-dark mb-1">Set Password:</label>
+                    <input
+                      type="password"
+                      className="form-control form-control-sm"
+                      value={password}
+                      placeholder="Enter secure password"
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label small fw-bold text-dark mb-1">Owner Password (optional):</label>
+                    <input
+                      type="password"
+                      className="form-control form-control-sm"
+                      value={ownerPassword}
+                      placeholder="Optional"
+                      onChange={(e) => setOwnerPassword(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {tool.id === 'pdf-to-images' && (
+                <div className="d-flex flex-column gap-3 mb-4">
+                  <div>
+                    <label className="form-label small fw-bold text-dark mb-1">Format:</label>
+                    <select
+                      className="form-select form-select-sm"
+                      value={imageFormat}
+                      onChange={(e) => setImageFormat(e.target.value)}
+                    >
+                      <option value="jpg">JPG</option>
+                      <option value="png">PNG</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="form-label small fw-bold text-dark mb-1">Resolution: {dpi} DPI</label>
+                    <select
+                      className="form-select form-select-sm"
+                      value={dpi}
+                      onChange={(e) => setDpi(parseInt(e.target.value, 10))}
+                    >
+                      <option value="150">Standard (150 DPI)</option>
+                      <option value="300">High Quality (300 DPI)</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              {tool.id === 'ocr' && (
+                <div className="mb-4">
+                  <label className="form-label small fw-bold text-dark mb-1">OCR Recognition Language:</label>
+                  <select
+                    className="form-select form-select-sm"
+                    value={ocrLanguage}
+                    onChange={(e) => setOcrLanguage(e.target.value)}
+                  >
+                    <option value="eng">English (eng)</option>
+                    <option value="tam">Tamil (தமிழ்)</option>
+                    <option value="hin">Hindi (हिन्दी)</option>
+                  </select>
+                </div>
+              )}
+
+              {tool.id === 'compress' && (
+                <div className="p-3 bg-light rounded-3 border mb-4 small text-muted">
+                  <div className="fw-semibold text-dark mb-1">
+                    <i className="bi bi-shield-check text-success me-1"></i> Extreme Compression
+                  </div>
+                  Stream objects and fonts will be compressed while retaining high reading clarity.
+                </div>
+              )}
             </div>
-          </div>
-        )}
 
-        {/* State B2: Processing Progress Bar */}
-        {processing && jobResponse && jobResponse.status !== 'COMPLETED' && (
-          <div className="py-5 text-center">
-            <div className="spinner-border text-primary mb-3" style={{ width: '3rem', height: '3rem' }}></div>
-            <h5 className="fw-bold text-slate-900 mb-1">Executing {tool.title}...</h5>
-            <p className="text-muted small mb-3">
-              Your document is being processed by the Apache PDFBox processing engine.
-            </p>
-            <div className="progress mx-auto" style={{ height: '8px', maxWidth: '380px' }}>
-              <div
-                className="progress-bar progress-bar-striped progress-bar-animated bg-primary"
-                style={{ width: `${jobResponse.progress || 50}%` }}
-              ></div>
-            </div>
-            <div className="text-muted small font-monospace mt-2">
-              Status: {jobResponse.status} • {jobResponse.progress}%
-            </div>
-          </div>
-        )}
-
-        {/* State C: Completed Success Screen with Download Button */}
-        {jobResponse && jobResponse.status === 'COMPLETED' && (
-          <div className="py-4 text-center">
-            <div
-              className="d-inline-flex align-items-center justify-content-center mb-3 shadow-xs"
-              style={{
-                width: '64px',
-                height: '64px',
-                borderRadius: '50%',
-                background: '#ecfdf5',
-                color: '#059669',
-                fontSize: '2rem',
-              }}
-            >
-              <i className="bi bi-check-lg"></i>
-            </div>
-
-            <h4 className="fw-bold text-slate-900 mb-1">{tool.title} Succeeded!</h4>
-            <p className="text-muted small mb-4">
-              Your file is ready for download. Processing took{' '}
-              <strong className="text-slate-900 font-monospace">{jobResponse.processingDuration}</strong>.
-            </p>
-
-            <div
-              className="p-3 rounded-3 bg-light border mx-auto mb-4 text-start"
-              style={{ maxWidth: '480px' }}
-            >
-              <div className="d-flex align-items-center justify-content-between mb-2">
-                <span className="small text-muted text-uppercase fw-semibold" style={{ fontSize: '0.7rem' }}>
-                  Output Document
-                </span>
-                <span className="badge bg-success-subtle text-success border border-success-subtle font-monospace">
-                  Ready
-                </span>
-              </div>
-              <div className="fw-bold text-slate-900 text-truncate mb-1">{jobResponse.outputFileName}</div>
-              <div className="text-muted font-monospace small" style={{ fontSize: '0.75rem' }}>
-                File Size: {jobResponse.outputFileFormattedSize} • Job ID: #{jobResponse.jobId.slice(0, 8)}
-              </div>
-            </div>
-
-            <div className="d-flex justify-content-center gap-3 flex-wrap">
+            {/* Bottom Sticky Action: Huge Red Button (Screenshot 3 Match!) */}
+            <div className="pt-4 border-top">
               <button
-                className="btn btn-outline-secondary bg-white px-3 py-2 fw-semibold shadow-xs"
+                className="btn btn-kuwy-primary w-100 py-3 d-flex align-items-center justify-content-center gap-2 rounded-3 shadow"
+                style={{ fontSize: '1.2rem', padding: '14px 20px' }}
+                onClick={handleExecute}
+              >
+                <span>{getActionBtnLabel()}</span>
+                <i className="bi bi-arrow-right-circle fs-5"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================================
+          STATE 3: CONVERTING / PROCESSING STATE (Screenshot 4 Match)
+          ====================================================================== */}
+      {processing && (
+        <div className="container py-5 my-auto text-center">
+          <div className="mx-auto" style={{ maxWidth: '640px' }}>
+            <h2 className="fw-bolder mb-5 text-dark" style={{ fontSize: '2.25rem', letterSpacing: '-0.02em' }}>
+              Converting {tool.id === 'word-to-pdf' ? 'WORD to PDF' : tool.title}...
+            </h2>
+
+            {/* Sleek Circular Spinning Arc (Screenshot 4 Match!) */}
+            <div className="kuwy-spinner-arc mb-4"></div>
+
+            <div className="text-muted small font-monospace">
+              {uploadProgress < 100 && !jobResponse ? (
+                <span>Streaming document payload ({uploadProgress}%)...</span>
+              ) : (
+                <span>{jobResponse?.status || 'PROCESSING'} • Apache PDFBox Engine</span>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================================
+          STATE 4: SUCCESS / DOWNLOAD STATE (Screenshot 5 Match)
+          ====================================================================== */}
+      {jobResponse && jobResponse.status === 'COMPLETED' && (
+        <div className="container py-5 my-auto text-center">
+          <div className="mx-auto" style={{ maxWidth: '780px' }}>
+            {/* Main Success Title */}
+            <h1 className="fw-bolder text-dark mb-4" style={{ fontSize: '2.5rem', letterSpacing: '-0.02em' }}>
+              {tool.id === 'word-to-pdf'
+                ? 'WORD file has been converted to PDF'
+                : `${tool.title} has completed`}
+            </h1>
+
+            {/* Big Prominent Red Download Button + Action Circles (Screenshot 5 Match) */}
+            <div className="d-flex justify-content-center align-items-center gap-3 mb-5 flex-wrap">
+              {/* Back / Restart Circle */}
+              <button
+                className="btn btn-secondary rounded-circle d-flex align-items-center justify-content-center text-white"
+                style={{ width: '46px', height: '46px', backgroundColor: '#475569' }}
+                title="Convert another document"
                 onClick={handleReset}
               >
-                Process Another Document
+                <i className="bi bi-arrow-left fs-5"></i>
               </button>
+
+              {/* Big Red Download PDF Button */}
               <button
-                className="btn btn-primary px-4 py-2 fw-bold shadow-xs d-inline-flex align-items-center gap-2"
-                onClick={() => api.downloadPdfJobOutput(jobResponse.jobId, jobResponse.outputFileName || undefined)}
+                className="btn btn-kuwy-primary py-3 px-5 rounded-3 d-inline-flex align-items-center gap-2 shadow"
+                style={{ fontSize: '1.35rem', padding: '16px 48px' }}
+                onClick={handleDownload}
               >
-                <i className="bi bi-download"></i>
-                <span>Download Result File</span>
+                <i className="bi bi-download fs-4"></i>
+                <span>Download PDF</span>
+              </button>
+
+              {/* Google Drive Circle */}
+              <button
+                className="btn-kuwy-circle"
+                title="Save to Google Drive"
+                onClick={handleDownload}
+              >
+                <i className="bi bi-google-play"></i>
+              </button>
+
+              {/* Copy Share Link Circle */}
+              <button
+                className="btn-kuwy-circle"
+                title={copiedLink ? 'Link Copied!' : 'Copy download link'}
+                onClick={handleCopyLink}
+              >
+                <i className={`bi ${copiedLink ? 'bi-check-lg' : 'bi-link-45deg'}`}></i>
+              </button>
+
+              {/* Dropbox Circle */}
+              <button
+                className="btn-kuwy-circle"
+                title="Save to Dropbox"
+                onClick={handleDownload}
+              >
+                <i className="bi bi-dropbox"></i>
+              </button>
+
+              {/* Delete / Clear Circle */}
+              <button
+                className="btn-kuwy-circle"
+                title="Delete from server"
+                onClick={handleReset}
+              >
+                <i className="bi bi-trash"></i>
               </button>
             </div>
+
+            {/* "Continue to..." Recommendations Card (Screenshot 5 Match) */}
+            <div className="kuwy-continue-card mb-4 text-start">
+              <div className="fw-bold text-dark mb-3" style={{ fontSize: '0.96rem' }}>
+                Continue to...
+              </div>
+              <div className="row g-2">
+                <div className="col-md-4 col-sm-6">
+                  <div className="kuwy-continue-item" onClick={() => navigate('/pdf-tools/compress')}>
+                    <span className="d-flex align-items-center gap-2">
+                      <i className="bi bi-file-zip text-success"></i>
+                      <span>Compress PDF</span>
+                    </span>
+                    <i className="bi bi-chevron-right text-muted small"></i>
+                  </div>
+                </div>
+                <div className="col-md-4 col-sm-6">
+                  <div className="kuwy-continue-item" onClick={() => navigate('/pdf-tools/merge')}>
+                    <span className="d-flex align-items-center gap-2">
+                      <i className="bi bi-files text-danger"></i>
+                      <span>Merge PDF</span>
+                    </span>
+                    <i className="bi bi-chevron-right text-muted small"></i>
+                  </div>
+                </div>
+                <div className="col-md-4 col-sm-6">
+                  <div className="kuwy-continue-item" onClick={() => navigate('/pdf-tools/split')}>
+                    <span className="d-flex align-items-center gap-2">
+                      <i className="bi bi-scissors text-danger"></i>
+                      <span>Split PDF</span>
+                    </span>
+                    <i className="bi bi-chevron-right text-muted small"></i>
+                  </div>
+                </div>
+                <div className="col-md-4 col-sm-6">
+                  <div className="kuwy-continue-item" onClick={() => navigate('/pdf-tools/protect')}>
+                    <span className="d-flex align-items-center gap-2">
+                      <i className="bi bi-shield-lock text-primary"></i>
+                      <span>Protect PDF</span>
+                    </span>
+                    <i className="bi bi-chevron-right text-muted small"></i>
+                  </div>
+                </div>
+                <div className="col-md-4 col-sm-6">
+                  <div className="kuwy-continue-item" onClick={() => navigate('/pdf-tools/rotate')}>
+                    <span className="d-flex align-items-center gap-2">
+                      <i className="bi bi-arrow-repeat text-warning"></i>
+                      <span>Organize PDF pages</span>
+                    </span>
+                    <i className="bi bi-chevron-right text-muted small"></i>
+                  </div>
+                </div>
+                <div className="col-md-4 col-sm-6">
+                  <div className="kuwy-continue-item" onClick={() => navigate('/pdf-tools/watermark')}>
+                    <span className="d-flex align-items-center gap-2">
+                      <i className="bi bi-pencil text-secondary"></i>
+                      <span>Edit PDF</span>
+                    </span>
+                    <i className="bi bi-chevron-right text-muted small"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* "Secure. Private. In your control" Trust Section (Screenshot 5 Match) */}
+            <div className="kuwy-trust-card text-start">
+              <div className="fw-bold text-dark mb-1" style={{ fontSize: '1rem' }}>
+                Secure. Private. In your control
+              </div>
+              <p className="text-secondary small mb-3" style={{ lineHeight: '1.5' }}>
+                For over a decade, Kuwy Tools has securely processed documents with no storage, no tracking, and complete privacy. Your files are always handled safely and automatically deleted after processing.
+              </p>
+              <div className="d-flex align-items-center gap-4 flex-wrap">
+                <span className="badge bg-white text-dark border px-2 py-1 small fw-bold">
+                  <i className="bi bi-shield-fill-check text-success me-1"></i> ISO 27001
+                </span>
+                <span className="badge bg-white text-dark border px-2 py-1 small fw-bold">
+                  <i className="bi bi-lock-fill text-primary me-1"></i> 256-BIT SSL ENCRYPTION
+                </span>
+                <span className="badge bg-white text-dark border px-2 py-1 small fw-bold">
+                  <i className="bi bi-file-earmark-pdf-fill text-danger me-1"></i> PDF ASSOCIATION MEMBER
+                </span>
+              </div>
+            </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };

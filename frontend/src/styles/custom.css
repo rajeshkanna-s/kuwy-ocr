@@ -1282,3 +1282,401 @@ body {
   border-radius: 8px;
   padding: 10px 14px;
 }
+
+/* ==========================================================================
+   Kuwy Tools — iLovePDF Signature Design System
+   ========================================================================== */
+
+/* Navbar Brand & Menus */
+.kuwy-navbar {
+  background-color: #ffffff !important;
+  border-bottom: 1px solid #e5e7eb;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  position: relative;
+  z-index: 1050;
+}
+
+.kuwy-brand-text {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #111827;
+  letter-spacing: -0.03em;
+}
+
+.kuwy-brand-heart {
+  color: #e5322d;
+  margin: 0 3px;
+  display: inline-block;
+  transform: translateY(-1px);
+}
+
+.kuwy-nav-link {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1f2937 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 8px 12px !important;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.15s ease;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  text-decoration: none;
+}
+
+.kuwy-nav-link:hover,
+.kuwy-nav-link.active {
+  color: #e5322d !important;
+}
+
+.kuwy-nav-btn-signup {
+  background-color: #e5322d !important;
+  color: #ffffff !important;
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 6px 18px !important;
+  border-radius: 9999px !important;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+  border: none;
+  text-decoration: none;
+}
+
+.kuwy-nav-btn-signup:hover {
+  background-color: #cb2622 !important;
+  transform: translateY(-1px);
+}
+
+/* Mega Menu Dropdowns */
+.kuwy-mega-backdrop {
+  position: fixed;
+  top: 60px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(15, 23, 42, 0.18);
+  backdrop-filter: blur(2px);
+  z-index: 1040;
+}
+
+.kuwy-mega-menu {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 95vw;
+  max-width: 1220px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.15), 0 0 1px 1px rgba(0, 0, 0, 0.04);
+  padding: 24px 28px;
+  z-index: 1051;
+  animation: kuwyMenuFadeIn 0.15s ease-out;
+}
+
+.kuwy-convert-menu {
+  position: absolute;
+  top: 100%;
+  left: 38%;
+  transform: translateX(-50%);
+  width: 520px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.15);
+  padding: 22px 24px;
+  z-index: 1051;
+  animation: kuwyMenuFadeIn 0.15s ease-out;
+}
+
+@keyframes kuwyMenuFadeIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.kuwy-menu-col-header {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.kuwy-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #334155;
+  text-decoration: none;
+  transition: all 0.12s ease;
+  cursor: pointer;
+}
+
+.kuwy-menu-item:hover {
+  background-color: #f8fafc;
+  color: #e5322d;
+  transform: translateX(2px);
+}
+
+.kuwy-menu-item.active-red {
+  color: #e5322d !important;
+  font-weight: 700 !important;
+}
+
+.kuwy-menu-item i {
+  font-size: 1.05rem;
+}
+
+/* Tool Workspace — Red Primary Action */
+.btn-kuwy-primary {
+  background-color: #e5322d !important;
+  color: #ffffff !important;
+  border: none !important;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  transition: all 0.15s ease-in-out;
+}
+
+.btn-kuwy-primary:hover {
+  background-color: #cb2622 !important;
+  color: #ffffff !important;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(229, 50, 45, 0.3) !important;
+}
+
+.btn-kuwy-primary:active {
+  transform: translateY(0);
+}
+
+/* Circular Cloud Buttons */
+.btn-kuwy-circle {
+  width: 46px;
+  height: 46px;
+  border-radius: 50% !important;
+  background-color: #e5322d;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  border: none;
+  transition: all 0.15s ease;
+  box-shadow: 0 4px 12px rgba(229, 50, 45, 0.25);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn-kuwy-circle:hover {
+  background-color: #cb2622;
+  color: #ffffff;
+  transform: scale(1.05);
+}
+
+/* Document Thumbnail Card (Screenshot 3 Replication) */
+.kuwy-doc-card {
+  width: 175px;
+  height: 235px;
+  background: #ffffff;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 12px;
+  position: relative;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kuwy-doc-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+.kuwy-doc-card-badge-word {
+  width: 82px;
+  height: 96px;
+  background: #f1f5f9;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.kuwy-word-tag {
+  background-color: #1e40af;
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 3px;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+
+.kuwy-word-icon {
+  color: #2563eb;
+  font-size: 2.3rem;
+  line-height: 1;
+}
+
+.kuwy-doc-card-badge-pdf {
+  width: 82px;
+  height: 96px;
+  background: #fef2f2;
+  border: 1.5px solid #fecaca;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.kuwy-pdf-tag {
+  background-color: #e5322d;
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 3px;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+
+/* Floating Action Button (Add More Files) */
+.kuwy-fab-add {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 10;
+}
+
+.kuwy-fab-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background-color: #e5322d;
+  color: #ffffff;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(229, 50, 45, 0.4);
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+  position: relative;
+}
+
+.kuwy-fab-btn:hover {
+  background-color: #cb2622;
+  transform: scale(1.08);
+}
+
+.kuwy-fab-count-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  background: #000000;
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kuwy-fab-label {
+  background: #ffffff;
+  color: #475569;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+/* Rotating Sleek Arc Spinner (Screenshot 4) */
+.kuwy-spinner-arc {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 6px solid #e2e8f0;
+  border-top-color: #e5322d;
+  animation: kuwySpin 0.9s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
+  margin: 0 auto;
+}
+
+@keyframes kuwySpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Next Steps Recommendation Grid (Screenshot 5) */
+.kuwy-continue-card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 20px 24px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+}
+
+.kuwy-continue-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: #1e293b;
+  font-weight: 600;
+  font-size: 0.88rem;
+  transition: all 0.15s ease;
+  border: 1px solid transparent;
+}
+
+.kuwy-continue-item:hover {
+  background-color: #f8fafc;
+  border-color: #e2e8f0;
+  color: #e5322d;
+}
+
+/* Trust Card */
+.kuwy-trust-card {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 12px;
+  padding: 20px 24px;
+}
+

@@ -172,6 +172,10 @@ public class PdfJobService {
                     resultFile = new File(outputDir, "compressed_document.pdf");
                     processingEngine.compress(inputFiles.get(0), resultFile);
                 }
+                case WORD_TO_PDF -> {
+                    resultFile = new File(outputDir, "word_converted.pdf");
+                    processingEngine.wordToPdf(inputFiles.get(0), resultFile);
+                }
                 case IMAGES_TO_PDF -> {
                     resultFile = new File(outputDir, "images_converted.pdf");
                     processingEngine.imagesToPdf(inputFiles, resultFile);

@@ -90,6 +90,18 @@ export const PDF_TOOLS: PdfToolItem[] = [
 
   // Convert
   {
+    id: 'word-to-pdf',
+    title: 'WORD to PDF',
+    category: 'Convert',
+    description: 'Make DOC and DOCX files easy to read by converting them to high-fidelity PDF documents.',
+    icon: 'bi-file-earmark-word',
+    color: '#2563eb',
+    badge: 'Popular',
+    endpoint: '/convert/word-to-pdf',
+    multiple: false,
+    acceptedFormats: '.doc,.docx',
+  },
+  {
     id: 'images-to-pdf',
     title: 'Images to PDF',
     category: 'Convert',
@@ -209,7 +221,7 @@ export const PdfToolsHubPage: React.FC = () => {
               </span>
             </div>
             <h2 className="fw-bold text-white mb-2" style={{ letterSpacing: '-0.02em' }}>
-              PDF Utility Hub — Every PDF Tool You Need
+              Kuwy Tools — Every PDF Tool You Need
             </h2>
             <p className="text-slate-300 mb-0" style={{ maxWidth: '640px', fontSize: '0.96rem', lineHeight: '1.6' }}>
               Organize, convert, edit, compress, secure, and run optical character recognition on your PDF documents. Fully local, high-speed processing without external cloud data sharing.

@@ -18,6 +18,8 @@ export const App: React.FC = () => {
             <Route path="/" element={<UploadPage />} />
             <Route path="/pdf-tools" element={<PdfToolsHubPage />} />
             <Route path="/pdf-tools/:toolId" element={<PdfToolWorkspacePage />} />
+            <Route path="/word_to_pdf" element={<Navigate to="/pdf-tools/word-to-pdf" replace />} />
+            <Route path="/word-to-pdf" element={<Navigate to="/pdf-tools/word-to-pdf" replace />} />
             <Route path="/documents" element={<DocumentListPage />} />
             <Route path="/documents/:id" element={<DocumentResultPage />} />
             <Route path="/audit" element={<AuditPage />} />

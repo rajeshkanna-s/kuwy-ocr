@@ -8,6 +8,7 @@ public enum PdfToolType {
     EXTRACT_PAGES("Extract Pages", "Organize", "Extract chosen pages from a PDF and create a new document."),
     COMPRESS("Compress PDF", "Optimize", "Reduce PDF file size while maintaining optimal visual document quality."),
     OCR("OCR PDF", "Optimize", "Convert scanned or image-based PDFs into searchable, selectable text."),
+    WORD_TO_PDF("Word to PDF", "Convert", "Convert Microsoft Word DOC and DOCX documents into clean PDF files."),
     IMAGES_TO_PDF("Images to PDF", "Convert", "Convert JPG, PNG, and WebP images into a single polished PDF document."),
     PDF_TO_IMAGES("PDF to Images", "Convert", "Extract PDF pages as high-resolution JPG or PNG images."),
     WATERMARK("Add Watermark", "Edit", "Stamp custom text watermarks diagonally across your PDF pages."),

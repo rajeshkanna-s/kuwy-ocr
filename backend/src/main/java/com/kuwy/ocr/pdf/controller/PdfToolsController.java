@@ -123,6 +123,15 @@ public class PdfToolsController {
        Module 3 — Convert to / from PDF
        ------------------------------------------------------------- */
 
+    @PostMapping(value = "/convert/word-to-pdf", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Convert Word documents (DOC, DOCX) to PDF")
+    public ResponseEntity<PdfJobResponse> wordToPdf(
+            @RequestParam("file") MultipartFile file,
+            HttpServletRequest request) {
+        PdfJobResponse res = jobService.submitJob(PdfToolType.WORD_TO_PDF, List.of(file), null, resolveSource(request));
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
+    }
+
     @PostMapping(value = "/convert/images-to-pdf", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Convert JPG, PNG, and WebP images into a single PDF")
     public ResponseEntity<PdfJobResponse> imagesToPdf(

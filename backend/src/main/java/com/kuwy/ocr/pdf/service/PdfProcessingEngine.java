@@ -18,6 +18,8 @@ import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.util.Matrix;
+import org.apache.poi.hwpf.HWPFDocument;
+import org.apache.poi.xwpf.usermodel.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -26,6 +28,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.*;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -370,6 +373,127 @@ public class PdfProcessingEngine {
             }
         }
         return pages;
+    }
+
+    /**
+     * Convert Word document (.doc or .docx) to PDF using Apache POI and Apache PDFBox.
+     */
+    public void wordToPdf(File inputFile, File outputFile) throws IOException {
+        log.info("Converting Word document {} to PDF", inputFile.getName());
+        try (PDDocument pdf = new PDDocument()) {
+            PDType1Font fontNormal = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+
+            List<String> lines = new ArrayList<>();
+            String nameLower = inputFile.getName().toLowerCase();
+
+            if (nameLower.endsWith(".docx")) {
+                try (FileInputStream fis = new FileInputStream(inputFile);
+                     XWPFDocument docx = new XWPFDocument(fis)) {
+                    for (XWPFParagraph p : docx.getParagraphs()) {
+                        String text = p.getText();
+                        if (text != null && !text.isBlank()) {
+                            lines.add(text.trim());
+                        }
+                    }
+                    for (XWPFTable table : docx.getTables()) {
+                        for (XWPFTableRow row : table.getRows()) {
+                            StringBuilder rowText = new StringBuilder();
+                            for (XWPFTableCell cell : row.getTableCells()) {
+                                if (rowText.length() > 0) rowText.append(" | ");
+                                rowText.append(cell.getText().trim());
+                            }
+                            if (rowText.length() > 0) {
+                                lines.add(rowText.toString());
+                            }
+                        }
+                    }
+                }
+            } else if (nameLower.endsWith(".doc")) {
+                try (FileInputStream fis = new FileInputStream(inputFile);
+                     HWPFDocument doc = new HWPFDocument(fis);
+                     org.apache.poi.hwpf.extractor.WordExtractor extractor = new org.apache.poi.hwpf.extractor.WordExtractor(doc)) {
+                    for (String p : extractor.getParagraphText()) {
+                        if (p != null && !p.isBlank()) {
+                            lines.add(p.trim());
+                        }
+                    }
+                }
+            } else {
+                lines.addAll(Files.readAllLines(inputFile.toPath()));
+            }
+
+            if (lines.isEmpty()) {
+                lines.add("[Empty Word Document]");
+            }
+
+            float margin = 50f;
+            float yStart = 750f;
+            float leading = 16f;
+            float width = PDRectangle.A4.getWidth() - 2 * margin;
+
+            PDPage page = new PDPage(PDRectangle.A4);
+            pdf.addPage(page);
+            PDPageContentStream cs = new PDPageContentStream(pdf, page);
+            cs.beginText();
+            cs.setFont(fontNormal, 11);
+            cs.newLineAtOffset(margin, yStart);
+            float currentY = yStart;
+
+            for (String rawLine : lines) {
+                List<String> wrapped = wrapText(rawLine, fontNormal, 11, width);
+                for (String w : wrapped) {
+                    if (currentY <= margin + leading) {
+                        cs.endText();
+                        cs.close();
+
+                        page = new PDPage(PDRectangle.A4);
+                        pdf.addPage(page);
+                        cs = new PDPageContentStream(pdf, page);
+                        cs.beginText();
+                        cs.setFont(fontNormal, 11);
+                        cs.newLineAtOffset(margin, yStart);
+                        currentY = yStart;
+                    }
+                    cs.showText(cleanText(w));
+                    cs.newLineAtOffset(0, -leading);
+                    currentY -= leading;
+                }
+                currentY -= 6;
+                cs.newLineAtOffset(0, -6);
+            }
+
+            cs.endText();
+            cs.close();
+            pdf.save(outputFile);
+        }
+    }
+
+    private List<String> wrapText(String text, PDType1Font font, float fontSize, float maxWidth) throws IOException {
+        List<String> result = new ArrayList<>();
+        String[] words = text.split("\\s+");
+        StringBuilder current = new StringBuilder();
+
+        for (String word : words) {
+            String candidate = current.length() == 0 ? word : current + " " + word;
+            float textWidth = (font.getStringWidth(cleanText(candidate)) / 1000.0f) * fontSize;
+            if (textWidth > maxWidth && current.length() > 0) {
+                result.add(current.toString());
+                current = new StringBuilder(word);
+            } else {
+                current = new StringBuilder(candidate);
+            }
+        }
+        if (current.length() > 0) {
+            result.add(current.toString());
+        }
+        return result;
+    }
+
+    private String cleanText(String input) {
+        if (input == null) return "";
+        return input.replaceAll("[\\p{Cntrl}&&[^\r\n\t]]", " ")
+                    .replace("\t", "    ")
+                    .replaceAll("[^\\x00-\\x7F]", "?");
     }
 
     // Helper: Zip files into single archive

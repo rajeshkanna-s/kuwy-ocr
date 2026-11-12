@@ -129,7 +129,15 @@ export interface AuditLog {
 // PDF Utility Hub Types (iLovePDF Style Architecture)
 // ============================================================================
 
-export type PdfToolCategory = 'Organize' | 'Optimize' | 'Convert' | 'Edit' | 'Security';
+export type PdfToolCategory =
+  | 'Organize'
+  | 'Optimize'
+  | 'Convert'
+  | 'Convert to PDF'
+  | 'Convert from PDF'
+  | 'Edit'
+  | 'Security'
+  | 'Intelligence';
 
 export interface PdfToolItem {
   id: string;
