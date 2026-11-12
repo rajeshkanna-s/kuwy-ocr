@@ -1804,4 +1804,23 @@ body {
   line-height: 1.45 !important;
 }
 
+/* Ensure Navbar collapse is never hidden on desktop by Tailwind v4 .collapse { visibility: collapse } */
+.kuwy-navbar .navbar-collapse,
+.navbar-expand-lg .navbar-collapse {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  flex-basis: auto !important;
+}
+
+@media (max-width: 991.98px) {
+  .kuwy-navbar .navbar-collapse:not(.show) {
+    display: none !important;
+  }
+  .kuwy-navbar .navbar-collapse.show {
+    display: block !important;
+    visibility: visible !important;
+  }
+}
+
 

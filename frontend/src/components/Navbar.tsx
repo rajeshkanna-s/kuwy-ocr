@@ -10,6 +10,7 @@ export const Navbar: React.FC = () => {
   const [showConvertMenu, setShowConvertMenu] = useState(false);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(getStoredUser());
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const navRef = useRef<HTMLDivElement>(null);
 
   // Sync stored user
@@ -21,6 +22,7 @@ export const Navbar: React.FC = () => {
   useEffect(() => {
     setShowAllTools(false);
     setShowConvertMenu(false);
+    setMobileNavOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
@@ -28,6 +30,8 @@ export const Navbar: React.FC = () => {
       if (navRef.current && !navRef.current.contains(e.target as Node)) {
         setShowAllTools(false);
         setShowConvertMenu(false);
+        setUserDropdownOpen(false);
+        setMobileNavOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -37,6 +41,7 @@ export const Navbar: React.FC = () => {
   const handleToolClick = (path: string) => {
     setShowAllTools(false);
     setShowConvertMenu(false);
+    setMobileNavOpen(false);
     navigate(path);
   };
 
@@ -45,7 +50,7 @@ export const Navbar: React.FC = () => {
       <nav className="navbar navbar-expand-lg kuwy-navbar py-2 px-lg-4 px-3">
         <div className="container-fluid px-0">
           {/* Brand Logo: Kuwy Tools */}
-          <NavLink className="navbar-brand d-flex align-items-center text-decoration-none py-0 me-3 me-xl-4" to="/pdf-tools">
+          <NavLink className="navbar-brand d-flex align-items-center text-decoration-none py-0 me-3 me-xl-4" to="/">
             <span className="kuwy-brand-text d-flex align-items-center">
               <span className="text-dark">Kuwy</span>
               <span className="text-danger ms-1">Tools</span>
@@ -53,17 +58,29 @@ export const Navbar: React.FC = () => {
           </NavLink>
 
           <button
-            className="navbar-toggler border-0 p-1"
+            className="navbar-toggler border-0 p-1 d-lg-none"
             type="button"
-            data-bs-toggle="collapse"
-            data-bs-target="#navbarContent"
+            onClick={() => setMobileNavOpen(!mobileNavOpen)}
+            aria-label="Toggle navigation"
           >
             <i className="bi bi-list fs-3 text-dark"></i>
           </button>
 
-          <div className="collapse navbar-collapse" id="navbarContent">
-            {/* Main Menu Links (Screenshot 1 & 2 Exact Match) */}
+          <div className={`navbar-collapse ${mobileNavOpen ? 'show d-block' : 'd-none d-lg-flex'}`} id="navbarContent">
+            {/* Main Menu Links */}
             <ul className="navbar-nav me-auto mb-2 mb-lg-0 gap-1 align-items-center">
+              {/* Home Link */}
+              <li className="nav-item">
+                <NavLink
+                  className={({ isActive }) => `kuwy-nav-link d-inline-flex align-items-center gap-1.5 ${isActive ? 'active' : ''}`}
+                  to="/"
+                  end
+                >
+                  <i className="bi bi-house-door-fill text-danger"></i>
+                  <span>Home</span>
+                </NavLink>
+              </li>
+
               <li className="nav-item">
                 <NavLink
                   className={({ isActive }) => `kuwy-nav-link ${isActive ? 'active' : ''}`}
@@ -124,10 +141,10 @@ export const Navbar: React.FC = () => {
               {/* Developer & Business Suite Link */}
               <li className="nav-item">
                 <NavLink
-                  className={({ isActive }) => `kuwy-nav-link ${isActive ? 'active' : ''}`}
-                  to="/tools/dev-toolkit"
+                  className={({ isActive }) => `kuwy-nav-link d-inline-flex align-items-center gap-1 ${isActive ? 'active' : ''}`}
+                  to="/tools"
                 >
-                  <i className="bi bi-tools me-1 text-primary"></i>
+                  <i className="bi bi-tools text-primary"></i>
                   <span>Business & Dev Suite</span>
                 </NavLink>
               </li>
@@ -149,7 +166,7 @@ export const Navbar: React.FC = () => {
 
               {/* Business, Finance & Developer Toolkit Switcher Pill */}
               <NavLink
-                to="/tools/dev-toolkit"
+                to="/tools"
                 className={({ isActive }) =>
                   `btn btn-sm ${isActive ? 'btn-primary text-white' : 'btn-outline-primary'} d-inline-flex align-items-center gap-1 fw-bold px-3 py-1 rounded-pill`
                 }
