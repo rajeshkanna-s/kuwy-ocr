@@ -1362,7 +1362,7 @@ body {
   left: 50%;
   transform: translateX(-50%);
   width: 95vw;
-  max-width: 1220px;
+  max-width: 1120px;
   background: #ffffff;
   border: 1px solid #e5e7eb;
   border-radius: 16px;
@@ -1377,12 +1377,12 @@ body {
   top: 100%;
   left: 38%;
   transform: translateX(-50%);
-  width: 520px;
+  width: 440px;
   background: #ffffff;
   border: 1px solid #e5e7eb;
   border-radius: 14px;
   box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.15);
-  padding: 22px 24px;
+  padding: 20px 22px;
   z-index: 1051;
   animation: kuwyMenuFadeIn 0.15s ease-out;
 }

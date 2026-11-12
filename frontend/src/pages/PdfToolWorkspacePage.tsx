@@ -734,7 +734,7 @@ export const PdfToolWorkspacePage: React.FC = () => {
                   <div className="kuwy-continue-item" onClick={() => navigate('/pdf-tools/rotate')}>
                     <span className="d-flex align-items-center gap-2">
                       <i className="bi bi-arrow-repeat text-warning"></i>
-                      <span>Organize PDF pages</span>
+                      <span>Rotate PDF</span>
                     </span>
                     <i className="bi bi-chevron-right text-muted small"></i>
                   </div>
@@ -742,8 +742,8 @@ export const PdfToolWorkspacePage: React.FC = () => {
                 <div className="col-md-4 col-sm-6">
                   <div className="kuwy-continue-item" onClick={() => navigate('/pdf-tools/watermark')}>
                     <span className="d-flex align-items-center gap-2">
-                      <i className="bi bi-pencil text-secondary"></i>
-                      <span>Edit PDF</span>
+                      <i className="bi bi-badge-ad text-secondary"></i>
+                      <span>Add Watermark</span>
                     </span>
                     <i className="bi bi-chevron-right text-muted small"></i>
                   </div>

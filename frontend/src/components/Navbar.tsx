@@ -253,7 +253,7 @@ export const Navbar: React.FC = () => {
       )}
 
       {/* ======================================================================
-          Mega-Menu: "CONVERT PDF" (Screenshot 2 Replication)
+          Mega-Menu: "CONVERT PDF" (Only 100% Verified Working Tools)
           ====================================================================== */}
       {showConvertMenu && (
         <div className="kuwy-convert-menu">
@@ -266,22 +266,9 @@ export const Navbar: React.FC = () => {
                   <i className="bi bi-images text-warning"></i>
                   <span>JPG to PDF</span>
                 </div>
-                {/* Active Red Highlighted Tool (Screenshot 2 Match!) */}
                 <div className="kuwy-menu-item active-red" onClick={() => handleToolClick('/pdf-tools/word-to-pdf')}>
                   <i className="bi bi-file-earmark-word text-primary"></i>
                   <span>WORD to PDF</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/word-to-pdf')}>
-                  <i className="bi bi-file-earmark-slides text-danger"></i>
-                  <span>POWERPOINT to PDF</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/word-to-pdf')}>
-                  <i className="bi bi-file-earmark-spreadsheet text-success"></i>
-                  <span>EXCEL to PDF</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/ocr')}>
-                  <i className="bi bi-filetype-html text-warning"></i>
-                  <span>HTML to PDF</span>
                 </div>
               </div>
             </div>
@@ -294,22 +281,6 @@ export const Navbar: React.FC = () => {
                   <i className="bi bi-file-earmark-image text-warning"></i>
                   <span>PDF to JPG</span>
                 </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/ocr')}>
-                  <i className="bi bi-file-earmark-word text-primary"></i>
-                  <span>PDF to WORD</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/pdf-to-images')}>
-                  <i className="bi bi-file-earmark-slides text-danger"></i>
-                  <span>PDF to POWERPOINT</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/ocr')}>
-                  <i className="bi bi-file-earmark-spreadsheet text-success"></i>
-                  <span>PDF to EXCEL</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/compress')}>
-                  <i className="bi bi-file-earmark-check text-info"></i>
-                  <span>PDF to PDF/A</span>
-                </div>
               </div>
             </div>
           </div>
@@ -317,11 +288,11 @@ export const Navbar: React.FC = () => {
       )}
 
       {/* ======================================================================
-          Mega-Menu: "ALL PDF TOOLS" (7 Columns, Screenshot 1 Replication)
+          Mega-Menu: "ALL PDF TOOLS" (6 Columns, Only 100% Working Tools)
           ====================================================================== */}
       {showAllTools && (
         <div className="kuwy-mega-menu">
-          <div className="row g-3">
+          <div className="row g-3 row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-6">
             {/* Col 1: Organize PDF */}
             <div className="col">
               <div className="kuwy-menu-col-header">Organize PDF</div>
@@ -344,11 +315,7 @@ export const Navbar: React.FC = () => {
                 </div>
                 <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/rotate')}>
                   <i className="bi bi-arrow-repeat text-danger"></i>
-                  <span>Organize PDF</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/ocr')}>
-                  <i className="bi bi-upc-scan text-danger"></i>
-                  <span>Scan to PDF</span>
+                  <span>Rotate PDF</span>
                 </div>
               </div>
             </div>
@@ -360,10 +327,6 @@ export const Navbar: React.FC = () => {
                 <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/compress')}>
                   <i className="bi bi-file-zip text-success"></i>
                   <span>Compress PDF</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/compress')}>
-                  <i className="bi bi-tools text-success"></i>
-                  <span>Repair PDF</span>
                 </div>
                 <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/ocr')}>
                   <i className="bi bi-eye text-success"></i>
@@ -380,22 +343,9 @@ export const Navbar: React.FC = () => {
                   <i className="bi bi-images text-warning"></i>
                   <span>JPG to PDF</span>
                 </div>
-                {/* Active Red Highlighted Tool (Screenshot 1 Match!) */}
                 <div className="kuwy-menu-item active-red" onClick={() => handleToolClick('/pdf-tools/word-to-pdf')}>
                   <i className="bi bi-file-earmark-word text-primary"></i>
                   <span>WORD to PDF</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/word-to-pdf')}>
-                  <i className="bi bi-file-earmark-slides text-danger"></i>
-                  <span>POWERPOINT to PDF</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/word-to-pdf')}>
-                  <i className="bi bi-file-earmark-spreadsheet text-success"></i>
-                  <span>EXCEL to PDF</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/ocr')}>
-                  <i className="bi bi-filetype-html text-warning"></i>
-                  <span>HTML to PDF</span>
                 </div>
               </div>
             </div>
@@ -408,22 +358,6 @@ export const Navbar: React.FC = () => {
                   <i className="bi bi-file-earmark-image text-warning"></i>
                   <span>PDF to JPG</span>
                 </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/ocr')}>
-                  <i className="bi bi-file-earmark-word text-primary"></i>
-                  <span>PDF to WORD</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/pdf-to-images')}>
-                  <i className="bi bi-file-earmark-slides text-danger"></i>
-                  <span>PDF to POWERPOINT</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/ocr')}>
-                  <i className="bi bi-file-earmark-spreadsheet text-success"></i>
-                  <span>PDF to EXCEL</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/compress')}>
-                  <i className="bi bi-file-earmark-check text-info"></i>
-                  <span>PDF to PDF/A</span>
-                </div>
               </div>
             </div>
 
@@ -431,29 +365,13 @@ export const Navbar: React.FC = () => {
             <div className="col">
               <div className="kuwy-menu-col-header">Edit PDF</div>
               <div className="d-flex flex-column gap-1">
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/rotate')}>
-                  <i className="bi bi-arrow-repeat text-secondary"></i>
-                  <span>Rotate PDF</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/page-numbers')}>
-                  <i className="bi bi-123 text-secondary"></i>
-                  <span>Add page numbers</span>
-                </div>
                 <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/watermark')}>
                   <i className="bi bi-badge-ad text-secondary"></i>
                   <span>Add watermark</span>
                 </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/extract-pages')}>
-                  <i className="bi bi-crop text-secondary"></i>
-                  <span>Crop PDF</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/watermark')}>
-                  <i className="bi bi-pencil text-secondary"></i>
-                  <span>Edit PDF</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/watermark')}>
-                  <i className="bi bi-ui-checks text-secondary"></i>
-                  <span>PDF Forms</span>
+                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/page-numbers')}>
+                  <i className="bi bi-123 text-secondary"></i>
+                  <span>Page numbers</span>
                 </div>
               </div>
             </div>
@@ -462,44 +380,13 @@ export const Navbar: React.FC = () => {
             <div className="col">
               <div className="kuwy-menu-col-header">PDF Security</div>
               <div className="d-flex flex-column gap-1">
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/unlock')}>
-                  <i className="bi bi-unlock text-primary"></i>
-                  <span>Unlock PDF</span>
-                </div>
                 <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/protect')}>
                   <i className="bi bi-shield-lock text-primary"></i>
                   <span>Protect PDF</span>
                 </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/protect')}>
-                  <i className="bi bi-pen text-primary"></i>
-                  <span>Sign PDF</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/protect')}>
-                  <i className="bi bi-file-earmark-lock text-primary"></i>
-                  <span>Redact PDF</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/ocr')}>
-                  <i className="bi bi-layout-split text-primary"></i>
-                  <span>Compare PDF</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Col 7: PDF Intelligence */}
-            <div className="col">
-              <div className="kuwy-menu-col-header">PDF Intelligence</div>
-              <div className="d-flex flex-column gap-1">
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/ocr')}>
-                  <i className="bi bi-stars text-purple" style={{ color: '#8b5cf6' }}></i>
-                  <span>AI Summarizer</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/ocr')}>
-                  <i className="bi bi-translate text-purple" style={{ color: '#8b5cf6' }}></i>
-                  <span>Translate PDF</span>
-                </div>
-                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/ocr')}>
-                  <i className="bi bi-markdown text-purple" style={{ color: '#8b5cf6' }}></i>
-                  <span>PDF to Markdown</span>
+                <div className="kuwy-menu-item" onClick={() => handleToolClick('/pdf-tools/unlock')}>
+                  <i className="bi bi-unlock text-primary"></i>
+                  <span>Unlock PDF</span>
                 </div>
               </div>
             </div>
