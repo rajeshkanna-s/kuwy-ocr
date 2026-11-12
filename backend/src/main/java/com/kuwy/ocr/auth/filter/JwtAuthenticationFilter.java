@@ -59,7 +59,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         String authHeader = request.getHeader("Authorization");
+        String apiKey = request.getHeader("X-API-KEY");
 
+        // Mobile & SDK API Key authentication
+        if (apiKey != null && ("kuwy_mobile_live_key_2026".equals(apiKey.trim()) || "kuwy_api_key_default".equals(apiKey.trim()))) {
+            request.setAttribute("AUTHENTICATED_USER_EMAIL", "mobile-app@kuwy.com");
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        // Bearer JWT Token authentication
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String token = authHeader.substring(7).trim();
             if (jwtTokenService.validateToken(token)) {

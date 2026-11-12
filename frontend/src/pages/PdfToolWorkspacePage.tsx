@@ -940,26 +940,8 @@ export const PdfToolWorkspacePage: React.FC = () => {
               </div>
             </div>
 
-            {/* "Secure. Private. In your control" Trust Section (Screenshot 5 Match) */}
-            <div className="kuwy-trust-card text-start">
-              <div className="fw-bold text-dark mb-1" style={{ fontSize: '1rem' }}>
-                Secure. Private. In your control
-              </div>
-              <p className="text-secondary small mb-3" style={{ lineHeight: '1.5' }}>
-                For over a decade, Kuwy Tools has securely processed documents with no storage, no tracking, and complete privacy. Your files are always handled safely and automatically deleted after processing.
-              </p>
-              <div className="d-flex align-items-center gap-4 flex-wrap">
-                <span className="badge bg-white text-dark border px-2 py-1 small fw-bold">
-                  <i className="bi bi-shield-fill-check text-success me-1"></i> ISO 27001
-                </span>
-                <span className="badge bg-white text-dark border px-2 py-1 small fw-bold">
-                  <i className="bi bi-lock-fill text-primary me-1"></i> 256-BIT SSL ENCRYPTION
-                </span>
-                <span className="badge bg-white text-dark border px-2 py-1 small fw-bold">
-                  <i className="bi bi-file-earmark-pdf-fill text-danger me-1"></i> PDF ASSOCIATION MEMBER
-                </span>
-              </div>
-            </div>
+
+
           </div>
         </div>
       )}

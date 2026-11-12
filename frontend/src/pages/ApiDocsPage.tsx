@@ -2,12 +2,23 @@ import React, { useState, useEffect } from 'react';
 import { api, getStoredToken } from '../services/api';
 
 export const ApiDocsPage: React.FC = () => {
+  // Active Doc Tab
+  const [activeTab, setActiveTab] = useState<'mobile' | 'devconverters' | 'ocr' | 'pdfjobs' | 'auth'>('mobile');
+
+  // Mobile code snippet language selector
+  const [mobileLang, setMobileLang] = useState<'swift' | 'kotlin' | 'flutter' | 'reactnative' | 'curl'>('swift');
+
   // Live Token Generator State
   const [authEmail, setAuthEmail] = useState('demo@kuwy.com');
   const [authPassword, setAuthPassword] = useState('Password@123');
   const [liveToken, setLiveToken] = useState<string>(getStoredToken() || '');
   const [tokenLoading, setTokenLoading] = useState(false);
   const [tokenError, setTokenError] = useState<string | null>(null);
+
+  // Live Catalog Discovery Test
+  const [catalogData, setCatalogData] = useState<any>(null);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
 
   // Auto-fetch demo token if none stored
   useEffect(() => {
@@ -38,365 +49,382 @@ export const ApiDocsPage: React.FC = () => {
     }
   };
 
+  const fetchLiveCatalog = async () => {
+    setCatalogLoading(true);
+    setCatalogError(null);
+    try {
+      const res = await fetch('http://localhost:8085/api/v1/converters', {
+        headers: {
+          'X-API-KEY': 'kuwy_mobile_live_key_2026',
+        },
+      });
+      if (!res.ok) throw new Error(`HTTP error ${res.status}`);
+      const data = await res.json();
+      setCatalogData(data);
+    } catch (err: any) {
+      setCatalogError(err.message || 'Failed to fetch catalog.');
+    } finally {
+      setCatalogLoading(false);
+    }
+  };
+
   const activeToken = liveToken || '<YOUR_JWT_TOKEN>';
+  const mobileApiKey = 'kuwy_mobile_live_key_2026';
 
   return (
-    <div className="container-fluid px-lg-5 px-3 py-4" style={{ maxWidth: '1280px' }}>
+    <div className="container-fluid px-lg-5 px-3 py-4" style={{ maxWidth: '1360px' }}>
       {/* Page Title & Breadcrumb */}
       <div className="mb-4">
-        <div className="d-flex align-items-center gap-2 mb-2">
+        <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
           <span className="badge bg-danger text-white rounded-pill px-3 py-1 font-monospace" style={{ fontSize: '0.75rem' }}>
-            REST API v1.0 • JWT Secured
+            REST API v1.0 • Mobile & Cloud Ready
+          </span>
+          <span className="badge bg-dark text-white rounded-pill px-3 py-1 font-monospace" style={{ fontSize: '0.75rem' }}>
+            API Key Auth Supported: X-API-KEY
           </span>
           <span className="badge bg-light text-muted border rounded-pill px-3 py-1 font-monospace" style={{ fontSize: '0.75rem' }}>
             Base URL: http://localhost:8085
           </span>
         </div>
         <h1 className="fw-bolder text-dark mb-2" style={{ letterSpacing: '-0.02em', fontSize: '2.4rem' }}>
-          API Documentation & Integration Guide
+          API Documentation & Mobile Integration Hub
         </h1>
-        <p className="text-secondary" style={{ fontSize: '1.05rem', maxWidth: '820px', lineHeight: '1.6' }}>
-          Complete developer reference for authenticating with JWT Bearer tokens and invoking Document OCR, KYC
-          Extraction, and Kuwy Tools PDF manipulation endpoints.
+        <p className="text-secondary" style={{ fontSize: '1.05rem', maxWidth: '880px', lineHeight: '1.6' }}>
+          Complete developer reference for mobile and backend engineers. Includes direct synchronous streaming converter APIs for iOS, Android, and Flutter, OCR KYC document recognition, and developer data utilities.
         </p>
       </div>
 
-      {/* ======================================================================
-          SECTION 1: INTERACTIVE LIVE TOKEN GENERATOR & DEFAULT CREDENTIALS
-          ====================================================================== */}
-      <div className="card border-0 shadow-sm mb-5 p-4" style={{ borderRadius: '16px', background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)', color: '#ffffff' }}>
-        <div className="row align-items-center g-4">
-          <div className="col-lg-6">
-            <div className="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-2" style={{ background: 'rgba(239, 68, 68, 0.2)', border: '1px solid rgba(248, 113, 113, 0.3)' }}>
-              <i className="bi bi-key-fill text-danger"></i>
-              <span className="small fw-bold text-danger text-uppercase" style={{ fontSize: '0.74rem' }}>
-                JWT Authentication Required
-              </span>
-            </div>
-            <h3 className="fw-bold text-white mb-2">Generate Live Test Token</h3>
-            <p className="text-slate-300 small mb-3">
-              All protected APIs require an <code className="text-info bg-dark px-2 py-1 rounded">Authorization: Bearer &lt;token&gt;</code> header.
-              Use the pre-filled demo account or your own credentials below to generate a live JWT token.
-            </p>
+      {/* Navigation Tabs */}
+      <div className="d-flex gap-2 border-bottom mb-4 flex-wrap pb-2">
+        <button
+          className={`btn btn-sm rounded-pill px-3 py-2 fw-bold d-flex align-items-center gap-2 ${
+            activeTab === 'mobile' ? 'btn-danger shadow-sm text-white' : 'btn-outline-secondary'
+          }`}
+          onClick={() => setActiveTab('mobile')}
+        >
+          <i className="bi bi-phone-fill"></i>
+          <span>Mobile Converter APIs (Direct Stream)</span>
+          <span className="badge bg-white text-danger rounded-pill px-2">20 Tools</span>
+        </button>
 
-            <div className="p-3 rounded-3 mb-3" style={{ background: 'rgba(255, 255, 255, 0.06)', border: '1px solid rgba(255, 255, 255, 0.1)' }}>
-              <div className="row g-2 align-items-center">
-                <div className="col-sm-5">
-                  <label className="form-label text-slate-300 mb-1" style={{ fontSize: '0.75rem' }}>Email ID:</label>
-                  <input
-                    type="email"
-                    className="form-control form-control-sm bg-dark text-white border-secondary"
-                    value={authEmail}
-                    onChange={(e) => setAuthEmail(e.target.value)}
-                  />
-                </div>
-                <div className="col-sm-4">
-                  <label className="form-label text-slate-300 mb-1" style={{ fontSize: '0.75rem' }}>Password:</label>
-                  <input
-                    type="password"
-                    className="form-control form-control-sm bg-dark text-white border-secondary"
-                    value={authPassword}
-                    onChange={(e) => setAuthPassword(e.target.value)}
-                  />
-                </div>
-                <div className="col-sm-3 d-flex align-items-end pt-3">
+        <button
+          className={`btn btn-sm rounded-pill px-3 py-2 fw-bold d-flex align-items-center gap-2 ${
+            activeTab === 'devconverters' ? 'btn-danger shadow-sm text-white' : 'btn-outline-secondary'
+          }`}
+          onClick={() => setActiveTab('devconverters')}
+        >
+          <i className="bi bi-code-slash"></i>
+          <span>Data Converters (JSON, CSV, Base64, Hash)</span>
+          <span className="badge bg-white text-danger rounded-pill px-2">5 Tools</span>
+        </button>
+
+        <button
+          className={`btn btn-sm rounded-pill px-3 py-2 fw-bold d-flex align-items-center gap-2 ${
+            activeTab === 'ocr' ? 'btn-danger shadow-sm text-white' : 'btn-outline-secondary'
+          }`}
+          onClick={() => setActiveTab('ocr')}
+        >
+          <i className="bi bi-file-earmark-person"></i>
+          <span>Document OCR & KYC Extraction</span>
+        </button>
+
+        <button
+          className={`btn btn-sm rounded-pill px-3 py-2 fw-bold d-flex align-items-center gap-2 ${
+            activeTab === 'pdfjobs' ? 'btn-danger shadow-sm text-white' : 'btn-outline-secondary'
+          }`}
+          onClick={() => setActiveTab('pdfjobs')}
+        >
+          <i className="bi bi-stack"></i>
+          <span>Batch PDF Jobs (Async Processing)</span>
+        </button>
+
+        <button
+          className={`btn btn-sm rounded-pill px-3 py-2 fw-bold d-flex align-items-center gap-2 ${
+            activeTab === 'auth' ? 'btn-danger shadow-sm text-white' : 'btn-outline-secondary'
+          }`}
+          onClick={() => setActiveTab('auth')}
+        >
+          <i className="bi bi-key-fill"></i>
+          <span>Auth & Live Tokens</span>
+        </button>
+      </div>
+
+      {/* ======================================================================
+          TAB 1: MOBILE CONVERTER APIS (DIRECT STREAMING)
+          ====================================================================== */}
+      {activeTab === 'mobile' && (
+        <div>
+          {/* Quick Start Card for Mobile Developers */}
+          <div className="card border-0 shadow-sm mb-4 p-4" style={{ borderRadius: '16px', background: 'linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%)', color: '#ffffff' }}>
+            <div className="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+              <div>
+                <span className="badge bg-primary text-white rounded-pill px-3 py-1 mb-2 font-monospace text-uppercase" style={{ fontSize: '0.72rem' }}>
+                  Mobile Engineering Ready
+                </span>
+                <h3 className="fw-bold text-white mb-1">Direct File Streaming Architecture</h3>
+                <p className="text-slate-300 small mb-0" style={{ maxWidth: '800px' }}>
+                  No polling or async job lookups required. Send a single <code className="text-warning">multipart/form-data</code> HTTP POST and receive the converted file (PDF, JPG, or ZIP) directly in the HTTP response stream with <code className="text-info">Content-Disposition: attachment</code>.
+                </p>
+              </div>
+
+              <div className="bg-black bg-opacity-40 p-3 rounded-3 border border-secondary border-opacity-25 text-end">
+                <span className="small text-slate-400 d-block mb-1" style={{ fontSize: '0.75rem' }}>Authentication Header:</span>
+                <code className="text-success fw-bold font-monospace d-block" style={{ fontSize: '0.85rem' }}>
+                  X-API-KEY: {mobileApiKey}
+                </code>
+                <span className="text-slate-400 small" style={{ fontSize: '0.72rem' }}>or Bearer JWT Token</span>
+              </div>
+            </div>
+
+            {/* Mobile Language Selector Tabs */}
+            <div className="bg-black bg-opacity-50 p-3 rounded-3 border border-secondary border-opacity-30">
+              <div className="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                <div className="d-flex gap-2">
                   <button
-                    className="btn btn-sm btn-danger w-100 fw-bold"
-                    onClick={handleGenerateLiveToken}
-                    disabled={tokenLoading}
+                    className={`btn btn-xs px-3 py-1 rounded-pill fw-bold ${mobileLang === 'swift' ? 'btn-danger' : 'btn-outline-light'}`}
+                    style={{ fontSize: '0.75rem' }}
+                    onClick={() => setMobileLang('swift')}
                   >
-                    {tokenLoading ? 'Authenticating...' : 'Get Token'}
+                    <i className="bi bi-apple me-1"></i> Swift (iOS)
+                  </button>
+                  <button
+                    className={`btn btn-xs px-3 py-1 rounded-pill fw-bold ${mobileLang === 'kotlin' ? 'btn-danger' : 'btn-outline-light'}`}
+                    style={{ fontSize: '0.75rem' }}
+                    onClick={() => setMobileLang('kotlin')}
+                  >
+                    <i className="bi bi-android2 me-1"></i> Kotlin (Android)
+                  </button>
+                  <button
+                    className={`btn btn-xs px-3 py-1 rounded-pill fw-bold ${mobileLang === 'flutter' ? 'btn-danger' : 'btn-outline-light'}`}
+                    style={{ fontSize: '0.75rem' }}
+                    onClick={() => setMobileLang('flutter')}
+                  >
+                    <i className="bi bi-layers me-1"></i> Flutter / Dart
+                  </button>
+                  <button
+                    className={`btn btn-xs px-3 py-1 rounded-pill fw-bold ${mobileLang === 'reactnative' ? 'btn-danger' : 'btn-outline-light'}`}
+                    style={{ fontSize: '0.75rem' }}
+                    onClick={() => setMobileLang('reactnative')}
+                  >
+                    <i className="bi bi-code-square me-1"></i> React Native
+                  </button>
+                  <button
+                    className={`btn btn-xs px-3 py-1 rounded-pill fw-bold ${mobileLang === 'curl' ? 'btn-danger' : 'btn-outline-light'}`}
+                    style={{ fontSize: '0.75rem' }}
+                    onClick={() => setMobileLang('curl')}
+                  >
+                    <i className="bi bi-terminal me-1"></i> cURL
                   </button>
                 </div>
-              </div>
-              {tokenError && (
-                <div className="alert alert-danger py-1 px-2 small mt-2 mb-0" style={{ fontSize: '0.75rem' }}>
-                  {tokenError}
-                </div>
-              )}
-            </div>
 
-            <div className="d-flex gap-3 text-slate-400 small flex-wrap" style={{ fontSize: '0.78rem' }}>
-              <div><strong className="text-white">Default User:</strong> demo@kuwy.com / Password@123</div>
-              <div><strong className="text-white">Default Admin:</strong> admin@kuwy.com / Password@123</div>
-            </div>
-          </div>
-
-          <div className="col-lg-6">
-            <div className="p-3 rounded-3" style={{ background: 'rgba(0, 0, 0, 0.35)', border: '1px solid rgba(255, 255, 255, 0.12)' }}>
-              <div className="d-flex justify-content-between align-items-center mb-2">
-                <span className="small text-uppercase fw-bold text-slate-400" style={{ fontSize: '0.72rem', letterSpacing: '0.04em' }}>
-                  Active Bearer Token (Dynamic on this page)
-                </span>
                 <button
                   className="btn btn-xs btn-outline-light py-1 px-2 fw-semibold"
                   style={{ fontSize: '0.72rem' }}
-                  onClick={() => handleCopy('activeToken', activeToken)}
+                  onClick={() => {
+                    const code = getMobileCodeSnippet(mobileLang);
+                    handleCopy(`mobileSnippet_${mobileLang}`, code);
+                  }}
                 >
-                  <i className={`bi ${copiedId === 'activeToken' ? 'bi-check-lg text-success' : 'bi-clipboard'}`}></i>
-                  <span className="ms-1">{copiedId === 'activeToken' ? 'Copied!' : 'Copy Token'}</span>
+                  <i className={`bi ${copiedId === `mobileSnippet_${mobileLang}` ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
+                  {copiedId === `mobileSnippet_${mobileLang}` ? 'Copied Snippet!' : 'Copy Snippet'}
                 </button>
               </div>
 
-              <div
-                className="font-monospace text-info small p-2 rounded bg-black"
-                style={{ fontSize: '0.72rem', wordBreak: 'break-all', maxHeight: '110px', overflowY: 'auto' }}
-              >
-                {activeToken}
-              </div>
-              <div className="text-slate-400 small mt-2" style={{ fontSize: '0.72rem' }}>
-                <i className="bi bi-info-circle text-info me-1"></i>
-                All cURL commands below will automatically include this token in their <code>-H &quot;Authorization: Bearer ...&quot;</code> parameter.
-              </div>
+              {/* Code Snippet Display */}
+              <pre className="p-3 bg-black rounded-3 font-monospace small mb-0 text-white" style={{ fontSize: '0.76rem', maxHeight: '280px', overflowY: 'auto' }}>
+                {getMobileCodeSnippet(mobileLang)}
+              </pre>
             </div>
           </div>
+
+          {/* Catalog Discovery Live Inspector */}
+          <div className="card border-0 shadow-sm p-3 mb-4" style={{ borderRadius: '12px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <div className="d-flex align-items-center gap-2">
+                <span className="badge bg-success px-2 py-1 font-monospace fw-bold">GET</span>
+                <span className="fw-bold font-monospace text-dark">/api/v1/converters</span>
+                <span className="text-secondary small">— Dynamic JSON catalog of all converters, accepted formats & parameters</span>
+              </div>
+              <button
+                className="btn btn-sm btn-outline-primary fw-bold"
+                onClick={fetchLiveCatalog}
+                disabled={catalogLoading}
+              >
+                {catalogLoading ? 'Querying Backend...' : 'Test Catalog API Live'}
+              </button>
+            </div>
+
+            {catalogError && (
+              <div className="alert alert-danger py-1 px-3 small mt-2 mb-0" style={{ fontSize: '0.75rem' }}>
+                {catalogError}
+              </div>
+            )}
+
+            {catalogData && (
+              <div className="mt-3">
+                <div className="d-flex justify-content-between align-items-center mb-1">
+                  <span className="small fw-bold text-success" style={{ fontSize: '0.72rem' }}>
+                    <i className="bi bi-check-circle-fill me-1"></i> Live 200 OK Response ({catalogData.totalConverters} converters available)
+                  </span>
+                  <button
+                    className="btn btn-sm btn-link text-decoration-none p-0 text-muted"
+                    onClick={() => handleCopy('catalogData', JSON.stringify(catalogData, null, 2))}
+                  >
+                    <i className="bi bi-clipboard me-1"></i>
+                    {copiedId === 'catalogData' ? 'Copied' : 'Copy JSON'}
+                  </button>
+                </div>
+                <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.72rem', maxHeight: '200px', overflowY: 'auto' }}>
+                  {JSON.stringify(catalogData, null, 2)}
+                </pre>
+              </div>
+            )}
+          </div>
+
+          {/* Complete 20 Direct Converter Endpoints Directory */}
+          <h3 className="fw-bold text-dark mb-3 d-flex align-items-center gap-2">
+            <i className="bi bi-tools text-danger"></i>
+            <span>All Direct Converter Endpoints for Mobile Apps</span>
+          </h3>
+
+          <div className="row g-3">
+            {DIRECT_CONVERTERS.map((tool) => (
+              <div key={tool.id} className="col-lg-6">
+                <div className="card h-100 border-0 shadow-sm p-3" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                  <div className="d-flex justify-content-between align-items-start mb-2">
+                    <div className="d-flex align-items-center gap-2">
+                      <span className="badge bg-danger px-2 py-1 font-monospace fw-bold" style={{ fontSize: '0.7rem' }}>POST</span>
+                      <h5 className="fw-bold text-dark mb-0" style={{ fontSize: '0.98rem' }}>{tool.name}</h5>
+                    </div>
+                    <span className="badge bg-light text-muted border font-monospace small" style={{ fontSize: '0.68rem' }}>
+                      Streams: {tool.returns}
+                    </span>
+                  </div>
+
+                  <p className="text-secondary small mb-2" style={{ fontSize: '0.82rem' }}>
+                    {tool.desc}
+                  </p>
+
+                  <div className="p-2 rounded bg-light border mb-2 font-monospace" style={{ fontSize: '0.74rem' }}>
+                    <div className="text-dark fw-bold">{tool.endpoint}</div>
+                    <div className="text-muted small mt-1">
+                      <strong>Field:</strong> <code>{tool.field}</code> ({tool.accepts})
+                      {tool.params && <span className="ms-2">| <strong>Params:</strong> {tool.params}</span>}
+                    </div>
+                  </div>
+
+                  <div className="d-flex justify-content-between align-items-center mt-auto pt-2 border-top">
+                    <span className="text-muted small" style={{ fontSize: '0.7rem' }}>
+                      Auth: <code>X-API-KEY: {mobileApiKey}</code>
+                    </span>
+                    <button
+                      className="btn btn-xs btn-outline-danger fw-semibold py-1 px-2"
+                      style={{ fontSize: '0.72rem' }}
+                      onClick={() => handleCopy(tool.id, generateCurlForTool(tool, mobileApiKey))}
+                    >
+                      <i className={`bi ${copiedId === tool.id ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
+                      {copiedId === tool.id ? 'Copied cURL!' : 'Copy cURL'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* ======================================================================
-          SECTION 2: AUTHENTICATION API ENDPOINTS
+          TAB 2: DEVELOPER DATA CONVERTERS
           ====================================================================== */}
-      <div className="mb-5">
-        <h2 className="fw-bold text-dark mb-3 pb-2 border-bottom d-flex align-items-center gap-2">
-          <i className="bi bi-shield-lock-fill text-danger"></i>
-          <span>1. Authentication Endpoints</span>
-        </h2>
-
-        {/* 1.1 Sign Up */}
-        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-            <div className="d-flex align-items-center gap-2">
-              <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
-              <span className="fw-bold font-monospace text-dark">/api/v1/auth/signup</span>
-              <span className="text-muted small ms-2">— Register a new user</span>
-            </div>
-            <span className="badge bg-light text-muted border font-monospace small">Public Endpoint</span>
+      {activeTab === 'devconverters' && (
+        <div>
+          <div className="card border-0 shadow-sm mb-4 p-4" style={{ borderRadius: '16px', background: '#0f172a', color: '#ffffff' }}>
+            <span className="badge bg-info text-dark rounded-pill px-3 py-1 mb-2 font-monospace text-uppercase" style={{ fontSize: '0.72rem' }}>
+              JSON Payload APIs
+            </span>
+            <h3 className="fw-bold text-white mb-1">Developer Data & Encoding Utilities</h3>
+            <p className="text-slate-300 small mb-0" style={{ maxWidth: '800px' }}>
+              Synchronous JSON-in / JSON-out utilities for converting datasets, calculating cryptographic checksums, and encoding/decoding Base64 payloads directly within mobile apps.
+            </p>
           </div>
 
-          <div className="row g-3 mb-3">
-            <div className="col-lg-6">
-              <div className="d-flex justify-content-between align-items-center mb-1">
-                <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>Input JSON</span>
-                <button
-                  className="btn btn-sm btn-link text-decoration-none p-0 text-muted"
-                  onClick={() => handleCopy('signupInput', JSON.stringify({
-                    name: 'Rajesh Kannas',
-                    email: 'rajesh@example.com',
-                    mobile: '+91 9876543210',
-                    password: 'Password@123',
-                    confirmPassword: 'Password@123'
-                  }, null, 2))}
-                >
-                  <i className="bi bi-clipboard me-1"></i>
-                  {copiedId === 'signupInput' ? 'Copied' : 'Copy'}
-                </button>
-              </div>
-              <pre className="p-3 bg-light rounded-3 border font-monospace small mb-0" style={{ fontSize: '0.75rem' }}>
-{`{
-  "name": "Rajesh Kannas",
-  "email": "rajesh@example.com",
-  "mobile": "+91 9876543210",
-  "password": "Password@123",
-  "confirmPassword": "Password@123"
-}`}
-              </pre>
-            </div>
+          <div className="row g-4">
+            {DEV_CONVERTERS.map((dc) => (
+              <div key={dc.id} className="col-lg-6">
+                <div className="card h-100 border-0 shadow-sm p-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                  <div className="d-flex align-items-center justify-content-between mb-2">
+                    <div className="d-flex align-items-center gap-2">
+                      <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
+                      <span className="fw-bold font-monospace text-dark">{dc.endpoint}</span>
+                    </div>
+                  </div>
+                  <h5 className="fw-bold text-dark mb-1">{dc.name}</h5>
+                  <p className="text-secondary small mb-3">{dc.desc}</p>
 
-            <div className="col-lg-6">
-              <div className="d-flex justify-content-between align-items-center mb-1">
-                <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>Output JSON (201 Created)</span>
-                <button
-                  className="btn btn-sm btn-link text-decoration-none p-0 text-muted"
-                  onClick={() => handleCopy('signupOutput', JSON.stringify({
-                    token: 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9...',
-                    tokenType: 'Bearer',
-                    expiresInSeconds: 86400,
-                    user: {
-                      id: 3,
-                      name: 'Rajesh Kannas',
-                      email: 'rajesh@example.com',
-                      mobile: '+91 9876543210',
-                      role: 'ROLE_USER',
-                      isActive: true
-                    }
-                  }, null, 2))}
-                >
-                  <i className="bi bi-clipboard me-1"></i>
-                  {copiedId === 'signupOutput' ? 'Copied' : 'Copy'}
-                </button>
-              </div>
-              <pre className="p-3 bg-light rounded-3 border font-monospace small mb-0" style={{ fontSize: '0.75rem' }}>
-{`{
-  "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9...",
-  "tokenType": "Bearer",
-  "expiresInSeconds": 86400,
-  "user": {
-    "id": 3,
-    "name": "Rajesh Kannas",
-    "email": "rajesh@example.com",
-    "mobile": "+91 9876543210",
-    "role": "ROLE_USER",
-    "isActive": true
-  }
-}`}
-              </pre>
-            </div>
-          </div>
+                  <div className="row g-2 mb-3">
+                    <div className="col-12">
+                      <span className="small fw-bold text-muted text-uppercase d-block mb-1" style={{ fontSize: '0.7rem' }}>Sample Request Body</span>
+                      <pre className="p-2 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.74rem' }}>
+                        {dc.sampleReq}
+                      </pre>
+                    </div>
+                    <div className="col-12">
+                      <span className="small fw-bold text-muted text-uppercase d-block mb-1" style={{ fontSize: '0.7rem' }}>Sample Response Body</span>
+                      <pre className="p-2 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.74rem' }}>
+                        {dc.sampleRes}
+                      </pre>
+                    </div>
+                  </div>
 
-          <div>
-            <div className="d-flex justify-content-between align-items-center mb-1">
-              <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>Ready-to-Run cURL Command</span>
-              <button
-                className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
-                onClick={() => handleCopy('signupCurl', `curl -X POST "http://localhost:8085/api/v1/auth/signup" \\
-  -H "Content-Type: application/json" \\
-  -d '{"name":"Rajesh Kannas","email":"rajesh@example.com","mobile":"+91 9876543210","password":"Password@123","confirmPassword":"Password@123"}'`)}
-              >
-                <i className="bi bi-clipboard me-1"></i>
-                {copiedId === 'signupCurl' ? 'Copied cURL!' : 'Copy cURL'}
-              </button>
-            </div>
-            <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
-{`curl -X POST "http://localhost:8085/api/v1/auth/signup" \\
-  -H "Content-Type: application/json" \\
-  -d '{"name":"Rajesh Kannas","email":"rajesh@example.com","mobile":"+91 9876543210","password":"Password@123","confirmPassword":"Password@123"}'`}
-            </pre>
+                  <div className="d-flex justify-content-between align-items-center pt-2 border-top mt-auto">
+                    <span className="text-muted small" style={{ fontSize: '0.72rem' }}>Content-Type: application/json</span>
+                    <button
+                      className="btn btn-sm btn-outline-danger fw-bold"
+                      onClick={() => handleCopy(dc.id, dc.curl)}
+                    >
+                      <i className={`bi ${copiedId === dc.id ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
+                      {copiedId === dc.id ? 'Copied cURL!' : 'Copy cURL'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
-
-        {/* 1.2 Login */}
-        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-            <div className="d-flex align-items-center gap-2">
-              <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
-              <span className="fw-bold font-monospace text-dark">/api/v1/auth/login</span>
-              <span className="text-muted small ms-2">— Authenticate & obtain JWT Bearer token</span>
-            </div>
-            <span className="badge bg-light text-muted border font-monospace small">Public Endpoint</span>
-          </div>
-
-          <div className="row g-3 mb-3">
-            <div className="col-lg-6">
-              <div className="d-flex justify-content-between align-items-center mb-1">
-                <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>Input JSON</span>
-              </div>
-              <pre className="p-3 bg-light rounded-3 border font-monospace small mb-0" style={{ fontSize: '0.75rem' }}>
-{`{
-  "email": "demo@kuwy.com",
-  "password": "Password@123"
-}`}
-              </pre>
-            </div>
-
-            <div className="col-lg-6">
-              <div className="d-flex justify-content-between align-items-center mb-1">
-                <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>Output JSON (200 OK)</span>
-              </div>
-              <pre className="p-3 bg-light rounded-3 border font-monospace small mb-0" style={{ fontSize: '0.75rem' }}>
-{`{
-  "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9...",
-  "tokenType": "Bearer",
-  "expiresInSeconds": 86400,
-  "user": {
-    "id": 1,
-    "name": "Kuwy Demo User",
-    "email": "demo@kuwy.com",
-    "role": "ROLE_USER"
-  }
-}`}
-              </pre>
-            </div>
-          </div>
-
-          <div>
-            <div className="d-flex justify-content-between align-items-center mb-1">
-              <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
-              <button
-                className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
-                onClick={() => handleCopy('loginCurl', `curl -X POST "http://localhost:8085/api/v1/auth/login" \\
-  -H "Content-Type: application/json" \\
-  -d '{"email":"demo@kuwy.com","password":"Password@123"}'`)}
-              >
-                <i className="bi bi-clipboard me-1"></i>
-                {copiedId === 'loginCurl' ? 'Copied cURL!' : 'Copy cURL'}
-              </button>
-            </div>
-            <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
-{`curl -X POST "http://localhost:8085/api/v1/auth/login" \\
-  -H "Content-Type: application/json" \\
-  -d '{"email":"demo@kuwy.com","password":"Password@123"}'`}
-            </pre>
-          </div>
-        </div>
-
-        {/* 1.3 Profile /me */}
-        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-            <div className="d-flex align-items-center gap-2">
-              <span className="badge bg-primary px-2 py-1 font-monospace fw-bold">GET</span>
-              <span className="fw-bold font-monospace text-dark">/api/v1/auth/me</span>
-              <span className="text-muted small ms-2">— Get Authenticated User Details</span>
-            </div>
-            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token</span>
-          </div>
-
-          <div>
-            <div className="d-flex justify-content-between align-items-center mb-1">
-              <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
-              <button
-                className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
-                onClick={() => handleCopy('meCurl', `curl -X GET "http://localhost:8085/api/v1/auth/me" \\
-  -H "Authorization: Bearer ${activeToken}"`)}
-              >
-                <i className="bi bi-clipboard me-1"></i>
-                {copiedId === 'meCurl' ? 'Copied cURL!' : 'Copy cURL'}
-              </button>
-            </div>
-            <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
-{`curl -X GET "http://localhost:8085/api/v1/auth/me" \\
-  -H "Authorization: Bearer ${activeToken}"`}
-            </pre>
-          </div>
-        </div>
-      </div>
+      )}
 
       {/* ======================================================================
-          SECTION 3: DOCUMENT OCR & KYC EXTRACTION API
+          TAB 3: DOCUMENT OCR & KYC EXTRACTION
           ====================================================================== */}
-      <div className="mb-5">
-        <h2 className="fw-bold text-dark mb-3 pb-2 border-bottom d-flex align-items-center gap-2">
-          <i className="bi bi-file-earmark-person text-primary"></i>
-          <span>2. Document OCR & KYC Extraction API</span>
-        </h2>
-
-        {/* 2.1 Upload and Extract Document */}
-        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-            <div className="d-flex align-items-center gap-2">
-              <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
-              <span className="fw-bold font-monospace text-dark">/api/documents</span>
-              <span className="text-muted small ms-2">— Upload & Extract Identity Document</span>
+      {activeTab === 'ocr' && (
+        <div>
+          <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+            <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+              <div className="d-flex align-items-center gap-2">
+                <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
+                <span className="fw-bold font-monospace text-dark">/api/documents</span>
+                <span className="text-muted small ms-2">— Upload & Extract Identity Document</span>
+              </div>
+              <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token or X-API-KEY</span>
             </div>
-            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token</span>
-          </div>
 
-          <p className="small text-secondary mb-3">
-            Supports single or multi-page documents: <strong>AADHAR_CARD</strong>, <strong>PAN_CARD</strong>, <strong>RC_COPY</strong>, <strong>VOTER_ID</strong>, <strong>PASSPORT</strong>, <strong>LICENCE_COPY</strong>, <strong>INVOICE_BILL</strong>, <strong>DO_COPY</strong>, or <strong>OTHERS</strong>.
-          </p>
+            <p className="small text-secondary mb-3">
+              Supports single or multi-page documents: <strong>AADHAR_CARD</strong>, <strong>PAN_CARD</strong>, <strong>RC_COPY</strong>, <strong>VOTER_ID</strong>, <strong>PASSPORT</strong>, <strong>LICENCE_COPY</strong>, <strong>INVOICE_BILL</strong>, <strong>DO_COPY</strong>, or <strong>OTHERS</strong>.
+            </p>
 
-          <div className="row g-3 mb-3">
-            <div className="col-lg-6">
-              <span className="small fw-bold text-muted text-uppercase d-block mb-1" style={{ fontSize: '0.72rem' }}>Multipart Form Fields</span>
-              <pre className="p-3 bg-light rounded-3 border font-monospace small mb-0" style={{ fontSize: '0.75rem' }}>
+            <div className="row g-3 mb-3">
+              <div className="col-lg-6">
+                <span className="small fw-bold text-muted text-uppercase d-block mb-1" style={{ fontSize: '0.72rem' }}>Multipart Form Fields</span>
+                <pre className="p-3 bg-light rounded-3 border font-monospace small mb-0" style={{ fontSize: '0.75rem' }}>
 {`file: [Binary File: JPEG, PNG, PDF, DOCX]
 documentType: "AADHAR_CARD" (or PAN_CARD, RC_COPY, etc.)
 language: "eng" (or tam, hin)`}
-              </pre>
-            </div>
+                </pre>
+              </div>
 
-            <div className="col-lg-6">
-              <span className="small fw-bold text-muted text-uppercase d-block mb-1" style={{ fontSize: '0.72rem' }}>Output JSON (KYC Extracted Fields)</span>
-              <pre className="p-3 bg-light rounded-3 border font-monospace small mb-0" style={{ fontSize: '0.75rem' }}>
+              <div className="col-lg-6">
+                <span className="small fw-bold text-muted text-uppercase d-block mb-1" style={{ fontSize: '0.72rem' }}>Output JSON (KYC Extracted Fields)</span>
+                <pre className="p-3 bg-light rounded-3 border font-monospace small mb-0" style={{ fontSize: '0.75rem' }}>
 {`{
   "id": 142,
   "fileName": "sample_aadhaar.jpg",
@@ -410,395 +438,634 @@ language: "eng" (or tam, hin)`}
   },
   "status": "COMPLETED"
 }`}
-              </pre>
+                </pre>
+              </div>
             </div>
-          </div>
 
-          <div>
-            <div className="d-flex justify-content-between align-items-center mb-1">
-              <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
-              <button
-                className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
-                onClick={() => handleCopy('ocrCurl', `curl -X POST "http://localhost:8085/api/documents" \\
-  -H "Authorization: Bearer ${activeToken}" \\
+            <div>
+              <div className="d-flex justify-content-between align-items-center mb-1">
+                <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
+                <button
+                  className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
+                  onClick={() => handleCopy('ocrCurl', `curl -X POST "http://localhost:8085/api/documents" \\
+  -H "X-API-KEY: ${mobileApiKey}" \\
   -F "file=@/path/to/aadhaar_card.jpg" \\
   -F "documentType=AADHAR_CARD" \\
   -F "language=eng"`)}
-              >
-                <i className="bi bi-clipboard me-1"></i>
-                {copiedId === 'ocrCurl' ? 'Copied cURL!' : 'Copy cURL'}
-              </button>
-            </div>
-            <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
+                >
+                  <i className="bi bi-clipboard me-1"></i>
+                  {copiedId === 'ocrCurl' ? 'Copied cURL!' : 'Copy cURL'}
+                </button>
+              </div>
+              <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
 {`curl -X POST "http://localhost:8085/api/documents" \\
-  -H "Authorization: Bearer ${activeToken}" \\
+  -H "X-API-KEY: ${mobileApiKey}" \\
   -F "file=@/path/to/aadhaar_card.jpg" \\
   -F "documentType=AADHAR_CARD" \\
   -F "language=eng"`}
-            </pre>
+              </pre>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* ======================================================================
-          SECTION 4: KUWY TOOLS (PDF PROCESSING) APIS
+          TAB 4: BATCH PDF JOBS (ASYNC PROCESSING)
           ====================================================================== */}
-      <div className="mb-5">
-        <h2 className="fw-bold text-dark mb-3 pb-2 border-bottom d-flex align-items-center gap-2">
-          <i className="bi bi-file-earmark-pdf text-danger"></i>
-          <span>3. Kuwy Tools (PDF Processing Platform) APIs</span>
-        </h2>
+      {activeTab === 'pdfjobs' && (
+        <div>
+          <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+            <h5 className="fw-bold text-dark mb-2">Async PDF Processing Jobs Architecture</h5>
+            <p className="text-secondary small mb-3">
+              For large batches or background server tasks, you can submit an async job which returns a <code>jobId</code>, then poll for status and download the output.
+            </p>
 
-        {/* 3.1 Word to PDF */}
-        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-            <div className="d-flex align-items-center gap-2">
-              <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
-              <span className="fw-bold font-monospace text-dark">/api/v1/convert/word-to-pdf</span>
-              <span className="text-muted small ms-2">— Convert Word (DOC, DOCX) to PDF</span>
-            </div>
-            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token</span>
-          </div>
-
-          <div className="d-flex justify-content-between align-items-center mb-1">
-            <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
-            <button
-              className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
-              onClick={() => handleCopy('wordCurl', `curl -X POST "http://localhost:8085/api/v1/convert/word-to-pdf" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "file=@sample_word.docx"`)}
-            >
-              <i className="bi bi-clipboard me-1"></i>
-              {copiedId === 'wordCurl' ? 'Copied cURL!' : 'Copy cURL'}
-            </button>
-          </div>
-          <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
-{`curl -X POST "http://localhost:8085/api/v1/convert/word-to-pdf" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "file=@sample_word.docx"`}
-          </pre>
-        </div>
-
-        {/* 3.2 Merge PDF */}
-        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-            <div className="d-flex align-items-center gap-2">
-              <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
-              <span className="fw-bold font-monospace text-dark">/api/v1/organize/merge</span>
-              <span className="text-muted small ms-2">— Merge Multiple PDFs</span>
-            </div>
-            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token</span>
-          </div>
-
-          <div className="d-flex justify-content-between align-items-center mb-1">
-            <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
-            <button
-              className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
-              onClick={() => handleCopy('mergeCurl', `curl -X POST "http://localhost:8085/api/v1/organize/merge" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "files=@document1.pdf" \\
-  -F "files=@document2.pdf"`)}
-            >
-              <i className="bi bi-clipboard me-1"></i>
-              {copiedId === 'mergeCurl' ? 'Copied cURL!' : 'Copy cURL'}
-            </button>
-          </div>
-          <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
-{`curl -X POST "http://localhost:8085/api/v1/organize/merge" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "files=@document1.pdf" \\
-  -F "files=@document2.pdf"`}
-          </pre>
-        </div>
-
-        {/* 3.3 Compress PDF */}
-        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-            <div className="d-flex align-items-center gap-2">
-              <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
-              <span className="fw-bold font-monospace text-dark">/api/v1/optimize/compress</span>
-              <span className="text-muted small ms-2">— Compress PDF</span>
-            </div>
-            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token</span>
-          </div>
-
-          <div className="d-flex justify-content-between align-items-center mb-1">
-            <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
-            <button
-              className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
-              onClick={() => handleCopy('compressCurl', `curl -X POST "http://localhost:8085/api/v1/optimize/compress" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "file=@large_document.pdf"`)}
-            >
-              <i className="bi bi-clipboard me-1"></i>
-              {copiedId === 'compressCurl' ? 'Copied cURL!' : 'Copy cURL'}
-            </button>
-          </div>
-          <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
-{`curl -X POST "http://localhost:8085/api/v1/optimize/compress" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "file=@large_document.pdf"`}
-          </pre>
-        </div>
-
-        {/* 3.4 Watermark PDF */}
-        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-            <div className="d-flex align-items-center gap-2">
-              <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
-              <span className="fw-bold font-monospace text-dark">/api/v1/edit/watermark</span>
-              <span className="text-muted small ms-2">— Add Diagonal Text Watermark</span>
-            </div>
-            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token</span>
-          </div>
-
-          <div className="d-flex justify-content-between align-items-center mb-1">
-            <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
-            <button
-              className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
-              onClick={() => handleCopy('watermarkCurl', `curl -X POST "http://localhost:8085/api/v1/edit/watermark" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "file=@document.pdf" \\
-  -F "text=CONFIDENTIAL" \\
-  -F "opacity=0.35" \\
-  -F "fontSize=48"`)}
-            >
-              <i className="bi bi-clipboard me-1"></i>
-              {copiedId === 'watermarkCurl' ? 'Copied cURL!' : 'Copy cURL'}
-            </button>
-          </div>
-          <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
-{`curl -X POST "http://localhost:8085/api/v1/edit/watermark" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "file=@document.pdf" \\
-  -F "text=CONFIDENTIAL" \\
-  -F "opacity=0.35" \\
-  -F "fontSize=48"`}
-          </pre>
-        </div>
-
-        {/* 3.5 Edit PDF */}
-        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-            <div className="d-flex align-items-center gap-2">
-              <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
-              <span className="fw-bold font-monospace text-dark">/api/v1/edit/edit-pdf</span>
-              <span className="text-muted small ms-2">— Add Text, Annotations & Signatures</span>
-            </div>
-            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token</span>
-          </div>
-
-          <div className="d-flex justify-content-between align-items-center mb-1">
-            <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
-            <button
-              className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
-              onClick={() => handleCopy('editPdfCurl', `curl -X POST "http://localhost:8085/api/v1/edit/edit-pdf?text=APPROVED&x=50&y=720&fontSize=16&color=%230055ff" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "file=@document.pdf"`)}
-            >
-              <i className="bi bi-clipboard me-1"></i>
-              {copiedId === 'editPdfCurl' ? 'Copied cURL!' : 'Copy cURL'}
-            </button>
-          </div>
-          <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
-{`curl -X POST "http://localhost:8085/api/v1/edit/edit-pdf?text=APPROVED&x=50&y=720&fontSize=16&color=%230055ff" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "file=@document.pdf"`}
-          </pre>
-        </div>
-
-        {/* 3.6 Crop PDF */}
-        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-            <div className="d-flex align-items-center gap-2">
-              <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
-              <span className="fw-bold font-monospace text-dark">/api/v1/edit/crop</span>
-              <span className="text-muted small ms-2">— Crop Margins and Resize Pages</span>
-            </div>
-            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token</span>
-          </div>
-
-          <div className="d-flex justify-content-between align-items-center mb-1">
-            <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
-            <button
-              className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
-              onClick={() => handleCopy('cropCurl', `curl -X POST "http://localhost:8085/api/v1/edit/crop?top=20&bottom=20&left=20&right=20" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "file=@document.pdf"`)}
-            >
-              <i className="bi bi-clipboard me-1"></i>
-              {copiedId === 'cropCurl' ? 'Copied cURL!' : 'Copy cURL'}
-            </button>
-          </div>
-          <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
-{`curl -X POST "http://localhost:8085/api/v1/edit/crop?top=20&bottom=20&left=20&right=20" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "file=@document.pdf"`}
-          </pre>
-        </div>
-
-        {/* 3.7 Compress Image */}
-        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-            <div className="d-flex align-items-center gap-2">
-              <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
-              <span className="fw-bold font-monospace text-dark">/api/v1/optimize/compress-image</span>
-              <span className="text-muted small ms-2">— Compress JPG, PNG, and WebP Images</span>
-            </div>
-            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token</span>
-          </div>
-
-          <div className="d-flex justify-content-between align-items-center mb-1">
-            <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
-            <button
-              className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
-              onClick={() => handleCopy('compImgCurl', `curl -X POST "http://localhost:8085/api/v1/optimize/compress-image?quality=0.7" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "files=@photo.jpg"`)}
-            >
-              <i className="bi bi-clipboard me-1"></i>
-              {copiedId === 'compImgCurl' ? 'Copied cURL!' : 'Copy cURL'}
-            </button>
-          </div>
-          <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
-{`curl -X POST "http://localhost:8085/api/v1/optimize/compress-image?quality=0.7" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "files=@photo.jpg"`}
-          </pre>
-        </div>
-
-        {/* 3.8 Image to Text */}
-        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-            <div className="d-flex align-items-center gap-2">
-              <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
-              <span className="fw-bold font-monospace text-dark">/api/v1/optimize/image-to-text</span>
-              <span className="text-muted small ms-2">— OCR Image to Plain Text</span>
-            </div>
-            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token</span>
-          </div>
-
-          <div className="d-flex justify-content-between align-items-center mb-1">
-            <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
-            <button
-              className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
-              onClick={() => handleCopy('imgTxtCurl', `curl -X POST "http://localhost:8085/api/v1/optimize/image-to-text?language=eng" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "file=@receipt.png"`)}
-            >
-              <i className="bi bi-clipboard me-1"></i>
-              {copiedId === 'imgTxtCurl' ? 'Copied cURL!' : 'Copy cURL'}
-            </button>
-          </div>
-          <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
-{`curl -X POST "http://localhost:8085/api/v1/optimize/image-to-text?language=eng" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "file=@receipt.png"`}
-          </pre>
-        </div>
-
-        {/* 3.9 Organize PDF */}
-        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-            <div className="d-flex align-items-center gap-2">
-              <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
-              <span className="fw-bold font-monospace text-dark">/api/v1/organize/organize-pdf</span>
-              <span className="text-muted small ms-2">— Reorder, Sequence & Rotate Pages</span>
-            </div>
-            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token</span>
-          </div>
-
-          <div className="d-flex justify-content-between align-items-center mb-1">
-            <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
-            <button
-              className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
-              onClick={() => handleCopy('orgCurl', `curl -X POST "http://localhost:8085/api/v1/organize/organize-pdf?pageOrder=2,1" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "file=@document.pdf"`)}
-            >
-              <i className="bi bi-clipboard me-1"></i>
-              {copiedId === 'orgCurl' ? 'Copied cURL!' : 'Copy cURL'}
-            </button>
-          </div>
-          <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
-{`curl -X POST "http://localhost:8085/api/v1/organize/organize-pdf?pageOrder=2,1" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "file=@document.pdf"`}
-          </pre>
-        </div>
-
-        {/* 3.10 HTML to PDF */}
-        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-            <div className="d-flex align-items-center gap-2">
-              <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
-              <span className="fw-bold font-monospace text-dark">/api/v1/convert/html-to-pdf</span>
-              <span className="text-muted small ms-2">— Convert HTML Document or Snippet to PDF</span>
-            </div>
-            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace small">Requires Bearer Token</span>
-          </div>
-
-          <div className="d-flex justify-content-between align-items-center mb-1">
-            <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>cURL Command</span>
-            <button
-              className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
-              onClick={() => handleCopy('htmlCurl', `curl -X POST "http://localhost:8085/api/v1/convert/html-to-pdf" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "file=@document.html"`)}
-            >
-              <i className="bi bi-clipboard me-1"></i>
-              {copiedId === 'htmlCurl' ? 'Copied cURL!' : 'Copy cURL'}
-            </button>
-          </div>
-          <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
-{`curl -X POST "http://localhost:8085/api/v1/convert/html-to-pdf" \\
-  -H "Authorization: Bearer ${activeToken}" \\
-  -F "file=@document.html"`}
-          </pre>
-        </div>
-
-        {/* 3.5 Check Status & Download Result */}
-        <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <h5 className="fw-bold text-dark mb-3">Checking Status & Downloading Processed Output</h5>
-
-          <div className="mb-3">
-            <div className="d-flex justify-content-between align-items-center mb-1">
-              <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>1. Check Job Status</span>
-              <button
-                className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
-                onClick={() => handleCopy('statusCurl', `curl -X GET "http://localhost:8085/api/v1/jobs/{jobId}" \\
-  -H "Authorization: Bearer ${activeToken}"`)}
-              >
-                <i className="bi bi-clipboard me-1"></i>
-                {copiedId === 'statusCurl' ? 'Copied' : 'Copy'}
-              </button>
-            </div>
-            <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
+            <div className="row g-3">
+              <div className="col-lg-6">
+                <div className="d-flex justify-content-between align-items-center mb-1">
+                  <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>1. Check Job Status</span>
+                  <button
+                    className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
+                    onClick={() => handleCopy('statusCurl', `curl -X GET "http://localhost:8085/api/v1/jobs/{jobId}" \\
+  -H "X-API-KEY: ${mobileApiKey}"`)}
+                  >
+                    <i className="bi bi-clipboard me-1"></i>
+                    {copiedId === 'statusCurl' ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+                <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
 {`curl -X GET "http://localhost:8085/api/v1/jobs/{jobId}" \\
-  -H "Authorization: Bearer ${activeToken}"`}
-            </pre>
-          </div>
+  -H "X-API-KEY: ${mobileApiKey}"`}
+                </pre>
+              </div>
 
-          <div>
-            <div className="d-flex justify-content-between align-items-center mb-1">
-              <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>2. Download Output File</span>
-              <button
-                className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
-                onClick={() => handleCopy('downloadCurl', `curl -O -J -X GET "http://localhost:8085/api/v1/jobs/{jobId}/download" \\
-  -H "Authorization: Bearer ${activeToken}"`)}
-              >
-                <i className="bi bi-clipboard me-1"></i>
-                {copiedId === 'downloadCurl' ? 'Copied' : 'Copy'}
-              </button>
-            </div>
-            <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
+              <div className="col-lg-6">
+                <div className="d-flex justify-content-between align-items-center mb-1">
+                  <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>2. Download Output File</span>
+                  <button
+                    className="btn btn-sm btn-link text-decoration-none p-0 text-danger fw-bold"
+                    onClick={() => handleCopy('downloadCurl', `curl -O -J -X GET "http://localhost:8085/api/v1/jobs/{jobId}/download" \\
+  -H "X-API-KEY: ${mobileApiKey}"`)}
+                  >
+                    <i className="bi bi-clipboard me-1"></i>
+                    {copiedId === 'downloadCurl' ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+                <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
 {`curl -O -J -X GET "http://localhost:8085/api/v1/jobs/{jobId}/download" \\
-  -H "Authorization: Bearer ${activeToken}"`}
-            </pre>
+  -H "X-API-KEY: ${mobileApiKey}"`}
+                </pre>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
+      )}
+
+      {/* ======================================================================
+          TAB 5: AUTHENTICATION & LIVE TOKENS
+          ====================================================================== */}
+      {activeTab === 'auth' && (
+        <div>
+          <div className="card border-0 shadow-sm mb-4 p-4" style={{ borderRadius: '16px', background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)', color: '#ffffff' }}>
+            <div className="row align-items-center g-4">
+              <div className="col-lg-6">
+                <div className="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-2" style={{ background: 'rgba(239, 68, 68, 0.2)', border: '1px solid rgba(248, 113, 113, 0.3)' }}>
+                  <i className="bi bi-key-fill text-danger"></i>
+                  <span className="small fw-bold text-danger text-uppercase" style={{ fontSize: '0.74rem' }}>
+                    Dual Authentication Supported
+                  </span>
+                </div>
+                <h3 className="fw-bold text-white mb-2">Generate Live Test Token</h3>
+                <p className="text-slate-300 small mb-3">
+                  Mobile applications can authenticate either via a static API Key in <code className="text-info bg-dark px-2 py-1 rounded">X-API-KEY: {mobileApiKey}</code> or by generating a JWT bearer token via credentials.
+                </p>
+
+                <div className="p-3 rounded-3 mb-3" style={{ background: 'rgba(255, 255, 255, 0.06)', border: '1px solid rgba(255, 255, 255, 0.1)' }}>
+                  <div className="row g-2 align-items-center">
+                    <div className="col-sm-5">
+                      <label className="form-label text-slate-300 mb-1" style={{ fontSize: '0.75rem' }}>Email ID:</label>
+                      <input
+                        type="email"
+                        className="form-control form-control-sm bg-dark text-white border-secondary"
+                        value={authEmail}
+                        onChange={(e) => setAuthEmail(e.target.value)}
+                      />
+                    </div>
+                    <div className="col-sm-4">
+                      <label className="form-label text-slate-300 mb-1" style={{ fontSize: '0.75rem' }}>Password:</label>
+                      <input
+                        type="password"
+                        className="form-control form-control-sm bg-dark text-white border-secondary"
+                        value={authPassword}
+                        onChange={(e) => setAuthPassword(e.target.value)}
+                      />
+                    </div>
+                    <div className="col-sm-3 d-flex align-items-end pt-3">
+                      <button
+                        className="btn btn-sm btn-danger w-100 fw-bold"
+                        onClick={handleGenerateLiveToken}
+                        disabled={tokenLoading}
+                      >
+                        {tokenLoading ? 'Authenticating...' : 'Get Token'}
+                      </button>
+                    </div>
+                  </div>
+                  {tokenError && (
+                    <div className="alert alert-danger py-1 px-2 small mt-2 mb-0" style={{ fontSize: '0.75rem' }}>
+                      {tokenError}
+                    </div>
+                  )}
+                </div>
+
+                <div className="d-flex gap-3 text-slate-400 small flex-wrap" style={{ fontSize: '0.78rem' }}>
+                  <div><strong className="text-white">Default User:</strong> demo@kuwy.com / Password@123</div>
+                  <div><strong className="text-white">Default Admin:</strong> admin@kuwy.com / Password@123</div>
+                </div>
+              </div>
+
+              <div className="col-lg-6">
+                <div className="p-3 rounded-3" style={{ background: 'rgba(0, 0, 0, 0.35)', border: '1px solid rgba(255, 255, 255, 0.12)' }}>
+                  <div className="d-flex justify-content-between align-items-center mb-2">
+                    <span className="small text-uppercase fw-bold text-slate-400" style={{ fontSize: '0.72rem', letterSpacing: '0.04em' }}>
+                      Active Bearer Token
+                    </span>
+                    <button
+                      className="btn btn-xs btn-outline-light py-1 px-2 fw-semibold"
+                      style={{ fontSize: '0.72rem' }}
+                      onClick={() => handleCopy('activeToken', activeToken)}
+                    >
+                      <i className={`bi ${copiedId === 'activeToken' ? 'bi-check-lg text-success' : 'bi-clipboard'}`}></i>
+                      <span className="ms-1">{copiedId === 'activeToken' ? 'Copied!' : 'Copy Token'}</span>
+                    </button>
+                  </div>
+
+                  <div
+                    className="font-monospace text-info small p-2 rounded bg-black"
+                    style={{ fontSize: '0.72rem', wordBreak: 'break-all', maxHeight: '110px', overflowY: 'auto' }}
+                  >
+                    {activeToken}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
 
+// ============================================================================
+// HELPER CODE SNIPPET GENERATOR FOR MOBILE
+// ============================================================================
+function getMobileCodeSnippet(lang: 'swift' | 'kotlin' | 'flutter' | 'reactnative' | 'curl'): string {
+  switch (lang) {
+    case 'swift':
+      return `// Swift 5.5+ (iOS 15+) using async/await & URLSession
+import Foundation
+
+class KuwyConverterClient {
+    static let shared = KuwyConverterClient()
+    private let baseURL = "http://localhost:8085"
+    private let apiKey = "kuwy_mobile_live_key_2026"
+
+    func convertWordToPDF(fileURL: URL) async throws -> URL {
+        let endpoint = URL(string: "\\(baseURL)/api/v1/convert/direct/word-to-pdf")!
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "POST"
+        request.setValue(apiKey, forHTTPHeaderField: "X-API-KEY")
+        
+        let boundary = UUID().uuidString
+        request.setValue("multipart/form-data; boundary=\\(boundary)", forHTTPHeaderField: "Content-Type")
+        
+        var body = Data()
+        body.append("--\\(boundary)\\r\\n".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\\"file\\"; filename=\\"\\(fileURL.lastPathComponent)\\"\\r\\n".data(using: .utf8)!)
+        body.append("Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document\\r\\n\\r\\n".data(using: .utf8)!)
+        body.append(try Data(contentsOf: fileURL))
+        body.append("\\r\\n--\\(boundary)--\\r\\n".data(using: .utf8)!)
+        
+        let (tempLocalURL, response) = try await URLSession.shared.download(for: request)
+        guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
+            throw URLError(.badServerResponse)
+        }
+        
+        let destURL = FileManager.default.temporaryDirectory.appendingPathComponent("converted.pdf")
+        try? FileManager.default.removeItem(at: destURL)
+        try FileManager.default.moveItem(at: tempLocalURL, to: destURL)
+        return destURL
+    }
+}`;
+
+    case 'kotlin':
+      return `// Android Kotlin using OkHttp 4+
+package com.kuwy.mobile
+
+import okhttp3.*
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.RequestBody.Companion.asRequestBody
+import java.io.File
+import java.io.IOException
+
+class KuwyConverterApi(private val client: OkHttpClient = OkHttpClient()) {
+    private val baseUrl = "http://10.0.2.2:8085" // Or server IP
+    private val apiKey = "kuwy_mobile_live_key_2026"
+
+    fun convertWordToPdf(inputFile: File, outputFile: File, callback: (Result<File>) -> Unit) {
+        val requestBody = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart(
+                "file",
+                inputFile.name,
+                inputFile.asRequestBody("application/octet-stream".toMediaTypeOrNull())
+            )
+            .build()
+
+        val request = Request.Builder()
+            .url("$baseUrl/api/v1/convert/direct/word-to-pdf")
+            .addHeader("X-API-KEY", apiKey)
+            .post(requestBody)
+            .build()
+
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                callback(Result.failure(e))
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                if (!response.isSuccessful) {
+                    callback(Result.failure(IOException("Server error: \${response.code}")))
+                    return
+                }
+                response.body?.byteStream()?.use { input ->
+                    outputFile.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                callback(Result.success(outputFile))
+            }
+        })
+    }
+}`;
+
+    case 'flutter':
+      return `// Flutter / Dart using Dio
+import 'dart:io';
+import 'package:dio/dio.dart';
+import 'package:path_provider/path_provider.dart';
+
+class KuwyConverterService {
+  final Dio _dio = Dio(BaseOptions(
+    baseUrl: 'http://10.0.2.2:8085', // Or your backend IP
+    headers: {
+      'X-API-KEY': 'kuwy_mobile_live_key_2026',
+    },
+  ));
+
+  /// Converts Word (.docx) to PDF and returns the local saved File
+  Future<File> convertWordToPdf(File docxFile) async {
+    final formData = FormData.fromMap({
+      'file': await MultipartFile.fromFile(
+        docxFile.path,
+        filename: docxFile.path.split('/').last,
+      ),
+    });
+
+    final tempDir = await getTemporaryDirectory();
+    final savePath = '\${tempDir.path}/converted_\${DateTime.now().millisecondsSinceEpoch}.pdf';
+
+    final response = await _dio.post(
+      '/api/v1/convert/direct/word-to-pdf',
+      data: formData,
+      options: Options(responseType: ResponseType.bytes),
+    );
+
+    final pdfFile = File(savePath);
+    await pdfFile.writeAsBytes(response.data);
+    return pdfFile;
+  }
+}`;
+
+    case 'reactnative':
+      return `// React Native / Expo with FileSystem
+import * as FileSystem from 'expo-file-system';
+
+const BASE_URL = 'http://localhost:8085';
+const API_KEY = 'kuwy_mobile_live_key_2026';
+
+export async function convertWordToPdf(localFileUri, outputFilename = 'converted.pdf') {
+  const uploadUrl = \`\${BASE_URL}/api/v1/convert/direct/word-to-pdf\`;
+  const downloadTarget = \`\${FileSystem.documentDirectory}\${outputFilename}\`;
+
+  const response = await FileSystem.uploadAsync(uploadUrl, localFileUri, {
+    fieldName: 'file',
+    httpMethod: 'POST',
+    uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+    headers: {
+      'X-API-KEY': API_KEY,
+    },
+  });
+
+  if (response.status === 200) {
+    return downloadTarget;
+  } else {
+    throw new Error(\`Conversion failed with status: \${response.status}\`);
+  }
+}`;
+
+    case 'curl':
+      return `# Test Word to PDF conversion directly from terminal
+curl -X POST "http://localhost:8085/api/v1/convert/direct/word-to-pdf" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "file=@sample.docx" \\
+  -o converted.pdf
+
+# Test Image to PDF conversion
+curl -X POST "http://localhost:8085/api/v1/convert/direct/image-to-pdf" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -F "files=@photo1.jpg" \\
+  -F "files=@photo2.png" \\
+  -o combined.pdf`;
+  }
+}
+
+function generateCurlForTool(tool: any, apiKey: string): string {
+  if (tool.field === 'files') {
+    return `curl -X POST "http://localhost:8085${tool.endpoint}" \\
+  -H "X-API-KEY: ${apiKey}" \\
+  -F "files=@sample1.jpg" \\
+  -F "files=@sample2.jpg" \\
+  -o output_converted`;
+  }
+  return `curl -X POST "http://localhost:8085${tool.endpoint}" \\
+  -H "X-API-KEY: ${apiKey}" \\
+  -F "file=@document.pdf" \\
+  -o output_converted`;
+}
+
+// ============================================================================
+// DIRECT CONVERTER ENDPOINTS DEFINITIONS
+// ============================================================================
+const DIRECT_CONVERTERS = [
+  {
+    id: 'word-to-pdf',
+    name: 'Word to PDF',
+    desc: 'Converts DOCX and DOC documents into high-fidelity searchable PDF files.',
+    endpoint: '/api/v1/convert/direct/word-to-pdf',
+    field: 'file',
+    accepts: '.docx, .doc',
+    returns: 'application/pdf',
+  },
+  {
+    id: 'image-to-pdf',
+    name: 'Image to PDF',
+    desc: 'Combines one or multiple JPG, PNG, and WebP images into a single formatted PDF document.',
+    endpoint: '/api/v1/convert/direct/image-to-pdf',
+    field: 'files',
+    accepts: '.jpg, .png, .webp',
+    returns: 'application/pdf',
+  },
+  {
+    id: 'pdf-to-images',
+    name: 'PDF to Images',
+    desc: 'Renders PDF pages into crisp JPEG images (or a ZIP archive for multi-page documents).',
+    endpoint: '/api/v1/convert/direct/pdf-to-images',
+    field: 'file',
+    accepts: '.pdf',
+    returns: 'image/jpeg or zip',
+  },
+  {
+    id: 'html-to-pdf',
+    name: 'HTML to PDF',
+    desc: 'Converts HTML code snippets or uploaded HTML documents directly into formatted PDF pages.',
+    endpoint: '/api/v1/convert/direct/html-to-pdf',
+    field: 'file (or param: html)',
+    accepts: '.html or text',
+    returns: 'application/pdf',
+  },
+  {
+    id: 'compress-pdf',
+    name: 'Compress PDF',
+    desc: 'Optimizes embedded raster images and compresses streams to reduce PDF file size.',
+    endpoint: '/api/v1/convert/direct/compress-pdf',
+    field: 'file',
+    accepts: '.pdf',
+    params: 'targetSizeKb (optional)',
+    returns: 'application/pdf',
+  },
+  {
+    id: 'compress-image',
+    name: 'Compress Image',
+    desc: 'Compresses JPG, PNG, and WebP images with adjustable quality or target file size.',
+    endpoint: '/api/v1/convert/direct/compress-image',
+    field: 'files',
+    accepts: '.jpg, .png, .webp',
+    params: 'quality (0.1 to 1.0)',
+    returns: 'image/jpeg or zip',
+  },
+  {
+    id: 'merge-pdf',
+    name: 'Merge PDF',
+    desc: 'Merges multiple separate PDF files into a single continuous unified document.',
+    endpoint: '/api/v1/convert/direct/merge',
+    field: 'files',
+    accepts: 'multiple .pdf',
+    returns: 'application/pdf',
+  },
+  {
+    id: 'split-pdf',
+    name: 'Split PDF',
+    desc: 'Splits a PDF by page ranges (e.g. 1-3, 4-5) or extracts single pages.',
+    endpoint: '/api/v1/convert/direct/split',
+    field: 'file',
+    accepts: '.pdf',
+    params: 'ranges="1-2,3-5"',
+    returns: 'application/pdf or zip',
+  },
+  {
+    id: 'crop-pdf',
+    name: 'Crop PDF',
+    desc: 'Trims margins and resizes bounding boxes on all or targeted PDF pages.',
+    endpoint: '/api/v1/convert/direct/crop',
+    field: 'file',
+    accepts: '.pdf',
+    params: 'top, bottom, left, right',
+    returns: 'application/pdf',
+  },
+  {
+    id: 'rotate-pdf',
+    name: 'Rotate PDF',
+    desc: 'Rotates PDF pages by 90, 180, or 270 degrees clockwise.',
+    endpoint: '/api/v1/convert/direct/rotate',
+    field: 'file',
+    accepts: '.pdf',
+    params: 'degrees=90',
+    returns: 'application/pdf',
+  },
+  {
+    id: 'delete-pages',
+    name: 'Delete PDF Pages',
+    desc: 'Removes specific pages from a PDF document by 1-based page numbers.',
+    endpoint: '/api/v1/convert/direct/delete-pages',
+    field: 'file',
+    accepts: '.pdf',
+    params: 'pages="2,4"',
+    returns: 'application/pdf',
+  },
+  {
+    id: 'extract-pages',
+    name: 'Extract PDF Pages',
+    desc: 'Pulls out specific pages to construct a new trimmed PDF document.',
+    endpoint: '/api/v1/convert/direct/extract-pages',
+    field: 'file',
+    accepts: '.pdf',
+    params: 'pages="1,3,5"',
+    returns: 'application/pdf',
+  },
+  {
+    id: 'organize-pdf',
+    name: 'Organize / Reorder PDF',
+    desc: 'Re-arranges page sequence order according to a specified sequence array.',
+    endpoint: '/api/v1/convert/direct/organize',
+    field: 'file',
+    accepts: '.pdf',
+    params: 'order="3,1,2"',
+    returns: 'application/pdf',
+  },
+  {
+    id: 'protect-pdf',
+    name: 'Protect PDF (Password)',
+    desc: 'Encrypts a PDF with standard AES user password protection.',
+    endpoint: '/api/v1/convert/direct/protect',
+    field: 'file',
+    accepts: '.pdf',
+    params: 'password="Secret123"',
+    returns: 'application/pdf',
+  },
+  {
+    id: 'unlock-pdf',
+    name: 'Unlock PDF',
+    desc: 'Removes password protection and security restrictions from an encrypted PDF.',
+    endpoint: '/api/v1/convert/direct/unlock',
+    field: 'file',
+    accepts: '.pdf',
+    params: 'password="Secret123"',
+    returns: 'application/pdf',
+  },
+  {
+    id: 'watermark-pdf',
+    name: 'Watermark PDF',
+    desc: 'Overlays a semi-transparent text watermark across every page of a PDF.',
+    endpoint: '/api/v1/convert/direct/watermark',
+    field: 'file',
+    accepts: '.pdf',
+    params: 'text="CONFIDENTIAL"',
+    returns: 'application/pdf',
+  },
+  {
+    id: 'page-numbers',
+    name: 'Add Page Numbers',
+    desc: 'Stamps dynamic page numbers (e.g. Page 1 of 5) at the bottom or top of each page.',
+    endpoint: '/api/v1/convert/direct/page-numbers',
+    field: 'file',
+    accepts: '.pdf',
+    params: 'position=bottom-right',
+    returns: 'application/pdf',
+  },
+  {
+    id: 'edit-pdf',
+    name: 'Edit PDF Annotations',
+    desc: 'Stamps text, notes, or annotations at specified x, y coordinate offsets.',
+    endpoint: '/api/v1/convert/direct/edit-pdf',
+    field: 'file',
+    accepts: '.pdf',
+    params: 'text, x, y, fontSize, color',
+    returns: 'application/pdf',
+  },
+  {
+    id: 'image-to-text',
+    name: 'Image to Text (OCR)',
+    desc: 'Optical character recognition extracting text from camera receipts, documents, or photos.',
+    endpoint: '/api/v1/convert/direct/image-to-text',
+    field: 'files',
+    accepts: '.jpg, .png',
+    params: 'language=eng',
+    returns: 'application/json or text',
+  },
+  {
+    id: 'scanned-pdf-ocr',
+    name: 'Scanned PDF OCR',
+    desc: 'Runs full-page OCR across every page in a scanned PDF to extract readable text.',
+    endpoint: '/api/v1/convert/direct/ocr',
+    field: 'file',
+    accepts: '.pdf',
+    params: 'language=eng',
+    returns: 'application/json or text',
+  },
+];
+
+// ============================================================================
+// DEVELOPER DATA CONVERTERS DEFINITIONS
+// ============================================================================
+const DEV_CONVERTERS = [
+  {
+    id: 'json-to-csv',
+    name: 'JSON to CSV Converter',
+    desc: 'Converts arrays of JSON objects into tabular comma-separated values (CSV) with automatic header detection.',
+    endpoint: '/api/v1/converters/json-to-csv',
+    sampleReq: `{\n  "json": "[{\\"id\\":1,\\"name\\":\\"Kuwy\\",\\"role\\":\\"Admin\\"},{\\"id\\":2,\\"name\\":\\"User\\",\\"role\\":\\"Member\\"}]"\n}`,
+    sampleRes: `{\n  "success": true,\n  "csv": "id,name,role\\n1,Kuwy,Admin\\n2,User,Member\\n",\n  "rows": 2\n}`,
+    curl: `curl -X POST "http://localhost:8085/api/v1/converters/json-to-csv" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Content-Type: application/json" \\
+  -d '{"json":"[{\\"id\\":1,\\"name\\":\\"Kuwy\\"},{\\"id\\":2,\\"name\\":\\"Mobile\\"}]"}'`,
+  },
+  {
+    id: 'csv-to-json',
+    name: 'CSV to JSON Converter',
+    desc: 'Parses tabular CSV strings into structured JSON object arrays.',
+    endpoint: '/api/v1/converters/csv-to-json',
+    sampleReq: `{\n  "csv": "id,name,city\\n101,John,Chennai\\n102,David,Bengaluru"\n}`,
+    sampleRes: `{\n  "success": true,\n  "count": 2,\n  "data": [\n    {"id": "101", "name": "John", "city": "Chennai"},\n    {"id": "102", "name": "David", "city": "Bengaluru"}\n  ]\n}`,
+    curl: `curl -X POST "http://localhost:8085/api/v1/converters/csv-to-json" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Content-Type: application/json" \\
+  -d '{"csv":"id,name\\n1,Kuwy\\n2,Mobile"}'`,
+  },
+  {
+    id: 'base64-encode',
+    name: 'Base64 Encoder',
+    desc: 'Encodes raw UTF-8 text strings into standard RFC 4648 Base64 strings.',
+    endpoint: '/api/v1/converters/base64-encode',
+    sampleReq: `{\n  "text": "Hello Kuwy Mobile Team!"\n}`,
+    sampleRes: `{\n  "success": true,\n  "encoded": "SGVsbG8gS3V3eSBNb2JpbGUgVGVhbSE="\n}`,
+    curl: `curl -X POST "http://localhost:8085/api/v1/converters/base64-encode" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Content-Type: application/json" \\
+  -d '{"text":"Hello Kuwy Mobile!"}'`,
+  },
+  {
+    id: 'base64-decode',
+    name: 'Base64 Decoder',
+    desc: 'Decodes Base64 encoded strings back into clean UTF-8 text.',
+    endpoint: '/api/v1/converters/base64-decode',
+    sampleReq: `{\n  "encoded": "SGVsbG8gS3V3eSBNb2JpbGUgVGVhbSE="\n}`,
+    sampleRes: `{\n  "success": true,\n  "decoded": "Hello Kuwy Mobile Team!"\n}`,
+    curl: `curl -X POST "http://localhost:8085/api/v1/converters/base64-decode" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Content-Type: application/json" \\
+  -d '{"encoded":"SGVsbG8gS3V3eSBNb2JpbGUh"}'`,
+  },
+  {
+    id: 'hash-generator',
+    name: 'Cryptographic Hash Generator',
+    desc: 'Computes SHA-256, SHA-512, MD5, or SHA-1 hashes for payload integrity verification.',
+    endpoint: '/api/v1/converters/hash',
+    sampleReq: `{\n  "text": "verify-me",\n  "algorithm": "SHA-256"\n}`,
+    sampleRes: `{\n  "success": true,\n  "hash": "86c4d74090f98ad12e1278d56cbb1927182b8614066f6eefd8343a427bb9ec7e",\n  "algorithm": "SHA-256"\n}`,
+    curl: `curl -X POST "http://localhost:8085/api/v1/converters/hash" \\
+  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Content-Type: application/json" \\
+  -d '{"text":"verify-me","algorithm":"SHA-256"}'`,
+  },
+];
