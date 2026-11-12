@@ -11,6 +11,7 @@ import {
   UTILITIES_TOOLS,
   DEV_TOOLKIT_TOOLS,
 } from './dashboardData';
+import './calculators/calculators.css';
 
 // ── Lazy-loaded Calculators ──
 const ProfitLossCalculator = React.lazy(() => import('./calculators/ProfitLossCalculator').then(m => ({ default: m.ProfitLossCalculator })));
@@ -270,7 +271,7 @@ export const KuwyToolsPortal: React.FC = () => {
                 <span className="text-sm">Loading tool...</span>
               </div>
             }>
-              <ToolComponent />
+              <ToolComponent onBack={() => handleSelectSection(sectionInfo?.sectionId || activeSection)} />
             </Suspense>
           </div>
         </div>
