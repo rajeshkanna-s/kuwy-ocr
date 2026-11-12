@@ -220,14 +220,6 @@ export const Navbar: React.FC = () => {
                   </NavLink>
                 </div>
               )}
-
-              <button
-                className="btn btn-sm text-muted p-1 ms-1 d-none d-md-inline"
-                title="Developer Documentation"
-                onClick={() => navigate('/api-docs')}
-              >
-                <i className="bi bi-grid-3x3-gap-fill fs-5"></i>
-              </button>
             </div>
           </div>
         </div>
