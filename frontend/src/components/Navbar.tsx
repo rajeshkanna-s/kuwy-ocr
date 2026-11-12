@@ -120,6 +120,17 @@ export const Navbar: React.FC = () => {
                   <i className={`bi bi-chevron-${showAllTools ? 'up' : 'down'} ms-1`} style={{ fontSize: '0.7rem' }}></i>
                 </button>
               </li>
+
+              {/* Developer & Business Suite Link */}
+              <li className="nav-item">
+                <NavLink
+                  className={({ isActive }) => `kuwy-nav-link ${isActive ? 'active' : ''}`}
+                  to="/tools/dev-toolkit"
+                >
+                  <i className="bi bi-tools me-1 text-primary"></i>
+                  <span>Business & Dev Suite</span>
+                </NavLink>
+              </li>
             </ul>
 
             {/* Right Side Utilities & User Actions */}
@@ -134,6 +145,18 @@ export const Navbar: React.FC = () => {
               >
                 <i className="bi bi-file-earmark-code"></i>
                 <span>API Docs</span>
+              </NavLink>
+
+              {/* Business, Finance & Developer Toolkit Switcher Pill */}
+              <NavLink
+                to="/tools/dev-toolkit"
+                className={({ isActive }) =>
+                  `btn btn-sm ${isActive ? 'btn-primary text-white' : 'btn-outline-primary'} d-inline-flex align-items-center gap-1 fw-bold px-3 py-1 rounded-pill`
+                }
+                style={{ fontSize: '0.78rem' }}
+              >
+                <i className="bi bi-cpu"></i>
+                <span>Dev & Business Suite</span>
               </NavLink>
 
               {/* Document OCR & KYC Switcher Pill */}

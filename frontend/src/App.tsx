@@ -12,6 +12,7 @@ import { ApiDocsPage } from './pages/ApiDocsPage';
 import { LoginPage } from './pages/LoginPage';
 import { SignUpPage } from './pages/SignUpPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { KuwyToolsPortal } from './tools/KuwyToolsPortal';
 
 export const App: React.FC = () => {
   return (
@@ -29,6 +30,11 @@ export const App: React.FC = () => {
             {/* Legacy & Short URL Redirects */}
             <Route path="/word_to_pdf" element={<Navigate to="/pdf-tools/word-to-pdf" replace />} />
             <Route path="/word-to-pdf" element={<Navigate to="/pdf-tools/word-to-pdf" replace />} />
+            <Route path="/dev-toolkit" element={<Navigate to="/tools/dev-toolkit" replace />} />
+            <Route path="/business-tax" element={<Navigate to="/tools/business-tax" replace />} />
+            <Route path="/loans-emi" element={<Navigate to="/tools/loans-emi" replace />} />
+            <Route path="/investments" element={<Navigate to="/tools/investments" replace />} />
+            <Route path="/utilities" element={<Navigate to="/tools/utilities" replace />} />
 
             {/* Protected Routes — Require Authentication & Valid JWT */}
             <Route
@@ -36,6 +42,30 @@ export const App: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <UploadPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/tools"
+              element={
+                <ProtectedRoute>
+                  <KuwyToolsPortal />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/tools/:section"
+              element={
+                <ProtectedRoute>
+                  <KuwyToolsPortal />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/tools/:section/:toolId"
+              element={
+                <ProtectedRoute>
+                  <KuwyToolsPortal />
                 </ProtectedRoute>
               }
             />
