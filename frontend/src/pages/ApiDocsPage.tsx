@@ -93,55 +93,115 @@ export const ApiDocsPage: React.FC = () => {
       {/* Page Header */}
       <div className="mb-4">
         <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
-          <span className="badge bg-danger text-white rounded-pill px-3 py-1 font-monospace" style={{ fontSize: '0.75rem' }}>
-            Kuwy API v1.0 • REST & Stream
+          <span className="badge rounded-pill px-3 py-1 fw-bold font-monospace" style={{ backgroundColor: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', fontSize: '0.75rem' }}>
+            Kuwy API v1.0 • Enterprise Edition
           </span>
-          <span className="badge bg-dark text-white rounded-pill px-3 py-1 font-monospace" style={{ fontSize: '0.75rem' }}>
-            Auth: X-API-KEY: {mobileApiKey}
+          <span className="badge rounded-pill px-3 py-1 font-monospace" style={{ backgroundColor: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1', fontSize: '0.75rem' }}>
+            <i className="bi bi-shield-check text-primary me-1"></i>Bearer JWT (Primary) & API-Key (M2M)
           </span>
-          <span className="badge bg-light text-muted border rounded-pill px-3 py-1 font-monospace" style={{ fontSize: '0.75rem' }}>
-            Base URL: http://localhost:8085
+          <span className="badge rounded-pill px-3 py-1 font-monospace" style={{ backgroundColor: '#f0fdf4', color: '#15803d', border: '1px solid #bbf7d0', fontSize: '0.75rem' }}>
+            <span className="spinner-grow spinner-grow-sm me-1 text-success" style={{ width: '0.45rem', height: '0.45rem' }}></span>
+            Live: http://localhost:8085
           </span>
         </div>
-        <h1 className="fw-bolder text-dark mb-2" style={{ letterSpacing: '-0.02em', fontSize: '2.4rem' }}>
+        <h1 className="fw-bolder text-dark mb-2" style={{ letterSpacing: '-0.025em', fontSize: '2.2rem' }}>
           API Documentation & Integration Hub
         </h1>
-        <p className="text-secondary" style={{ fontSize: '1.05rem', maxWidth: '920px', lineHeight: '1.6' }}>
-          Production developer reference with step-by-step instructions, cURL commands by default, input/output schemas, and failure/error response examples for both <strong>Converter Tools</strong> and <strong>Document OCR APIs</strong>.
+        <p className="text-secondary" style={{ fontSize: '1.02rem', maxWidth: '960px', lineHeight: '1.6' }}>
+          High-performance RESTful file processing and OCR identity extraction APIs built for mobile engineering teams (iOS, Android, Flutter, React Native) and enterprise cloud integrations.
         </p>
+      </div>
+
+      {/* Prominent Bearer Token Confirmation Banner */}
+      <div className="card border-0 shadow-sm mb-4 p-4" style={{ borderRadius: '16px', background: 'linear-gradient(to right, #f8fafc, #f1f5f9)', border: '1px solid #e2e8f0' }}>
+        <div className="d-flex align-items-start gap-3">
+          <div className="p-3 rounded-circle text-white d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style={{ width: '48px', height: '48px', background: 'linear-gradient(135deg, #2563eb, #1d4ed8)' }}>
+            <i className="bi bi-shield-check fs-5"></i>
+          </div>
+          <div className="flex-grow-1">
+            <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
+              <h5 className="fw-bold text-dark mb-0">Universal Bearer Token Authentication (Confirmed)</h5>
+              <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1 small fw-bold">
+                <i className="bi bi-check-circle-fill me-1"></i>Verified: Hits Every API
+              </span>
+            </div>
+            <p className="text-secondary small mb-3" style={{ lineHeight: '1.55', maxWidth: '1000px' }}>
+              <strong>Yes — once you obtain a Bearer Token via Login, you can use that exact same Bearer Token to hit EVERY API across Kuwy.</strong> You do not need separate tokens for different endpoints. The token authorizes your client for all <strong>20 Converter APIs</strong>, all <strong>9 Document OCR & KYC APIs</strong>, and all <strong>5 Data Utilities</strong>.
+            </p>
+
+            {/* 3 Step Visual Token Flow */}
+            <div className="row g-2">
+              <div className="col-md-4">
+                <div className="p-3 bg-white rounded-3 border h-100 shadow-xs" style={{ borderColor: '#e2e8f0' }}>
+                  <div className="d-flex align-items-center gap-2 mb-1">
+                    <span className="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-bold" style={{ width: '22px', height: '22px', fontSize: '0.75rem', backgroundColor: '#2563eb' }}>1</span>
+                    <span className="fw-bold text-dark small">Authenticate Once</span>
+                  </div>
+                  <p className="text-muted small mb-0" style={{ fontSize: '0.78rem' }}>
+                    Call <code>POST /api/v1/auth/login</code> with credentials to receive your signed JWT Bearer token (valid 24h).
+                  </p>
+                </div>
+              </div>
+
+              <div className="col-md-4">
+                <div className="p-3 bg-white rounded-3 border h-100 shadow-xs" style={{ borderColor: '#e2e8f0' }}>
+                  <div className="d-flex align-items-center gap-2 mb-1">
+                    <span className="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-bold" style={{ width: '22px', height: '22px', fontSize: '0.75rem', backgroundColor: '#7c3aed' }}>2</span>
+                    <span className="fw-bold text-dark small">Attach Authorization Header</span>
+                  </div>
+                  <p className="text-muted small mb-0" style={{ fontSize: '0.78rem' }}>
+                    Include <code>Authorization: Bearer &lt;token&gt;</code> on every subsequent request from your mobile or client app.
+                  </p>
+                </div>
+              </div>
+
+              <div className="col-md-4">
+                <div className="p-3 bg-white rounded-3 border h-100 shadow-xs" style={{ borderColor: '#e2e8f0' }}>
+                  <div className="d-flex align-items-center gap-2 mb-1">
+                    <span className="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-bold" style={{ width: '22px', height: '22px', fontSize: '0.75rem', backgroundColor: '#059669' }}>3</span>
+                    <span className="fw-bold text-dark small">Access All Endpoints</span>
+                  </div>
+                  <p className="text-muted small mb-0" style={{ fontSize: '0.78rem' }}>
+                    Full access unlocked for direct streaming converters, document ingestion, Tesseract OCR, and telemetry.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Primary Category Separation Tabs: Converter Tools vs OCR APIs vs Auth */}
       <div className="d-flex align-items-stretch align-items-sm-center gap-2 border-bottom mb-4 flex-column flex-sm-row pb-2">
         <button
-          className={`btn btn-md rounded-pill px-3 px-sm-4 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 ${
-            activeTab === 'converters' ? 'btn-danger shadow-sm text-white' : 'btn-outline-secondary'
+          className={`btn btn-md rounded-pill px-4 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 transition-all ${
+            activeTab === 'converters' ? 'btn-dark shadow-sm text-white' : 'btn-outline-secondary bg-white text-secondary'
           }`}
           onClick={() => setActiveTab('converters')}
         >
-          <i className="bi bi-arrow-repeat fs-6"></i>
+          <i className="bi bi-arrow-repeat fs-6 text-primary"></i>
           <span>1. Converter Tools APIs</span>
-          <span className="badge bg-white text-danger rounded-pill px-2">25 Tools</span>
+          <span className={`badge rounded-pill px-2 ${activeTab === 'converters' ? 'bg-primary text-white' : 'bg-light text-muted border'}`}>25 Tools</span>
         </button>
 
         <button
-          className={`btn btn-md rounded-pill px-3 px-sm-4 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 ${
-            activeTab === 'ocr' ? 'btn-danger shadow-sm text-white' : 'btn-outline-secondary'
+          className={`btn btn-md rounded-pill px-4 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 transition-all ${
+            activeTab === 'ocr' ? 'btn-dark shadow-sm text-white' : 'btn-outline-secondary bg-white text-secondary'
           }`}
           onClick={() => setActiveTab('ocr')}
         >
-          <i className="bi bi-file-earmark-person fs-6"></i>
+          <i className="bi bi-file-earmark-person fs-6 text-success"></i>
           <span>2. Document OCR & KYC APIs</span>
-          <span className="badge bg-white text-danger rounded-pill px-2">9 Docs</span>
+          <span className={`badge rounded-pill px-2 ${activeTab === 'ocr' ? 'bg-success text-white' : 'bg-light text-muted border'}`}>9 Docs</span>
         </button>
 
         <button
-          className={`btn btn-md rounded-pill px-3 px-sm-4 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 ${
-            activeTab === 'auth' ? 'btn-danger shadow-sm text-white' : 'btn-outline-secondary'
+          className={`btn btn-md rounded-pill px-4 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 transition-all ${
+            activeTab === 'auth' ? 'btn-dark shadow-sm text-white' : 'btn-outline-secondary bg-white text-secondary'
           }`}
           onClick={() => setActiveTab('auth')}
         >
-          <i className="bi bi-shield-lock-fill fs-6"></i>
+          <i className="bi bi-shield-lock-fill fs-6 text-warning"></i>
           <span>3. Authentication & Tokens</span>
         </button>
       </div>
@@ -151,121 +211,159 @@ export const ApiDocsPage: React.FC = () => {
           ====================================================================== */}
       {activeTab === 'converters' && (
         <div>
-          {/* Step-by-Step Guide for Converter Tools */}
-          <div className="card border-0 shadow-sm mb-4 p-4" style={{ borderRadius: '16px', background: 'linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%)', color: '#ffffff' }}>
-            <div className="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
-              <div>
-                <span className="badge bg-primary text-white rounded-pill px-3 py-1 mb-2 font-monospace text-uppercase" style={{ fontSize: '0.72rem' }}>
-                  Step-by-Step Integration Guide
-                </span>
-                <h3 className="fw-bold text-white mb-1">How to Use Converter Tools APIs</h3>
-                <p className="text-slate-300 small mb-0" style={{ maxWidth: '850px' }}>
-                  All document converter endpoints stream the processed binary file (PDF, JPG, ZIP) back immediately. Data converters accept and return structured JSON.
-                </p>
+          {/* Step-by-Step Guide for Converter Tools - Professional Enterprise Design */}
+          <div className="card border shadow-sm mb-4 bg-white" style={{ borderRadius: '16px', borderColor: '#e2e8f0' }}>
+            <div className="p-4 border-bottom" style={{ borderColor: '#f1f5f9' }}>
+              <div className="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+                <div>
+                  <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                    <span className="badge rounded-pill px-3 py-1 font-monospace fw-bold" style={{ backgroundColor: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', fontSize: '0.72rem' }}>
+                      STEP-BY-STEP INTEGRATION GUIDE
+                    </span>
+                    <span className="badge rounded-pill px-3 py-1 font-monospace" style={{ backgroundColor: '#f8fafc', color: '#475569', border: '1px solid #e2e8f0', fontSize: '0.72rem' }}>
+                      DIRECT STREAMING ARCHITECTURE
+                    </span>
+                  </div>
+                  <h3 className="fw-bolder text-dark mb-1" style={{ letterSpacing: '-0.02em' }}>
+                    How to Use Converter Tools APIs
+                  </h3>
+                  <p className="text-secondary small mb-0" style={{ maxWidth: '850px', lineHeight: '1.6' }}>
+                    All document converter endpoints stream the processed binary file (PDF, JPG, ZIP) back immediately without asynchronous polling or queuing delays. Data converters accept and return normalized JSON payloads.
+                  </p>
+                </div>
+
+                <div className="p-3 rounded-3 border bg-light text-end shadow-xs" style={{ borderColor: '#e2e8f0' }}>
+                  <span className="small text-muted d-block mb-1 fw-semibold" style={{ fontSize: '0.75rem' }}>Authentication Options:</span>
+                  <div className="d-flex align-items-center justify-content-end gap-1 mb-1">
+                    <span className="badge bg-success-subtle text-success border border-success-subtle rounded px-2 py-0.5 font-monospace" style={{ fontSize: '0.75rem' }}>
+                      Authorization: Bearer &lt;token&gt;
+                    </span>
+                  </div>
+                  <span className="text-muted small" style={{ fontSize: '0.72rem' }}>or <code className="text-dark">X-API-KEY: {mobileApiKey}</code></span>
+                </div>
               </div>
 
-              <div className="bg-black bg-opacity-40 p-3 rounded-3 border border-secondary border-opacity-25 text-end">
-                <span className="small text-slate-400 d-block mb-1" style={{ fontSize: '0.75rem' }}>Authentication Header:</span>
-                <code className="text-success fw-bold font-monospace d-block" style={{ fontSize: '0.85rem' }}>
-                  X-API-KEY: {mobileApiKey}
-                </code>
-                <span className="text-slate-400 small" style={{ fontSize: '0.72rem' }}>or Bearer JWT Token</span>
+              {/* 4 Steps Flow - Clean Numbered Cards */}
+              <div className="row g-3">
+                <div className="col-md-3">
+                  <div className="p-3 rounded-3 border h-100 bg-white" style={{ borderColor: '#e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
+                    <div className="d-flex align-items-center gap-2 mb-2">
+                      <span className="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-bold shadow-xs" style={{ width: '24px', height: '24px', fontSize: '0.78rem', backgroundColor: '#2563eb' }}>1</span>
+                      <span className="fw-bold text-dark small">Set Auth Header</span>
+                    </div>
+                    <p className="text-secondary small mb-0" style={{ fontSize: '0.78rem', lineHeight: '1.5' }}>
+                      Pass <code>Authorization: Bearer &lt;token&gt;</code> or <code>X-API-KEY: {mobileApiKey}</code> on every HTTP request.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="col-md-3">
+                  <div className="p-3 rounded-3 border h-100 bg-white" style={{ borderColor: '#e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
+                    <div className="d-flex align-items-center gap-2 mb-2">
+                      <span className="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-bold shadow-xs" style={{ width: '24px', height: '24px', fontSize: '0.78rem', backgroundColor: '#0284c7' }}>2</span>
+                      <span className="fw-bold text-dark small">Format Request</span>
+                    </div>
+                    <p className="text-secondary small mb-0" style={{ fontSize: '0.78rem', lineHeight: '1.5' }}>
+                      Use <code>multipart/form-data</code> with field <code>file</code> for documents, or <code>application/json</code> for developer utilities.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="col-md-3">
+                  <div className="p-3 rounded-3 border h-100 bg-white" style={{ borderColor: '#e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
+                    <div className="d-flex align-items-center gap-2 mb-2">
+                      <span className="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-bold shadow-xs" style={{ width: '24px', height: '24px', fontSize: '0.78rem', backgroundColor: '#059669' }}>3</span>
+                      <span className="fw-bold text-dark small">Receive Stream Output</span>
+                    </div>
+                    <p className="text-secondary small mb-0" style={{ fontSize: '0.78rem', lineHeight: '1.5' }}>
+                      Download binary bytes directly. Filename is provided in <code>Content-Disposition: attachment</code> header.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="col-md-3">
+                  <div className="p-3 rounded-3 border h-100 bg-white" style={{ borderColor: '#e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
+                    <div className="d-flex align-items-center gap-2 mb-2">
+                      <span className="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-bold shadow-xs" style={{ width: '24px', height: '24px', fontSize: '0.78rem', backgroundColor: '#dc2626' }}>4</span>
+                      <span className="fw-bold text-dark small">Handle Failures</span>
+                    </div>
+                    <p className="text-secondary small mb-0" style={{ fontSize: '0.78rem', lineHeight: '1.5' }}>
+                      Catch HTTP 400 (Bad Request), 401 (Unauthorized), or 415. Parse the standardized JSON error envelope.
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
 
-            {/* 4 Steps Flow */}
-            <div className="row g-3 mb-4">
-              <div className="col-md-3">
-                <div className="p-3 rounded-3 bg-black bg-opacity-30 border border-secondary border-opacity-25 h-100">
-                  <div className="fw-bold text-warning small mb-1">Step 1: Set Auth Header</div>
-                  <p className="text-slate-300 small mb-0" style={{ fontSize: '0.78rem' }}>
-                    Pass header <code>X-API-KEY: {mobileApiKey}</code> on every HTTP request.
-                  </p>
+            {/* macOS Developer Terminal Console */}
+            <div className="p-3 p-md-4" style={{ backgroundColor: '#0f172a', borderBottomLeftRadius: '16px', borderBottomRightRadius: '16px' }}>
+              <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 pb-2 border-bottom" style={{ borderColor: '#1e293b' }}>
+                {/* macOS Window Controls + Title */}
+                <div className="d-flex align-items-center gap-2">
+                  <div className="d-flex align-items-center gap-1.5 me-2">
+                    <span className="rounded-circle d-inline-block" style={{ width: '11px', height: '11px', backgroundColor: '#ef4444' }}></span>
+                    <span className="rounded-circle d-inline-block" style={{ width: '11px', height: '11px', backgroundColor: '#f59e0b' }}></span>
+                    <span className="rounded-circle d-inline-block" style={{ width: '11px', height: '11px', backgroundColor: '#10b981' }}></span>
+                  </div>
+                  <span className="text-slate-300 font-monospace small fw-semibold" style={{ fontSize: '0.78rem' }}>
+                    <i className="bi bi-terminal-fill text-slate-400 me-1.5"></i> Developer Console • Code Snippet
+                  </span>
                 </div>
-              </div>
-              <div className="col-md-3">
-                <div className="p-3 rounded-3 bg-black bg-opacity-30 border border-secondary border-opacity-25 h-100">
-                  <div className="fw-bold text-info small mb-1">Step 2: Format Request</div>
-                  <p className="text-slate-300 small mb-0" style={{ fontSize: '0.78rem' }}>
-                    Use <code>multipart/form-data</code> for file converters or <code>application/json</code> for developer utilities.
-                  </p>
-                </div>
-              </div>
-              <div className="col-md-3">
-                <div className="p-3 rounded-3 bg-black bg-opacity-30 border border-secondary border-opacity-25 h-100">
-                  <div className="fw-bold text-success small mb-1">Step 3: Receive Output</div>
-                  <p className="text-slate-300 small mb-0" style={{ fontSize: '0.78rem' }}>
-                    Download the stream directly using filename from <code>Content-Disposition</code> or parse returned JSON.
-                  </p>
-                </div>
-              </div>
-              <div className="col-md-3">
-                <div className="p-3 rounded-3 bg-black bg-opacity-30 border border-secondary border-opacity-25 h-100">
-                  <div className="fw-bold text-danger small mb-1">Step 4: Handle Errors</div>
-                  <p className="text-slate-300 small mb-0" style={{ fontSize: '0.78rem' }}>
-                    Catch HTTP 400 (Bad Request), 401 (Unauthorized), or 415. Parse the standardized JSON error envelope.
-                  </p>
-                </div>
-              </div>
-            </div>
 
-            {/* Code Snippet Box with DEFAULT TO CURL */}
-            <div className="bg-black bg-opacity-50 p-3 rounded-3 border border-secondary border-opacity-30">
-              <div className="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-                <div className="d-flex gap-2 align-items-center flex-wrap">
-                  <span className="text-slate-400 small me-1 fw-bold" style={{ fontSize: '0.75rem' }}>Select Language:</span>
+                {/* Language Pill Selector */}
+                <div className="d-flex align-items-center gap-1 flex-wrap">
                   <button
-                    className={`btn btn-xs px-3 py-1 rounded-pill fw-bold ${mobileLang === 'curl' ? 'btn-danger shadow-sm' : 'btn-outline-light'}`}
-                    style={{ fontSize: '0.75rem' }}
+                    className={`btn btn-xs rounded-pill px-3 py-1 fw-bold transition-all ${mobileLang === 'curl' ? 'bg-primary text-white shadow-sm' : 'text-slate-400'}`}
+                    style={{ fontSize: '0.74rem', border: mobileLang === 'curl' ? 'none' : '1px solid #334155' }}
                     onClick={() => setMobileLang('curl')}
                   >
                     <i className="bi bi-terminal me-1"></i> cURL (Default)
                   </button>
                   <button
-                    className={`btn btn-xs px-3 py-1 rounded-pill fw-bold ${mobileLang === 'swift' ? 'btn-danger shadow-sm' : 'btn-outline-light'}`}
-                    style={{ fontSize: '0.75rem' }}
+                    className={`btn btn-xs rounded-pill px-3 py-1 fw-bold transition-all ${mobileLang === 'swift' ? 'bg-primary text-white shadow-sm' : 'text-slate-400'}`}
+                    style={{ fontSize: '0.74rem', border: mobileLang === 'swift' ? 'none' : '1px solid #334155' }}
                     onClick={() => setMobileLang('swift')}
                   >
                     <i className="bi bi-apple me-1"></i> Swift (iOS)
                   </button>
                   <button
-                    className={`btn btn-xs px-3 py-1 rounded-pill fw-bold ${mobileLang === 'kotlin' ? 'btn-danger shadow-sm' : 'btn-outline-light'}`}
-                    style={{ fontSize: '0.75rem' }}
+                    className={`btn btn-xs rounded-pill px-3 py-1 fw-bold transition-all ${mobileLang === 'kotlin' ? 'bg-primary text-white shadow-sm' : 'text-slate-400'}`}
+                    style={{ fontSize: '0.74rem', border: mobileLang === 'kotlin' ? 'none' : '1px solid #334155' }}
                     onClick={() => setMobileLang('kotlin')}
                   >
                     <i className="bi bi-android2 me-1"></i> Kotlin (Android)
                   </button>
                   <button
-                    className={`btn btn-xs px-3 py-1 rounded-pill fw-bold ${mobileLang === 'flutter' ? 'btn-danger shadow-sm' : 'btn-outline-light'}`}
-                    style={{ fontSize: '0.75rem' }}
+                    className={`btn btn-xs rounded-pill px-3 py-1 fw-bold transition-all ${mobileLang === 'flutter' ? 'bg-primary text-white shadow-sm' : 'text-slate-400'}`}
+                    style={{ fontSize: '0.74rem', border: mobileLang === 'flutter' ? 'none' : '1px solid #334155' }}
                     onClick={() => setMobileLang('flutter')}
                   >
-                    <i className="bi bi-layers me-1"></i> Flutter / Dart
+                    <i className="bi bi-layers me-1"></i> Flutter
                   </button>
                   <button
-                    className={`btn btn-xs px-3 py-1 rounded-pill fw-bold ${mobileLang === 'reactnative' ? 'btn-danger shadow-sm' : 'btn-outline-light'}`}
-                    style={{ fontSize: '0.75rem' }}
+                    className={`btn btn-xs rounded-pill px-3 py-1 fw-bold transition-all ${mobileLang === 'reactnative' ? 'bg-primary text-white shadow-sm' : 'text-slate-400'}`}
+                    style={{ fontSize: '0.74rem', border: mobileLang === 'reactnative' ? 'none' : '1px solid #334155' }}
                     onClick={() => setMobileLang('reactnative')}
                   >
                     <i className="bi bi-code-square me-1"></i> React Native
                   </button>
-                </div>
 
-                <button
-                  className="btn btn-xs btn-outline-light py-1 px-2 fw-semibold"
-                  style={{ fontSize: '0.72rem' }}
-                  onClick={() => {
-                    const code = getMobileCodeSnippet(mobileLang);
-                    handleCopy(`mobileSnippet_${mobileLang}`, code);
-                  }}
-                >
-                  <i className={`bi ${copiedId === `mobileSnippet_${mobileLang}` ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
-                  {copiedId === `mobileSnippet_${mobileLang}` ? 'Copied Snippet!' : 'Copy Snippet'}
-                </button>
+                  <button
+                    className="btn btn-xs btn-outline-light py-1 px-2.5 ms-2 rounded-pill fw-semibold"
+                    style={{ fontSize: '0.72rem' }}
+                    onClick={() => {
+                      const code = getMobileCodeSnippet(mobileLang);
+                      handleCopy(`mobileSnippet_${mobileLang}`, code);
+                    }}
+                  >
+                    <i className={`bi ${copiedId === `mobileSnippet_${mobileLang}` ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
+                    {copiedId === `mobileSnippet_${mobileLang}` ? 'Copied Snippet!' : 'Copy Snippet'}
+                  </button>
+                </div>
               </div>
 
-              {/* Code Snippet Display */}
-              <pre className="p-3 bg-black rounded-3 font-monospace small mb-0 text-white" style={{ fontSize: '0.76rem', maxHeight: '280px', overflowY: 'auto' }}>
+              {/* Console Code View */}
+              <pre className="p-3 rounded-3 font-monospace small mb-0 text-slate-200" style={{ fontSize: '0.77rem', backgroundColor: '#020617', maxHeight: '320px', overflowY: 'auto', border: '1px solid #1e293b', lineHeight: '1.6' }}>
                 {getMobileCodeSnippet(mobileLang)}
               </pre>
             </div>
@@ -547,47 +645,86 @@ Content-Type: application/json
           ====================================================================== */}
       {activeTab === 'ocr' && (
         <div>
-          {/* OCR Overview & Step-by-Step Instructions */}
-          <div className="card border-0 shadow-sm mb-4 p-4" style={{ borderRadius: '16px', background: 'linear-gradient(135deg, #064e3b 0%, #0f172a 100%)', color: '#ffffff' }}>
-            <span className="badge bg-success text-white rounded-pill px-3 py-1 mb-2 font-monospace text-uppercase" style={{ fontSize: '0.72rem' }}>
-              High-Precision Intelligent Extraction
-            </span>
-            <h3 className="fw-bold text-white mb-1">Document OCR & Identity KYC Extraction API</h3>
-            <p className="text-slate-300 small mb-3" style={{ maxWidth: '850px' }}>
-              Extract structured identity metadata from single or multi-page Indian identity and business documents including <strong>Aadhaar Card</strong>, <strong>PAN Card</strong>, <strong>Driving Licence</strong>, <strong>Voter ID</strong>, <strong>Passport</strong>, <strong>RC Copy</strong>, <strong>Invoice / Bill</strong>, and <strong>Delivery Order (DO Copy)</strong>.
-            </p>
+          {/* OCR Overview & Step-by-Step Instructions - Professional Enterprise Design */}
+          <div className="card border shadow-sm mb-4 bg-white" style={{ borderRadius: '16px', borderColor: '#e2e8f0' }}>
+            <div className="p-4">
+              <div className="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+                <div>
+                  <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                    <span className="badge rounded-pill px-3 py-1 font-monospace fw-bold" style={{ backgroundColor: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', fontSize: '0.72rem' }}>
+                      HIGH-PRECISION INTELLIGENT EXTRACTION
+                    </span>
+                    <span className="badge rounded-pill px-3 py-1 font-monospace" style={{ backgroundColor: '#f8fafc', color: '#475569', border: '1px solid #e2e8f0', fontSize: '0.72rem' }}>
+                      KYC & IDENTITY VERIFICATION
+                    </span>
+                  </div>
+                  <h3 className="fw-bolder text-dark mb-1" style={{ letterSpacing: '-0.02em' }}>
+                    Document OCR & Identity KYC Extraction API
+                  </h3>
+                  <p className="text-secondary small mb-0" style={{ maxWidth: '850px', lineHeight: '1.6' }}>
+                    Extract structured identity metadata from single or multi-page Indian identity and business documents including <strong>Aadhaar Card</strong>, <strong>PAN Card</strong>, <strong>Driving Licence</strong>, <strong>Voter ID</strong>, <strong>Passport</strong>, <strong>RC Copy</strong>, <strong>Invoice / Bill</strong>, and <strong>Delivery Order (DO Copy)</strong>.
+                  </p>
+                </div>
 
-            <div className="row g-3">
-              <div className="col-md-3">
-                <div className="p-3 rounded-3 bg-black bg-opacity-30 border border-success border-opacity-25 h-100">
-                  <div className="fw-bold text-warning small mb-1">Step 1: Choose Doc Type</div>
-                  <p className="text-slate-300 small mb-0" style={{ fontSize: '0.78rem' }}>
-                    Specify <code>documentType</code>: AADHAR_CARD, PAN_CARD, LICENCE_COPY, VOTER_ID, PASSPORT, RC_COPY, INVOICE_BILL, DO_COPY.
-                  </p>
+                <div className="p-3 rounded-3 border bg-light text-end shadow-xs" style={{ borderColor: '#e2e8f0' }}>
+                  <span className="small text-muted d-block mb-1 fw-semibold" style={{ fontSize: '0.75rem' }}>Authentication:</span>
+                  <div className="d-flex align-items-center justify-content-end gap-1 mb-1">
+                    <span className="badge bg-success-subtle text-success border border-success-subtle rounded px-2 py-0.5 font-monospace" style={{ fontSize: '0.75rem' }}>
+                      Authorization: Bearer &lt;token&gt;
+                    </span>
+                  </div>
+                  <span className="text-muted small" style={{ fontSize: '0.72rem' }}>or <code className="text-dark">X-API-KEY: {mobileApiKey}</code></span>
                 </div>
               </div>
-              <div className="col-md-3">
-                <div className="p-3 rounded-3 bg-black bg-opacity-30 border border-success border-opacity-25 h-100">
-                  <div className="fw-bold text-info small mb-1">Step 2: Choose Language</div>
-                  <p className="text-slate-300 small mb-0" style={{ fontSize: '0.78rem' }}>
-                    Set <code>language</code>: <code>eng</code> (English), <code>tam</code> (Tamil), or <code>hin</code> (Hindi).
-                  </p>
+
+              {/* 4 Steps Flow - Clean Numbered Cards */}
+              <div className="row g-3">
+                <div className="col-md-3">
+                  <div className="p-3 rounded-3 border h-100 bg-white" style={{ borderColor: '#e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
+                    <div className="d-flex align-items-center gap-2 mb-2">
+                      <span className="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-bold shadow-xs" style={{ width: '24px', height: '24px', fontSize: '0.78rem', backgroundColor: '#059669' }}>1</span>
+                      <span className="fw-bold text-dark small">Choose Doc Type</span>
+                    </div>
+                    <p className="text-secondary small mb-0" style={{ fontSize: '0.78rem', lineHeight: '1.5' }}>
+                      Specify <code>documentType</code>: AADHAR_CARD, PAN_CARD, LICENCE_COPY, VOTER_ID, PASSPORT, RC_COPY, INVOICE_BILL, DO_COPY.
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <div className="col-md-3">
-                <div className="p-3 rounded-3 bg-black bg-opacity-30 border border-success border-opacity-25 h-100">
-                  <div className="fw-bold text-success small mb-1">Step 3: Upload File</div>
-                  <p className="text-slate-300 small mb-0" style={{ fontSize: '0.78rem' }}>
-                    Send binary file (JPEG, PNG, PDF) using multipart form field <code>file</code>.
-                  </p>
+
+                <div className="col-md-3">
+                  <div className="p-3 rounded-3 border h-100 bg-white" style={{ borderColor: '#e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
+                    <div className="d-flex align-items-center gap-2 mb-2">
+                      <span className="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-bold shadow-xs" style={{ width: '24px', height: '24px', fontSize: '0.78rem', backgroundColor: '#0284c7' }}>2</span>
+                      <span className="fw-bold text-dark small">Choose Language</span>
+                    </div>
+                    <p className="text-secondary small mb-0" style={{ fontSize: '0.78rem', lineHeight: '1.5' }}>
+                      Set <code>language</code>: <code>eng</code> (English), <code>tam</code> (Tamil), or <code>hin</code> (Hindi) for high OCR fidelity.
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <div className="col-md-3">
-                <div className="p-3 rounded-3 bg-black bg-opacity-30 border border-success border-opacity-25 h-100">
-                  <div className="fw-bold text-danger small mb-1">Step 4: Receive KYC JSON</div>
-                  <p className="text-slate-300 small mb-0" style={{ fontSize: '0.78rem' }}>
-                    Instant JSON response with normalized key-value fields and confidence metrics.
-                  </p>
+
+                <div className="col-md-3">
+                  <div className="p-3 rounded-3 border h-100 bg-white" style={{ borderColor: '#e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
+                    <div className="d-flex align-items-center gap-2 mb-2">
+                      <span className="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-bold shadow-xs" style={{ width: '24px', height: '24px', fontSize: '0.78rem', backgroundColor: '#2563eb' }}>3</span>
+                      <span className="fw-bold text-dark small">Upload File</span>
+                    </div>
+                    <p className="text-secondary small mb-0" style={{ fontSize: '0.78rem', lineHeight: '1.5' }}>
+                      Send binary image or PDF (JPEG, PNG, PDF up to 50MB) using multipart form field <code>file</code>.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="col-md-3">
+                  <div className="p-3 rounded-3 border h-100 bg-white" style={{ borderColor: '#e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
+                    <div className="d-flex align-items-center gap-2 mb-2">
+                      <span className="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-bold shadow-xs" style={{ width: '24px', height: '24px', fontSize: '0.78rem', backgroundColor: '#7c3aed' }}>4</span>
+                      <span className="fw-bold text-dark small">Receive KYC JSON</span>
+                    </div>
+                    <p className="text-secondary small mb-0" style={{ fontSize: '0.78rem', lineHeight: '1.5' }}>
+                      Instant JSON response with normalized key-value fields, document ID, and confidence metrics.
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -799,84 +936,102 @@ Page 2 Text Content...`}
           ====================================================================== */}
       {activeTab === 'auth' && (
         <div>
-          <div className="card border-0 shadow-sm mb-4 p-4" style={{ borderRadius: '16px', background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)', color: '#ffffff' }}>
-            <div className="row align-items-center g-4">
-              <div className="col-lg-6">
-                <div className="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-2" style={{ background: 'rgba(239, 68, 68, 0.2)', border: '1px solid rgba(248, 113, 113, 0.3)' }}>
-                  <i className="bi bi-key-fill text-danger"></i>
-                  <span className="small fw-bold text-danger text-uppercase" style={{ fontSize: '0.74rem' }}>
-                    Dual Authentication Supported
-                  </span>
-                </div>
-                <h3 className="fw-bold text-white mb-2">Authentication Architecture</h3>
-                <p className="text-slate-300 small mb-3">
-                  Mobile applications and automated clients can authenticate using the static API Key in <code className="text-info bg-dark px-2 py-1 rounded">X-API-KEY: {mobileApiKey}</code>, or by generating a JWT bearer token via user credentials.
-                </p>
+          <div className="card border shadow-sm mb-4 bg-white" style={{ borderRadius: '16px', borderColor: '#e2e8f0' }}>
+            <div className="p-4">
+              <div className="row align-items-center g-4">
+                <div className="col-lg-6">
+                  <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                    <span className="badge rounded-pill px-3 py-1 font-monospace fw-bold" style={{ backgroundColor: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', fontSize: '0.72rem' }}>
+                      <i className="bi bi-key-fill me-1"></i>DUAL AUTHENTICATION SUPPORTED
+                    </span>
+                    <span className="badge rounded-pill px-3 py-1 font-monospace" style={{ backgroundColor: '#f8fafc', color: '#475569', border: '1px solid #e2e8f0', fontSize: '0.72rem' }}>
+                      ZERO PERMISSION DIFFERENCE
+                    </span>
+                  </div>
+                  <h3 className="fw-bolder text-dark mb-2" style={{ letterSpacing: '-0.02em' }}>
+                    Universal Bearer Token Architecture
+                  </h3>
+                  <p className="text-secondary small mb-3" style={{ lineHeight: '1.6' }}>
+                    Mobile applications and automated clients can authenticate using either a signed <strong>JWT Bearer Token</strong> via credentials login, or the static machine-to-machine key <code className="text-dark bg-light px-2 py-1 rounded border">X-API-KEY: {mobileApiKey}</code>. <strong>Both methods grant 100% full access to every API endpoint</strong> across the entire Kuwy system (Converters, OCR, and Utilities).
+                  </p>
 
-                <div className="p-3 rounded-3 mb-3" style={{ background: 'rgba(255, 255, 255, 0.06)', border: '1px solid rgba(255, 255, 255, 0.1)' }}>
-                  <div className="row g-2 align-items-center">
-                    <div className="col-sm-5">
-                      <label className="form-label text-slate-300 mb-1" style={{ fontSize: '0.75rem' }}>Email ID:</label>
-                      <input
-                        type="email"
-                        className="form-control form-control-sm bg-dark text-white border-secondary"
-                        value={authEmail}
-                        onChange={(e) => setAuthEmail(e.target.value)}
-                      />
+                  <div className="p-3 rounded-3 mb-3 border bg-light shadow-xs" style={{ borderColor: '#e2e8f0' }}>
+                    <div className="row g-2 align-items-center">
+                      <div className="col-sm-5">
+                        <label className="form-label text-dark fw-semibold mb-1" style={{ fontSize: '0.75rem' }}>Email ID:</label>
+                        <input
+                          type="email"
+                          className="form-control form-control-sm bg-white text-dark border"
+                          style={{ borderColor: '#cbd5e1' }}
+                          value={authEmail}
+                          onChange={(e) => setAuthEmail(e.target.value)}
+                        />
+                      </div>
+                      <div className="col-sm-4">
+                        <label className="form-label text-dark fw-semibold mb-1" style={{ fontSize: '0.75rem' }}>Password:</label>
+                        <input
+                          type="password"
+                          className="form-control form-control-sm bg-white text-dark border"
+                          style={{ borderColor: '#cbd5e1' }}
+                          value={authPassword}
+                          onChange={(e) => setAuthPassword(e.target.value)}
+                        />
+                      </div>
+                      <div className="col-sm-3 d-flex align-items-end pt-3">
+                        <button
+                          className="btn btn-sm btn-primary w-100 fw-bold"
+                          onClick={handleGenerateLiveToken}
+                          disabled={tokenLoading}
+                        >
+                          {tokenLoading ? 'Authenticating...' : 'Get Token'}
+                        </button>
+                      </div>
                     </div>
-                    <div className="col-sm-4">
-                      <label className="form-label text-slate-300 mb-1" style={{ fontSize: '0.75rem' }}>Password:</label>
-                      <input
-                        type="password"
-                        className="form-control form-control-sm bg-dark text-white border-secondary"
-                        value={authPassword}
-                        onChange={(e) => setAuthPassword(e.target.value)}
-                      />
-                    </div>
-                    <div className="col-sm-3 d-flex align-items-end pt-3">
+                    {tokenError && (
+                      <div className="alert alert-danger py-1 px-2 small mt-2 mb-0" style={{ fontSize: '0.75rem' }}>
+                        {tokenError}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="d-flex gap-3 text-secondary small flex-wrap" style={{ fontSize: '0.78rem' }}>
+                    <div><strong className="text-dark">Default User:</strong> demo@kuwy.com / Password@123</div>
+                    <div><strong className="text-dark">Default Admin:</strong> admin@kuwy.com / Password@123</div>
+                  </div>
+                </div>
+
+                <div className="col-lg-6">
+                  <div className="p-3 rounded-3" style={{ backgroundColor: '#0f172a', border: '1px solid #1e293b' }}>
+                    <div className="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom" style={{ borderColor: '#1e293b' }}>
+                      <div className="d-flex align-items-center gap-1.5">
+                        <span className="rounded-circle d-inline-block" style={{ width: '10px', height: '10px', backgroundColor: '#ef4444' }}></span>
+                        <span className="rounded-circle d-inline-block" style={{ width: '10px', height: '10px', backgroundColor: '#f59e0b' }}></span>
+                        <span className="rounded-circle d-inline-block" style={{ width: '10px', height: '10px', backgroundColor: '#10b981' }}></span>
+                        <span className="small text-uppercase fw-bold text-slate-300 ms-2 font-monospace" style={{ fontSize: '0.72rem', letterSpacing: '0.04em' }}>
+                          Active Bearer Token (Ready for All APIs)
+                        </span>
+                      </div>
                       <button
-                        className="btn btn-sm btn-danger w-100 fw-bold"
-                        onClick={handleGenerateLiveToken}
-                        disabled={tokenLoading}
+                        className="btn btn-xs btn-outline-light py-1 px-2 rounded-pill fw-semibold"
+                        style={{ fontSize: '0.72rem' }}
+                        onClick={() => handleCopy('activeToken', activeToken)}
                       >
-                        {tokenLoading ? 'Authenticating...' : 'Get Token'}
+                        <i className={`bi ${copiedId === 'activeToken' ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
+                        <span>{copiedId === 'activeToken' ? 'Copied!' : 'Copy Token'}</span>
                       </button>
                     </div>
-                  </div>
-                  {tokenError && (
-                    <div className="alert alert-danger py-1 px-2 small mt-2 mb-0" style={{ fontSize: '0.75rem' }}>
-                      {tokenError}
-                    </div>
-                  )}
-                </div>
 
-                <div className="d-flex gap-3 text-slate-400 small flex-wrap" style={{ fontSize: '0.78rem' }}>
-                  <div><strong className="text-white">Default User:</strong> demo@kuwy.com / Password@123</div>
-                  <div><strong className="text-white">Default Admin:</strong> admin@kuwy.com / Password@123</div>
-                </div>
-              </div>
-
-              <div className="col-lg-6">
-                <div className="p-3 rounded-3" style={{ background: 'rgba(0, 0, 0, 0.35)', border: '1px solid rgba(255, 255, 255, 0.12)' }}>
-                  <div className="d-flex justify-content-between align-items-center mb-2">
-                    <span className="small text-uppercase fw-bold text-slate-400" style={{ fontSize: '0.72rem', letterSpacing: '0.04em' }}>
-                      Active Bearer Token
-                    </span>
-                    <button
-                      className="btn btn-xs btn-outline-light py-1 px-2 fw-semibold"
-                      style={{ fontSize: '0.72rem' }}
-                      onClick={() => handleCopy('activeToken', activeToken)}
+                    <div
+                      className="font-monospace text-info small p-2 rounded"
+                      style={{ fontSize: '0.72rem', wordBreak: 'break-all', maxHeight: '110px', overflowY: 'auto', backgroundColor: '#020617', border: '1px solid #1e293b' }}
                     >
-                      <i className={`bi ${copiedId === 'activeToken' ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
-                      <span className="ms-1">{copiedId === 'activeToken' ? 'Copied!' : 'Copy Token'}</span>
-                    </button>
-                  </div>
+                      {activeToken}
+                    </div>
 
-                  <div
-                    className="font-monospace text-info small p-2 rounded bg-black"
-                    style={{ fontSize: '0.72rem', wordBreak: 'break-all', maxHeight: '110px', overflowY: 'auto' }}
-                  >
-                    {activeToken}
+                    <div className="mt-2 text-slate-400 small" style={{ fontSize: '0.72rem' }}>
+                      <i className="bi bi-info-circle text-primary me-1"></i>
+                      Pass this token in HTTP header <code>Authorization: Bearer &lt;token&gt;</code> to call any converter or OCR endpoint.
+                    </div>
                   </div>
                 </div>
               </div>
@@ -982,54 +1137,66 @@ function getMobileCodeSnippet(lang: 'curl' | 'swift' | 'kotlin' | 'flutter' | 'r
   switch (lang) {
     case 'curl':
       return `# ================================================================
-# KUWY DIRECT CONVERTER API - cURL CHEAT SHEET (DEFAULT OPTION)
+# KUWY API cURL CHEAT SHEET - UNIVERSAL BEARER TOKEN OR API KEY
 # ================================================================
+# Universal Auth: Pass 'Authorization: Bearer <token>' to hit EVERY API!
 
-# 1. Convert Word (.docx) to PDF
+# 1. Convert Word (.docx) to PDF (Using Bearer Token)
 curl -X POST "http://localhost:8085/api/v1/convert/direct/word-to-pdf" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@sample.docx" \\
   -o converted.pdf
 
-# 2. Combine multiple images into a single PDF
+# 2. Extract Document OCR & KYC Identity (Using Bearer Token)
+curl -X POST "http://localhost:8085/api/documents" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
+  -F "file=@aadhaar_card.jpg" \\
+  -F "documentType=AADHAR_CARD" \\
+  -F "language=eng"
+
+# 3. Combine multiple images into a single PDF
 curl -X POST "http://localhost:8085/api/v1/convert/direct/image-to-pdf" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "files=@photo1.jpg" \\
   -F "files=@photo2.png" \\
   -o combined.pdf
 
-# 3. Compress PDF file size
+# 4. Compress PDF file size
 curl -X POST "http://localhost:8085/api/v1/convert/direct/compress-pdf?targetSizeKb=500" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@large.pdf" \\
   -o compressed.pdf
 
-# 4. Merge multiple PDFs into one
+# 5. Merge multiple PDFs into one
 curl -X POST "http://localhost:8085/api/v1/convert/direct/merge" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "files=@part1.pdf" \\
   -F "files=@part2.pdf" \\
   -o merged.pdf
 
-# 5. Extract text via OCR
+# 6. Extract text via OCR
 curl -X POST "http://localhost:8085/api/v1/convert/direct/image-to-text?language=eng" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
-  -F "files=@receipt.jpg"`;
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
+  -F "files=@receipt.jpg"
+
+# Note: Static Machine-to-Machine API Key also supported interchangeably:
+# -H "X-API-KEY: kuwy_mobile_live_key_2026"`;
 
     case 'swift':
       return `// Swift 5.5+ (iOS 15+) using async/await & URLSession
 import Foundation
 
-class KuwyConverterClient {
-    static let shared = KuwyConverterClient()
+class KuwyApiClient {
+    static let shared = KuwyApiClient()
     private let baseURL = "http://localhost:8085"
-    private let apiKey = "kuwy_mobile_live_key_2026"
+    // Universal Token: Valid for both Converter APIs and Document OCR APIs
+    private var bearerToken = "<YOUR_JWT_TOKEN>"
 
     func convertWordToPDF(fileURL: URL) async throws -> URL {
         let endpoint = URL(string: "\\(baseURL)/api/v1/convert/direct/word-to-pdf")!
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
-        request.setValue(apiKey, forHTTPHeaderField: "X-API-KEY")
+        request.setValue("Bearer \\(bearerToken)", forHTTPHeaderField: "Authorization")
         
         let boundary = UUID().uuidString
         request.setValue("multipart/form-data; boundary=\\(boundary)", forHTTPHeaderField: "Content-Type")
@@ -1063,9 +1230,10 @@ import okhttp3.RequestBody.Companion.asRequestBody
 import java.io.File
 import java.io.IOException
 
-class KuwyConverterApi(private val client: OkHttpClient = OkHttpClient()) {
+class KuwyApiClient(private val client: OkHttpClient = OkHttpClient()) {
     private val baseUrl = "http://10.0.2.2:8085" // 10.0.2.2 for Android Emulator, or your server IP
-    private val apiKey = "kuwy_mobile_live_key_2026"
+    // Universal Token: Valid for both Converter APIs and Document OCR APIs
+    private val bearerToken = "<YOUR_JWT_TOKEN>"
 
     fun convertWordToPdf(inputFile: File, outputFile: File, callback: (Result<File>) -> Unit) {
         val requestBody = MultipartBody.Builder()
@@ -1078,8 +1246,8 @@ class KuwyConverterApi(private val client: OkHttpClient = OkHttpClient()) {
             .build()
 
         val request = Request.Builder()
-            .url("$baseUrl/api/v1/convert/direct/word-to-pdf")
-            .addHeader("X-API-KEY", apiKey)
+            .url(baseUrl + "/api/v1/convert/direct/word-to-pdf")
+            .addHeader("Authorization", "Bearer " + bearerToken)
             .post(requestBody)
             .build()
 
@@ -1090,7 +1258,7 @@ class KuwyConverterApi(private val client: OkHttpClient = OkHttpClient()) {
 
             override fun onResponse(call: Call, response: Response) {
                 if (!response.isSuccessful) {
-                    callback(Result.failure(IOException("Server error: \${response.code}")))
+                    callback(Result.failure(IOException("Server error: " + response.code)))
                     return
                 }
                 response.body?.byteStream()?.use { input ->
@@ -1110,11 +1278,12 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
 
-class KuwyConverterService {
+class KuwyApiClient {
+  // Universal Token: Valid for both Converter APIs and Document OCR APIs
   final Dio _dio = Dio(BaseOptions(
     baseUrl: 'http://10.0.2.2:8085',
     headers: {
-      'X-API-KEY': 'kuwy_mobile_live_key_2026',
+      'Authorization': 'Bearer <YOUR_JWT_TOKEN>',
     },
   ));
 
@@ -1127,7 +1296,7 @@ class KuwyConverterService {
     });
 
     final tempDir = await getTemporaryDirectory();
-    final savePath = '\${tempDir.path}/converted_\${DateTime.now().millisecondsSinceEpoch}.pdf';
+    final savePath = tempDir.path + '/converted_' + DateTime.now().millisecondsSinceEpoch.toString() + '.pdf';
 
     final response = await _dio.post(
       '/api/v1/convert/direct/word-to-pdf',
@@ -1146,25 +1315,26 @@ class KuwyConverterService {
 import * as FileSystem from 'expo-file-system';
 
 const BASE_URL = 'http://localhost:8085';
-const API_KEY = 'kuwy_mobile_live_key_2026';
+// Universal Token: Valid for both Converter APIs and Document OCR APIs
+const BEARER_TOKEN = '<YOUR_JWT_TOKEN>';
 
 export async function convertWordToPdf(localFileUri, outputFilename = 'converted.pdf') {
-  const uploadUrl = \`\${BASE_URL}/api/v1/convert/direct/word-to-pdf\`;
-  const downloadTarget = \`\${FileSystem.documentDirectory}\${outputFilename}\`;
+  const uploadUrl = BASE_URL + '/api/v1/convert/direct/word-to-pdf';
+  const downloadTarget = FileSystem.documentDirectory + outputFilename;
 
   const response = await FileSystem.uploadAsync(uploadUrl, localFileUri, {
     fieldName: 'file',
     httpMethod: 'POST',
     uploadType: FileSystem.FileSystemUploadType.MULTIPART,
     headers: {
-      'X-API-KEY': API_KEY,
+      'Authorization': 'Bearer ' + BEARER_TOKEN,
     },
   });
 
   if (response.status === 200) {
     return downloadTarget;
   } else {
-    throw new Error(\`Conversion failed with status: \${response.status}\`);
+    throw new Error('Conversion failed with status: ' + response.status);
   }
 }`;
   }
