@@ -379,9 +379,9 @@ public class MobileConverterController {
     @PostMapping(value = "/converters/base64-decode", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Base64 decode a string")
     public ResponseEntity<?> base64Decode(@RequestBody Map<String, String> body) {
-        String encoded = body.get("base64");
+        String encoded = body.get("base64") != null ? body.get("base64") : body.get("encoded");
         if (encoded == null) {
-            return ResponseEntity.badRequest().body(Map.of("error", "'base64' field is required."));
+            return ResponseEntity.badRequest().body(Map.of("error", "'encoded' or 'base64' field is required."));
         }
         try {
             byte[] decoded = Base64.getDecoder().decode(encoded.replaceAll("\\s+", ""));

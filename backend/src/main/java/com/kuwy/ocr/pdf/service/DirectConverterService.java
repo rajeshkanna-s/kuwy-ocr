@@ -68,6 +68,13 @@ public class DirectConverterService {
     }
 
     public DirectConversionResult wordToPdf(MultipartFile file) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Word document file is required and cannot be empty.");
+        }
+        String originalFilename = file.getOriginalFilename();
+        if (originalFilename != null && !originalFilename.toLowerCase().endsWith(".docx") && !originalFilename.toLowerCase().endsWith(".doc")) {
+            throw new IllegalArgumentException("Invalid file format. Word converter only accepts .docx or .doc files.");
+        }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
         File input = saveMultipart(file, dir, "input.docx");
@@ -79,11 +86,14 @@ public class DirectConverterService {
     }
 
     public DirectConversionResult imagesToPdf(List<MultipartFile> files) throws IOException {
+        if (files == null || files.isEmpty()) {
+            throw new IllegalArgumentException("At least one image file (JPG, PNG, WebP) is required.");
+        }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
         List<File> inputs = saveMultiparts(files, dir);
         if (inputs.isEmpty()) {
-            throw new IllegalArgumentException("At least one valid image file is required.");
+            throw new IllegalArgumentException("At least one valid non-empty image file is required.");
         }
         File output = dir.resolve("converted_images.pdf").toFile();
 
@@ -92,6 +102,9 @@ public class DirectConverterService {
     }
 
     public DirectConversionResult pdfToImages(MultipartFile file, String format, Integer dpi) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("PDF file is required and cannot be empty.");
+        }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
         File input = saveMultipart(file, dir, "input.pdf");
@@ -107,6 +120,9 @@ public class DirectConverterService {
     }
 
     public DirectConversionResult htmlToPdf(MultipartFile file, String htmlString) throws IOException {
+        if ((file == null || file.isEmpty()) && (htmlString == null || htmlString.isBlank())) {
+            throw new IllegalArgumentException("Either an HTML file or 'html' text parameter must be provided.");
+        }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
         File input = null;
@@ -120,6 +136,9 @@ public class DirectConverterService {
     }
 
     public DirectConversionResult compressPdf(MultipartFile file) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("PDF file is required for compression.");
+        }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
         File input = saveMultipart(file, dir, "input.pdf");
@@ -130,11 +149,14 @@ public class DirectConverterService {
     }
 
     public DirectConversionResult compressImages(List<MultipartFile> files, Float quality) throws IOException {
+        if (files == null || files.isEmpty()) {
+            throw new IllegalArgumentException("At least one image file is required for compression.");
+        }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
         List<File> inputs = saveMultiparts(files, dir);
         if (inputs.isEmpty()) {
-            throw new IllegalArgumentException("At least one image is required for compression.");
+            throw new IllegalArgumentException("At least one valid image is required for compression.");
         }
         float q = (quality != null && quality > 0.05f && quality <= 1.0f) ? quality : 0.7f;
         File output = processingEngine.compressImage(inputs, q, dir.toFile());
@@ -193,6 +215,12 @@ public class DirectConverterService {
     }
 
     public DirectConversionResult deletePages(MultipartFile file, List<Integer> pages) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("PDF file is required and cannot be empty.");
+        }
+        if (pages == null || pages.isEmpty()) {
+            throw new IllegalArgumentException("Parameter 'pages' is required to delete pages (e.g. 2,4).");
+        }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
         File input = saveMultipart(file, dir, "input.pdf");
@@ -203,6 +231,12 @@ public class DirectConverterService {
     }
 
     public DirectConversionResult extractPages(MultipartFile file, List<Integer> pages) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("PDF file is required and cannot be empty.");
+        }
+        if (pages == null || pages.isEmpty()) {
+            throw new IllegalArgumentException("Parameter 'pages' is required to extract pages (e.g. 1,3,5).");
+        }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
         File input = saveMultipart(file, dir, "input.pdf");
@@ -213,6 +247,12 @@ public class DirectConverterService {
     }
 
     public DirectConversionResult organizePdf(MultipartFile file, String pageOrder, Integer rotationDegrees) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("PDF file is required and cannot be empty.");
+        }
+        if (pageOrder == null || pageOrder.isBlank()) {
+            throw new IllegalArgumentException("Parameter 'order' is required to re-arrange pages (e.g. '3,1,2').");
+        }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
         File input = saveMultipart(file, dir, "input.pdf");
@@ -223,6 +263,12 @@ public class DirectConverterService {
     }
 
     public DirectConversionResult protectPdf(MultipartFile file, String userPassword, String ownerPassword) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("PDF file is required and cannot be empty.");
+        }
+        if (userPassword == null || userPassword.isBlank()) {
+            throw new IllegalArgumentException("Password is required to encrypt and protect the PDF.");
+        }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
         File input = saveMultipart(file, dir, "input.pdf");
@@ -233,6 +279,12 @@ public class DirectConverterService {
     }
 
     public DirectConversionResult unlockPdf(MultipartFile file, String password) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("PDF file is required and cannot be empty.");
+        }
+        if (password == null || password.isBlank()) {
+            throw new IllegalArgumentException("Password is required to decrypt and unlock the PDF.");
+        }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
         File input = saveMultipart(file, dir, "input.pdf");
@@ -243,6 +295,12 @@ public class DirectConverterService {
     }
 
     public DirectConversionResult watermarkPdf(MultipartFile file, String text, Float opacity, Integer fontSize) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("PDF file is required and cannot be empty.");
+        }
+        if (text == null || text.isBlank()) {
+            throw new IllegalArgumentException("Watermark text is required.");
+        }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
         File input = saveMultipart(file, dir, "input.pdf");
@@ -256,6 +314,9 @@ public class DirectConverterService {
     }
 
     public DirectConversionResult addPageNumbers(MultipartFile file, String position, String format) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("PDF file is required and cannot be empty.");
+        }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
         File input = saveMultipart(file, dir, "input.pdf");
@@ -269,6 +330,12 @@ public class DirectConverterService {
     }
 
     public DirectConversionResult editPdf(MultipartFile file, String text, Float xPos, Float yPos, Integer fontSize, String colorHex, MultipartFile signatureFile) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("PDF file is required and cannot be empty.");
+        }
+        if (text == null || text.isBlank()) {
+            throw new IllegalArgumentException("Text content is required for editing PDF.");
+        }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
         File input = saveMultipart(file, dir, "input.pdf");
