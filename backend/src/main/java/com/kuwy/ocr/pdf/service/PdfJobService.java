@@ -59,7 +59,7 @@ public class PdfJobService {
     /**
      * Submit and queue a new PDF processing job.
      */
-    public PdfJobResponse submitJob(PdfToolType toolType, List<MultipartFile> files, PdfToolParams params, String source) {
+    public PdfJobResponse submitJob(PdfToolType toolType, List<MultipartFile> files, PdfToolParams params, String source, String ownerEmail) {
         boolean hasFiles = files != null && !files.isEmpty();
         boolean hasHtmlSnippet = toolType == PdfToolType.HTML_TO_PDF && params != null && params.getHtmlContent() != null && !params.getHtmlContent().isBlank();
 
@@ -95,6 +95,7 @@ public class PdfJobService {
                 .status("QUEUED")
                 .progress(10)
                 .source(source != null ? source : "WEB")
+                .ownerEmail(ownerEmail)
                 .inputFileCount(inputCount)
                 .parametersJson(paramsJson)
                 .createdAt(LocalDateTime.now())
@@ -300,14 +301,14 @@ public class PdfJobService {
         return CompletableFuture.completedFuture(null);
     }
 
-    public PdfJobResponse getJobStatus(String jobUuid) {
-        PdfJob job = jobRepository.findByUuid(jobUuid)
+    public PdfJobResponse getJobStatus(String jobUuid, String ownerEmail, boolean admin) {
+        PdfJob job = jobRepository.findByUuidForOwner(jobUuid, ownerEmail, admin)
                 .orElseThrow(() -> new RuntimeException("PDF job not found with UUID: " + jobUuid));
         return mapToResponse(job);
     }
 
-    public File getJobOutputFile(String jobUuid) {
-        PdfJob job = jobRepository.findByUuid(jobUuid)
+    public File getJobOutputFile(String jobUuid, String ownerEmail, boolean admin) {
+        PdfJob job = jobRepository.findByUuidForOwner(jobUuid, ownerEmail, admin)
                 .orElseThrow(() -> new RuntimeException("PDF job not found with UUID: " + jobUuid));
 
         if (!"COMPLETED".equalsIgnoreCase(job.getStatus())) {
@@ -325,8 +326,8 @@ public class PdfJobService {
         return file;
     }
 
-    public List<PdfJobResponse> listRecentJobs(int limit) {
-        return jobRepository.findRecentJobs(Math.max(1, limit)).stream()
+    public List<PdfJobResponse> listRecentJobs(int limit, String ownerEmail, boolean admin) {
+        return jobRepository.findRecentJobsForOwner(Math.max(1, limit), ownerEmail, admin).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }

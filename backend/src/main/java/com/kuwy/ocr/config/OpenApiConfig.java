@@ -19,7 +19,7 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("Kuwy OCR & PDF Utility Hub API")
-                        .description("High-precision KYC Document OCR, iLovePDF-style Processing Hub, and JWT Authentication Platform. Authenticate at /api/v1/auth/login or use demo credentials (demo@kuwy.com / Password@123).")
+                        .description("High-precision KYC Document OCR and PDF processing platform. Authenticate at /api/v1/auth/login.")
                         .version("1.0.0")
                         .contact(new Contact().name("Kuwy Engineering").email("support@kuwy.com"))
                         .license(new License().name("Apache 2.0")))

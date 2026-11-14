@@ -39,7 +39,7 @@ public class PdfToolsController {
     }
 
     /* -------------------------------------------------------------
-       Module 1 — Organize PDF
+       Module 1 Ã¢â‚¬â€ Organize PDF
        ------------------------------------------------------------- */
 
     @PostMapping(value = "/organize/merge", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -48,7 +48,7 @@ public class PdfToolsController {
             @Parameter(description = "Two or more PDF files to merge")
             @RequestParam("files") List<MultipartFile> files,
             HttpServletRequest request) {
-        PdfJobResponse res = jobService.submitJob(PdfToolType.MERGE, files, null, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.MERGE, files, null, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
@@ -59,7 +59,7 @@ public class PdfToolsController {
             @RequestParam(value = "pageRanges", required = false) String pageRanges,
             HttpServletRequest request) {
         PdfToolParams params = PdfToolParams.builder().pageRanges(pageRanges).build();
-        PdfJobResponse res = jobService.submitJob(PdfToolType.SPLIT, List.of(file), params, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.SPLIT, List.of(file), params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
@@ -70,7 +70,7 @@ public class PdfToolsController {
             @RequestParam(value = "degrees", defaultValue = "90") int degrees,
             HttpServletRequest request) {
         PdfToolParams params = PdfToolParams.builder().degrees(degrees).build();
-        PdfJobResponse res = jobService.submitJob(PdfToolType.ROTATE, List.of(file), params, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.ROTATE, List.of(file), params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
@@ -81,7 +81,7 @@ public class PdfToolsController {
             @RequestParam("pages") List<Integer> pages,
             HttpServletRequest request) {
         PdfToolParams params = PdfToolParams.builder().pages(pages).build();
-        PdfJobResponse res = jobService.submitJob(PdfToolType.DELETE_PAGES, List.of(file), params, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.DELETE_PAGES, List.of(file), params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
@@ -92,12 +92,12 @@ public class PdfToolsController {
             @RequestParam("pages") List<Integer> pages,
             HttpServletRequest request) {
         PdfToolParams params = PdfToolParams.builder().pages(pages).build();
-        PdfJobResponse res = jobService.submitJob(PdfToolType.EXTRACT_PAGES, List.of(file), params, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.EXTRACT_PAGES, List.of(file), params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
     /* -------------------------------------------------------------
-       Module 2 — Optimize PDF
+       Module 2 Ã¢â‚¬â€ Optimize PDF
        ------------------------------------------------------------- */
 
     @PostMapping(value = "/optimize/compress", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -105,7 +105,7 @@ public class PdfToolsController {
     public ResponseEntity<PdfJobResponse> compressPdf(
             @RequestParam("file") MultipartFile file,
             HttpServletRequest request) {
-        PdfJobResponse res = jobService.submitJob(PdfToolType.COMPRESS, List.of(file), null, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.COMPRESS, List.of(file), null, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
@@ -116,12 +116,12 @@ public class PdfToolsController {
             @RequestParam(value = "language", defaultValue = "eng") String language,
             HttpServletRequest request) {
         PdfToolParams params = PdfToolParams.builder().ocrLanguage(language).build();
-        PdfJobResponse res = jobService.submitJob(PdfToolType.OCR, List.of(file), params, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.OCR, List.of(file), params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
     /* -------------------------------------------------------------
-       Module 3 — Convert to / from PDF
+       Module 3 Ã¢â‚¬â€ Convert to / from PDF
        ------------------------------------------------------------- */
 
     @PostMapping(value = "/convert/word-to-pdf", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -129,7 +129,7 @@ public class PdfToolsController {
     public ResponseEntity<PdfJobResponse> wordToPdf(
             @RequestParam("file") MultipartFile file,
             HttpServletRequest request) {
-        PdfJobResponse res = jobService.submitJob(PdfToolType.WORD_TO_PDF, List.of(file), null, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.WORD_TO_PDF, List.of(file), null, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
@@ -138,7 +138,7 @@ public class PdfToolsController {
     public ResponseEntity<PdfJobResponse> imagesToPdf(
             @RequestParam("files") List<MultipartFile> files,
             HttpServletRequest request) {
-        PdfJobResponse res = jobService.submitJob(PdfToolType.IMAGES_TO_PDF, files, null, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.IMAGES_TO_PDF, files, null, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
@@ -150,12 +150,12 @@ public class PdfToolsController {
             @RequestParam(value = "dpi", defaultValue = "150") int dpi,
             HttpServletRequest request) {
         PdfToolParams params = PdfToolParams.builder().imageFormat(format).dpi(dpi).build();
-        PdfJobResponse res = jobService.submitJob(PdfToolType.PDF_TO_IMAGES, List.of(file), params, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.PDF_TO_IMAGES, List.of(file), params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
     /* -------------------------------------------------------------
-       Module 4 — Edit PDF
+       Module 4 Ã¢â‚¬â€ Edit PDF
        ------------------------------------------------------------- */
 
     @PostMapping(value = "/edit/watermark", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -171,7 +171,7 @@ public class PdfToolsController {
                 .watermarkOpacity(opacity)
                 .watermarkFontSize(fontSize)
                 .build();
-        PdfJobResponse res = jobService.submitJob(PdfToolType.WATERMARK, List.of(file), params, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.WATERMARK, List.of(file), params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
@@ -186,12 +186,12 @@ public class PdfToolsController {
                 .pageNumberPosition(position)
                 .pageNumberFormat(format)
                 .build();
-        PdfJobResponse res = jobService.submitJob(PdfToolType.PAGE_NUMBERS, List.of(file), params, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.PAGE_NUMBERS, List.of(file), params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
     /* -------------------------------------------------------------
-       Module 5 — Security
+       Module 5 Ã¢â‚¬â€ Security
        ------------------------------------------------------------- */
 
     @PostMapping(value = "/security/protect", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -205,7 +205,7 @@ public class PdfToolsController {
                 .password(password)
                 .ownerPassword(ownerPassword)
                 .build();
-        PdfJobResponse res = jobService.submitJob(PdfToolType.PROTECT, List.of(file), params, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.PROTECT, List.of(file), params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
@@ -216,7 +216,7 @@ public class PdfToolsController {
             @RequestParam("password") String password,
             HttpServletRequest request) {
         PdfToolParams params = PdfToolParams.builder().password(password).build();
-        PdfJobResponse res = jobService.submitJob(PdfToolType.UNLOCK, List.of(file), params, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.UNLOCK, List.of(file), params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
@@ -232,7 +232,7 @@ public class PdfToolsController {
     }
 
     /* -------------------------------------------------------------
-       Module 6 — Extended Tools (Crop, Compress Image, Edit PDF, Image to Text, Organize, HTML to PDF)
+       Module 6 Ã¢â‚¬â€ Extended Tools (Crop, Compress Image, Edit PDF, Image to Text, Organize, HTML to PDF)
        ------------------------------------------------------------- */
 
     @PostMapping(value = "/edit/crop", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -252,7 +252,7 @@ public class PdfToolsController {
                 .cropMarginRight(right)
                 .build();
         List<MultipartFile> inputFiles = resolveFiles(file, files);
-        PdfJobResponse res = jobService.submitJob(PdfToolType.CROP_PDF, inputFiles, params, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.CROP_PDF, inputFiles, params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
@@ -265,7 +265,7 @@ public class PdfToolsController {
             HttpServletRequest request) {
         PdfToolParams params = PdfToolParams.builder().imageQuality(quality).build();
         List<MultipartFile> inputFiles = resolveFiles(file, files);
-        PdfJobResponse res = jobService.submitJob(PdfToolType.COMPRESS_IMAGE, inputFiles, params, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.COMPRESS_IMAGE, inputFiles, params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
@@ -292,7 +292,7 @@ public class PdfToolsController {
         if (signature != null && !signature.isEmpty()) {
             inputFiles.add(signature);
         }
-        PdfJobResponse res = jobService.submitJob(PdfToolType.EDIT_PDF, inputFiles, params, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.EDIT_PDF, inputFiles, params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
@@ -305,7 +305,7 @@ public class PdfToolsController {
             HttpServletRequest request) {
         PdfToolParams params = PdfToolParams.builder().ocrLanguage(language).build();
         List<MultipartFile> inputFiles = resolveFiles(file, files);
-        PdfJobResponse res = jobService.submitJob(PdfToolType.IMAGE_TO_TEXT, inputFiles, params, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.IMAGE_TO_TEXT, inputFiles, params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
@@ -322,7 +322,7 @@ public class PdfToolsController {
                 .degrees(degrees)
                 .build();
         List<MultipartFile> inputFiles = resolveFiles(file, files);
-        PdfJobResponse res = jobService.submitJob(PdfToolType.ORGANIZE_PDF, inputFiles, params, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.ORGANIZE_PDF, inputFiles, params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
@@ -335,7 +335,7 @@ public class PdfToolsController {
             HttpServletRequest request) {
         PdfToolParams params = PdfToolParams.builder().htmlContent(html).build();
         List<MultipartFile> inputFiles = resolveFiles(file, files);
-        PdfJobResponse res = jobService.submitJob(PdfToolType.HTML_TO_PDF, inputFiles, params, resolveSource(request));
+        PdfJobResponse res = jobService.submitJob(PdfToolType.HTML_TO_PDF, inputFiles, params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
@@ -345,14 +345,14 @@ public class PdfToolsController {
 
     @GetMapping("/jobs/{jobId}")
     @Operation(summary = "Check asynchronous PDF processing job status")
-    public ResponseEntity<PdfJobResponse> getJobStatus(@PathVariable("jobId") String jobId) {
-        return ResponseEntity.ok(jobService.getJobStatus(jobId));
+    public ResponseEntity<PdfJobResponse> getJobStatus(@PathVariable("jobId") String jobId, HttpServletRequest request) {
+        return ResponseEntity.ok(jobService.getJobStatus(jobId, authenticatedEmail(request), isAdmin(request)));
     }
 
     @GetMapping("/jobs/{jobId}/download")
     @Operation(summary = "Download completed processed PDF or ZIP output")
-    public ResponseEntity<Resource> downloadJobOutput(@PathVariable("jobId") String jobId) {
-        File file = jobService.getJobOutputFile(jobId);
+    public ResponseEntity<Resource> downloadJobOutput(@PathVariable("jobId") String jobId, HttpServletRequest request) {
+        File file = jobService.getJobOutputFile(jobId, authenticatedEmail(request), isAdmin(request));
         String name = file.getName().toLowerCase();
         MediaType mediaType;
         if (name.endsWith(".zip")) {
@@ -376,8 +376,22 @@ public class PdfToolsController {
     @GetMapping("/history")
     @Operation(summary = "Get recent PDF utility processing operations")
     public ResponseEntity<List<PdfJobResponse>> getHistory(
-            @RequestParam(value = "limit", defaultValue = "20") int limit) {
-        return ResponseEntity.ok(jobService.listRecentJobs(limit));
+            @RequestParam(value = "limit", defaultValue = "20") int limit,
+            HttpServletRequest request) {
+        return ResponseEntity.ok(jobService.listRecentJobs(limit, authenticatedEmail(request), isAdmin(request)));
+    }
+
+    private String authenticatedEmail(HttpServletRequest request) {
+        Object email = request.getAttribute("AUTHENTICATED_USER_EMAIL");
+        if (email == null || email.toString().isBlank()) {
+            throw new IllegalStateException("Authenticated user is required");
+        }
+        return email.toString();
+    }
+
+    private boolean isAdmin(HttpServletRequest request) {
+        return "ROLE_ADMIN".equals(request.getAttribute("AUTHENTICATED_USER_ROLE"));
     }
 }
+
 

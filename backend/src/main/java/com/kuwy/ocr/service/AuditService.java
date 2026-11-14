@@ -35,7 +35,11 @@ public class AuditService {
         }
 
         ExtractionAudit audit = new ExtractionAudit();
-        audit.setDocumentId(documentId);
+        if (documentId != null && documentRepository.findById(documentId).isPresent()) {
+            audit.setDocumentId(documentId);
+        } else {
+            audit.setDocumentId(null);
+        }
         audit.setAction(action);
         audit.setSource(source != null ? source : "API");
         audit.setStatus(status);
@@ -46,11 +50,11 @@ public class AuditService {
         auditRepository.save(audit);
 
         // Track count on document
-        if (documentId != null) {
+        if (audit.getDocumentId() != null) {
             if ("FRONTEND".equalsIgnoreCase(source)) {
-                documentRepository.incrementFrontendAccessCount(documentId);
+                documentRepository.incrementFrontendAccessCount(audit.getDocumentId());
             } else {
-                documentRepository.incrementApiAccessCount(documentId);
+                documentRepository.incrementApiAccessCount(audit.getDocumentId());
             }
         }
     }
@@ -65,6 +69,12 @@ public class AuditService {
         return auditRepository.findAll(limit).stream()
                 .map(this::mapToDto)
                 .collect(Collectors.toList());
+    }
+
+    public void requireDocumentAccess(Long documentId, String ownerEmail, boolean admin) {
+        if (ownerEmail == null || documentRepository.findByIdForOwner(documentId, ownerEmail, admin).isEmpty()) {
+            throw new IllegalStateException("You do not have access to this document");
+        }
     }
 
     private AuditLogResponse mapToDto(ExtractionAudit a) {

@@ -254,13 +254,13 @@ export const PdfToolsHubPage: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const categories: { key: string; label: string; count: number }[] = [
-    { key: 'ALL', label: 'All Tools', count: PDF_TOOLS.length },
-    { key: 'Organize', label: 'Organize PDF', count: PDF_TOOLS.filter((t) => t.category === 'Organize').length },
-    { key: 'Optimize', label: 'Optimize PDF', count: PDF_TOOLS.filter((t) => t.category === 'Optimize').length },
-    { key: 'Convert', label: 'Convert', count: PDF_TOOLS.filter((t) => t.category === 'Convert').length },
-    { key: 'Edit', label: 'Edit PDF', count: PDF_TOOLS.filter((t) => t.category === 'Edit').length },
-    { key: 'Security', label: 'Security', count: PDF_TOOLS.filter((t) => t.category === 'Security').length },
+  const categories: { key: string; label: string; count: number; icon: string }[] = [
+    { key: 'ALL', label: 'All Tools', count: PDF_TOOLS.length, icon: 'bi-grid-fill' },
+    { key: 'Organize', label: 'Organize PDF', count: PDF_TOOLS.filter((t) => t.category === 'Organize').length, icon: 'bi-folder-symlink' },
+    { key: 'Optimize', label: 'Optimize PDF', count: PDF_TOOLS.filter((t) => t.category === 'Optimize').length, icon: 'bi-lightning-charge-fill' },
+    { key: 'Convert', label: 'Convert', count: PDF_TOOLS.filter((t) => t.category === 'Convert').length, icon: 'bi-arrow-left-right' },
+    { key: 'Edit', label: 'Edit PDF', count: PDF_TOOLS.filter((t) => t.category === 'Edit').length, icon: 'bi-pencil-square' },
+    { key: 'Security', label: 'Security', count: PDF_TOOLS.filter((t) => t.category === 'Security').length, icon: 'bi-shield-lock-fill' },
   ];
 
   const filteredTools = PDF_TOOLS.filter((tool) => {
@@ -274,13 +274,13 @@ export const PdfToolsHubPage: React.FC = () => {
   });
 
   return (
-    <div className="container-fluid px-lg-4 px-3 py-3">
+    <div className="container-fluid px-lg-4 px-3 py-3 animate-fade-in">
       {/* Executive Hero Banner */}
       <div
         className="card border-0 text-white p-4 p-lg-5 mb-4 shadow-sm"
         style={{
-          background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #0f172a 100%)',
-          borderRadius: '16px',
+          background: 'linear-gradient(135deg, #090d16 0%, #1e1b4b 55%, #0f172a 100%)',
+          borderRadius: '18px',
           position: 'relative',
           overflow: 'hidden',
           border: '1px solid rgba(255, 255, 255, 0.08)',
@@ -288,8 +288,23 @@ export const PdfToolsHubPage: React.FC = () => {
       >
         <div className="row align-items-center">
           <div className="col-lg-8">
-            <div className="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-3" style={{ background: 'rgba(59, 130, 246, 0.15)', border: '1px solid rgba(96, 165, 250, 0.3)' }}>
-              <i className="bi bi-cpu-fill text-info"></i>
+            <div
+              className="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-3 shadow-xs"
+              style={{
+                background: 'rgba(59, 130, 246, 0.16)',
+                border: '1px solid rgba(96, 165, 250, 0.35)',
+              }}
+            >
+              <span
+                style={{
+                  width: '6px',
+                  height: '6px',
+                  borderRadius: '50%',
+                  backgroundColor: '#38bdf8',
+                  animation: 'kuwyPulseGlow 2s infinite',
+                  display: 'inline-block',
+                }}
+              ></span>
               <span className="small fw-bold text-info text-uppercase" style={{ fontSize: '0.74rem', letterSpacing: '0.05em' }}>
                 Apache PDFBox 3.x & Tess4J OCR Processing Platform
               </span>
@@ -326,16 +341,19 @@ export const PdfToolsHubPage: React.FC = () => {
       {/* Filter Ribbon & Live Search Toolbar */}
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
         {/* Category Pills */}
-        <div className="d-flex gap-1 flex-wrap">
+        <div className="d-flex gap-1.5 flex-wrap">
           {categories.map((c) => {
             const active = selectedCategory === c.key;
             return (
               <button
                 key={c.key}
-                className={`btn btn-sm ${active ? 'btn-primary' : 'btn-outline-secondary bg-white'} shadow-xs fw-semibold`}
-                style={{ fontSize: '0.8rem', borderRadius: '8px', padding: '6px 14px' }}
+                className={`btn btn-sm ${
+                  active ? 'btn-primary shadow-xs' : 'btn-outline-secondary bg-white'
+                } fw-semibold d-inline-flex align-items-center gap-1.5 transition-all`}
+                style={{ fontSize: '0.8rem', borderRadius: '10px', padding: '6px 14px' }}
                 onClick={() => setSelectedCategory(c.key)}
               >
+                <i className={`bi ${c.icon}`}></i>
                 <span>{c.label}</span>
                 <span className={`badge ms-1 ${active ? 'bg-white text-primary' : 'bg-light text-muted border'}`}>
                   {c.count}
@@ -345,7 +363,7 @@ export const PdfToolsHubPage: React.FC = () => {
           })}
         </div>
 
-        {/* Search Input */}
+        {/* Search Input & Counter */}
         <div className="d-flex align-items-center gap-2 w-100 w-md-auto">
           <div className="input-group input-group-sm w-100" style={{ maxWidth: '320px' }}>
             <span className="input-group-text bg-white border-end-0 text-muted">
@@ -370,40 +388,52 @@ export const PdfToolsHubPage: React.FC = () => {
         </div>
       </div>
 
-      {/* PDF Tool Cards Grid */}
-      <div className="row g-3">
+      {/* Empty State */}
+      {filteredTools.length === 0 ? (
+        <div className="card bg-white border p-5 text-center my-4" style={{ borderRadius: '16px' }}>
+          <div
+            className="mx-auto mb-3 d-flex align-items-center justify-content-center bg-light text-muted"
+            style={{ width: '60px', height: '60px', borderRadius: '14px', fontSize: '1.75rem' }}
+          >
+            <i className="bi bi-funnel"></i>
+          </div>
+          <h5 className="fw-bold text-slate-800 mb-1">No matching PDF tools found</h5>
+          <p className="text-muted small mb-3">Try adjusting your search terms or clearing the selected category.</p>
+          <div>
+            <button
+              className="btn btn-sm btn-outline-primary px-3 py-1.5 rounded-pill fw-semibold"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedCategory('ALL');
+              }}
+            >
+              Reset Filters
+            </button>
+          </div>
+        </div>
+      ) : (
+        /* PDF Tool Cards Grid */
+        <div className="row g-3">
         {filteredTools.map((tool) => (
           <div className="col-xl-3 col-lg-4 col-md-6 col-12" key={tool.id}>
             <div
-              className="card-enterprise h-100 p-3 d-flex flex-column justify-content-between transition-all"
-              style={{
-                cursor: 'pointer',
-                border: '1px solid #e2e8f0',
-                transition: 'transform 0.18s ease, box-shadow 0.18s ease',
-              }}
+              className="pdf-tool-card h-100 p-3 d-flex flex-column justify-content-between"
               onClick={() => navigate(`/pdf-tools/${tool.id}`)}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'translateY(-3px)';
-                e.currentTarget.style.boxShadow = '0 8px 20px rgba(15, 23, 42, 0.08)';
-                e.currentTarget.style.borderColor = tool.color;
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = 'translateY(0)';
-                e.currentTarget.style.boxShadow = 'var(--shadow-xs)';
-                e.currentTarget.style.borderColor = '#e2e8f0';
+              style={{
+                ['--tool-color' as any]: tool.color,
               }}
             >
               <div>
                 <div className="d-flex align-items-center justify-content-between mb-3">
                   <div
-                    className="d-flex align-items-center justify-content-center shadow-xs"
+                    className="pdf-tool-icon-wrapper d-flex align-items-center justify-content-center shadow-xs"
                     style={{
-                      width: '44px',
-                      height: '44px',
-                      borderRadius: '11px',
-                      background: `${tool.color}15`,
+                      width: '46px',
+                      height: '46px',
+                      borderRadius: '12px',
+                      background: `${tool.color}18`,
                       color: tool.color,
-                      fontSize: '1.3rem',
+                      fontSize: '1.35rem',
                     }}
                   >
                     <i className={`bi ${tool.icon}`}></i>
@@ -441,7 +471,7 @@ export const PdfToolsHubPage: React.FC = () => {
                 <span className="text-muted small font-monospace" style={{ fontSize: '0.7rem' }}>
                   {tool.multiple ? 'Batch files supported' : 'Single PDF file'}
                 </span>
-                <span className="text-primary fw-bold small d-inline-flex align-items-center gap-1">
+                <span className="text-primary fw-bold small d-inline-flex align-items-center gap-1 pdf-tool-arrow">
                   <span>Open Tool</span>
                   <i className="bi bi-arrow-right"></i>
                 </span>
@@ -450,6 +480,7 @@ export const PdfToolsHubPage: React.FC = () => {
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 };

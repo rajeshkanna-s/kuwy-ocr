@@ -61,7 +61,7 @@ export const ApiDocsPage: React.FC = () => {
     try {
       const res = await fetch('http://localhost:8085/api/v1/converters', {
         headers: {
-          'X-API-KEY': 'kuwy_mobile_live_key_2026',
+          'Authorization': `Bearer ${activeToken}`,
         },
       });
       if (!res.ok) throw new Error(`HTTP error ${res.status}`);
@@ -75,7 +75,6 @@ export const ApiDocsPage: React.FC = () => {
   };
 
   const activeToken = liveToken || '<YOUR_JWT_TOKEN>';
-  const mobileApiKey = 'kuwy_mobile_live_key_2026';
 
   // Filtered direct converters
   const filteredConverters = ALL_CONVERTERS.filter((tool) => {
@@ -89,7 +88,7 @@ export const ApiDocsPage: React.FC = () => {
   });
 
   return (
-    <div className="container-fluid px-lg-5 px-3 py-4" style={{ maxWidth: '1420px' }}>
+    <div className="container-fluid px-lg-5 px-3 py-4 animate-fade-in" style={{ maxWidth: '1420px' }}>
       {/* Page Header */}
       <div className="mb-4">
         <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
@@ -97,7 +96,7 @@ export const ApiDocsPage: React.FC = () => {
             Kuwy API v1.0 • Enterprise Edition
           </span>
           <span className="badge rounded-pill px-3 py-1 font-monospace" style={{ backgroundColor: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1', fontSize: '0.75rem' }}>
-            <i className="bi bi-shield-check text-primary me-1"></i>Bearer JWT (Primary) & API-Key (M2M)
+            <i className="bi bi-shield-lock-fill text-primary me-1"></i>Auth: Bearer JWT Token (Universal)
           </span>
           <span className="badge rounded-pill px-3 py-1 font-monospace" style={{ backgroundColor: '#f0fdf4', color: '#15803d', border: '1px solid #bbf7d0', fontSize: '0.75rem' }}>
             <span className="spinner-grow spinner-grow-sm me-1 text-success" style={{ width: '0.45rem', height: '0.45rem' }}></span>
@@ -174,9 +173,8 @@ export const ApiDocsPage: React.FC = () => {
       {/* Primary Category Separation Tabs: Converter Tools vs OCR APIs vs Auth */}
       <div className="d-flex align-items-stretch align-items-sm-center gap-2 border-bottom mb-4 flex-column flex-sm-row pb-2">
         <button
-          className={`btn btn-md rounded-pill px-4 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 transition-all ${
-            activeTab === 'converters' ? 'btn-dark shadow-sm text-white' : 'btn-outline-secondary bg-white text-secondary'
-          }`}
+          className={`btn btn-md rounded-pill px-4 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 transition-all ${activeTab === 'converters' ? 'btn-dark shadow-sm text-white' : 'btn-outline-secondary bg-white text-secondary'
+            }`}
           onClick={() => setActiveTab('converters')}
         >
           <i className="bi bi-arrow-repeat fs-6 text-primary"></i>
@@ -185,9 +183,8 @@ export const ApiDocsPage: React.FC = () => {
         </button>
 
         <button
-          className={`btn btn-md rounded-pill px-4 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 transition-all ${
-            activeTab === 'ocr' ? 'btn-dark shadow-sm text-white' : 'btn-outline-secondary bg-white text-secondary'
-          }`}
+          className={`btn btn-md rounded-pill px-4 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 transition-all ${activeTab === 'ocr' ? 'btn-dark shadow-sm text-white' : 'btn-outline-secondary bg-white text-secondary'
+            }`}
           onClick={() => setActiveTab('ocr')}
         >
           <i className="bi bi-file-earmark-person fs-6 text-success"></i>
@@ -196,9 +193,8 @@ export const ApiDocsPage: React.FC = () => {
         </button>
 
         <button
-          className={`btn btn-md rounded-pill px-4 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 transition-all ${
-            activeTab === 'auth' ? 'btn-dark shadow-sm text-white' : 'btn-outline-secondary bg-white text-secondary'
-          }`}
+          className={`btn btn-md rounded-pill px-4 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 transition-all ${activeTab === 'auth' ? 'btn-dark shadow-sm text-white' : 'btn-outline-secondary bg-white text-secondary'
+            }`}
           onClick={() => setActiveTab('auth')}
         >
           <i className="bi bi-shield-lock-fill fs-6 text-warning"></i>
@@ -239,7 +235,7 @@ export const ApiDocsPage: React.FC = () => {
                       Authorization: Bearer &lt;token&gt;
                     </span>
                   </div>
-                  <span className="text-muted small" style={{ fontSize: '0.72rem' }}>or <code className="text-dark">X-API-KEY: {mobileApiKey}</code></span>
+                  <span className="text-muted small" style={{ fontSize: '0.72rem' }}>Secures all 25+ converter tools</span>
                 </div>
               </div>
 
@@ -252,7 +248,7 @@ export const ApiDocsPage: React.FC = () => {
                       <span className="fw-bold text-dark small">Set Auth Header</span>
                     </div>
                     <p className="text-secondary small mb-0" style={{ fontSize: '0.78rem', lineHeight: '1.5' }}>
-                      Pass <code>Authorization: Bearer &lt;token&gt;</code> or <code>X-API-KEY: {mobileApiKey}</code> on every HTTP request.
+                      Pass <code>Authorization: Bearer &lt;token&gt;</code> on every HTTP request.
                     </p>
                   </div>
                 </div>
@@ -385,7 +381,7 @@ export const ApiDocsPage: React.FC = () => {
                   Failure Example 1: 400 Bad Request (Invalid File Format)
                 </span>
                 <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.74rem' }}>
-{`HTTP/1.1 400 Bad Request
+                  {`HTTP/1.1 400 Bad Request
 Content-Type: application/json
 
 {
@@ -403,13 +399,13 @@ Content-Type: application/json
                   Failure Example 2: 401 Unauthorized (Missing or Invalid Auth Key)
                 </span>
                 <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.74rem' }}>
-{`HTTP/1.1 401 Unauthorized
+                  {`HTTP/1.1 401 Unauthorized
 Content-Type: application/json
 
 {
   "status": 401,
   "error": "Unauthorized",
-  "message": "Full authentication is required. Please provide X-API-KEY header or Bearer JWT token.",
+  "message": "Full authentication is required. Please provide Authorization: Bearer <token> header.",
   "path": "/api/v1/convert/direct/merge",
   "timestamp": "2026-11-12T18:48:10"
 }`}
@@ -429,7 +425,7 @@ Content-Type: application/json
               <div className="d-flex gap-2">
                 <button
                   className="btn btn-sm btn-outline-danger fw-bold"
-                  onClick={() => handleCopy('catalogCurl', `curl -X GET "http://localhost:8085/api/v1/converters" -H "X-API-KEY: ${mobileApiKey}"`)}
+                  onClick={() => handleCopy('catalogCurl', `curl -X GET "http://localhost:8085/api/v1/converters" -H "Authorization: Bearer ${activeToken}"`)}
                 >
                   <i className={`bi ${copiedId === 'catalogCurl' ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
                   {copiedId === 'catalogCurl' ? 'Copied cURL!' : 'Copy cURL'}
@@ -446,8 +442,8 @@ Content-Type: application/json
 
             <div className="mt-2">
               <pre className="p-2 bg-dark text-white rounded font-monospace small mb-0" style={{ fontSize: '0.74rem' }}>
-{`curl -X GET "http://localhost:8085/api/v1/converters" \\
-  -H "X-API-KEY: ${mobileApiKey}"`}
+                {`curl -X GET "http://localhost:8085/api/v1/converters" \\
+  -H "Authorization: Bearer ${activeToken}"`}
               </pre>
             </div>
 
@@ -627,7 +623,7 @@ Content-Type: application/json
 
                   <div className="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
                     <span className="text-muted small" style={{ fontSize: '0.7rem' }}>
-                      Auth: <code>X-API-KEY: {mobileApiKey}</code>
+                      Auth: <code>Bearer &lt;token&gt;</code>
                     </span>
                     <span className="text-success small fw-semibold" style={{ fontSize: '0.7rem' }}>
                       <i className="bi bi-shield-check me-1"></i> Authenticated
@@ -673,7 +669,7 @@ Content-Type: application/json
                       Authorization: Bearer &lt;token&gt;
                     </span>
                   </div>
-                  <span className="text-muted small" style={{ fontSize: '0.72rem' }}>or <code className="text-dark">X-API-KEY: {mobileApiKey}</code></span>
+                  <span className="text-muted small" style={{ fontSize: '0.72rem' }}>Secures all OCR & KYC pipelines</span>
                 </div>
               </div>
 
@@ -738,7 +734,7 @@ Content-Type: application/json
                 <span className="fw-bold font-monospace text-dark fs-5">/api/documents</span>
                 <span className="text-muted small ms-2">— Upload & Extract Identity Document</span>
               </div>
-              <span className="badge bg-dark text-white font-monospace small">X-API-KEY or Bearer Token</span>
+              <span className="badge bg-dark text-white font-monospace small"><i className="bi bi-shield-lock-fill me-1 text-warning"></i>Bearer Token (Required)</span>
             </div>
 
             <div className="row g-3 mb-3">
@@ -748,10 +744,10 @@ Content-Type: application/json
                   Input Multipart Form Fields
                 </span>
                 <pre className="p-3 bg-light rounded-3 border font-monospace small mb-0" style={{ fontSize: '0.75rem' }}>
-{`Content-Type: multipart/form-data
+                  {`Content-Type: multipart/form-data
 
 Headers:
-  X-API-KEY: kuwy_mobile_live_key_2026
+  Authorization: Bearer <YOUR_JWT_TOKEN>
 
 Form Fields:
   file: [Binary File: JPEG, PNG, PDF up to 50MB]
@@ -766,7 +762,7 @@ Form Fields:
                   Success Output JSON (200 OK)
                 </span>
                 <pre className="p-3 bg-light rounded-3 border font-monospace small mb-0" style={{ fontSize: '0.75rem' }}>
-{`{
+                  {`{
   "id": 1042,
   "fileName": "sample_aadhaar.jpg",
   "documentType": "AADHAR_CARD",
@@ -792,7 +788,7 @@ Form Fields:
                 Failure Example: 400 Bad Request (Missing File or Unreadable Image)
               </span>
               <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.75rem' }}>
-{`HTTP/1.1 400 Bad Request
+                {`HTTP/1.1 400 Bad Request
 Content-Type: application/json
 
 {
@@ -812,7 +808,7 @@ Content-Type: application/json
                 <button
                   className="btn btn-sm btn-outline-danger fw-bold"
                   onClick={() => handleCopy('ocrCurl', `curl -X POST "http://localhost:8085/api/documents" \\
-  -H "X-API-KEY: ${mobileApiKey}" \\
+  -H "Authorization: Bearer ${activeToken}" \\
   -F "file=@/path/to/aadhaar_card.jpg" \\
   -F "documentType=AADHAR_CARD" \\
   -F "language=eng"`)}
@@ -822,8 +818,8 @@ Content-Type: application/json
                 </button>
               </div>
               <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
-{`curl -X POST "http://localhost:8085/api/documents" \\
-  -H "X-API-KEY: ${mobileApiKey}" \\
+                {`curl -X POST "http://localhost:8085/api/documents" \\
+  -H "Authorization: Bearer ${activeToken}" \\
   -F "file=@/path/to/aadhaar_card.jpg" \\
   -F "documentType=AADHAR_CARD" \\
   -F "language=eng"`}
@@ -846,7 +842,7 @@ Content-Type: application/json
                 <div className="mb-2">
                   <span className="small fw-bold text-muted text-uppercase d-block" style={{ fontSize: '0.68rem' }}>Success Output (200 OK)</span>
                   <pre className="p-2 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.72rem' }}>
-{`Content-Type: text/plain
+                    {`Content-Type: text/plain
 
 INVOICE #4092
 Total Amount: Rs. 14,500.00
@@ -857,7 +853,7 @@ Date: 12-Nov-2026`}
                 <div className="mb-2">
                   <span className="small fw-bold text-danger text-uppercase d-block" style={{ fontSize: '0.68rem' }}>Failure Output (400 Bad Request)</span>
                   <pre className="p-2 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.72rem' }}>
-{`{"status": 400, "error": "Bad Request", "message": "At least one image is required for OCR."}`}
+                    {`{"status": 400, "error": "Bad Request", "message": "At least one image is required for OCR."}`}
                   </pre>
                 </div>
 
@@ -867,14 +863,14 @@ Date: 12-Nov-2026`}
                     <button
                       className="btn btn-xs btn-outline-danger py-1 px-2 fw-semibold"
                       style={{ fontSize: '0.7rem' }}
-                      onClick={() => handleCopy('imgTxtCurl', `curl -X POST "http://localhost:8085/api/v1/convert/direct/image-to-text?language=eng" -H "X-API-KEY: ${mobileApiKey}" -F "files=@receipt.jpg"`)}
+                      onClick={() => handleCopy('imgTxtCurl', `curl -X POST "http://localhost:8085/api/v1/convert/direct/image-to-text?language=eng" -H "Authorization: Bearer ${activeToken}" -F "files=@receipt.jpg"`)}
                     >
                       <i className="bi bi-clipboard me-1"></i> Copy
                     </button>
                   </div>
                   <pre className="p-2 bg-dark text-white rounded font-monospace small mb-0" style={{ fontSize: '0.74rem' }}>
-{`curl -X POST "http://localhost:8085/api/v1/convert/direct/image-to-text?language=eng" \\
-  -H "X-API-KEY: ${mobileApiKey}" \\
+                    {`curl -X POST "http://localhost:8085/api/v1/convert/direct/image-to-text?language=eng" \\
+  -H "X-API-KEY: ${activeToken}" \\
   -F "files=@receipt.jpg"`}
                   </pre>
                 </div>
@@ -894,7 +890,7 @@ Date: 12-Nov-2026`}
                 <div className="mb-2">
                   <span className="small fw-bold text-muted text-uppercase d-block" style={{ fontSize: '0.68rem' }}>Success Output (200 OK)</span>
                   <pre className="p-2 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.72rem' }}>
-{`Content-Type: text/plain
+                    {`Content-Type: text/plain
 
 Page 1 Text Content...
 Page 2 Text Content...`}
@@ -904,7 +900,7 @@ Page 2 Text Content...`}
                 <div className="mb-2">
                   <span className="small fw-bold text-danger text-uppercase d-block" style={{ fontSize: '0.68rem' }}>Failure Output (400 Bad Request)</span>
                   <pre className="p-2 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.72rem' }}>
-{`{"status": 400, "error": "Bad Request", "message": "PDF file is required and cannot be empty."}`}
+                    {`{"status": 400, "error": "Bad Request", "message": "PDF file is required and cannot be empty."}`}
                   </pre>
                 </div>
 
@@ -914,14 +910,14 @@ Page 2 Text Content...`}
                     <button
                       className="btn btn-xs btn-outline-danger py-1 px-2 fw-semibold"
                       style={{ fontSize: '0.7rem' }}
-                      onClick={() => handleCopy('scannedPdfOcrCurl', `curl -X POST "http://localhost:8085/api/v1/convert/direct/ocr?language=eng" -H "X-API-KEY: ${mobileApiKey}" -F "file=@scanned.pdf"`)}
+                      onClick={() => handleCopy('scannedPdfOcrCurl', `curl -X POST "http://localhost:8085/api/v1/convert/direct/ocr?language=eng" -H "X-API-KEY: ${activeToken}" -F "file=@scanned.pdf"`)}
                     >
                       <i className="bi bi-clipboard me-1"></i> Copy
                     </button>
                   </div>
                   <pre className="p-2 bg-dark text-white rounded font-monospace small mb-0" style={{ fontSize: '0.74rem' }}>
-{`curl -X POST "http://localhost:8085/api/v1/convert/direct/ocr?language=eng" \\
-  -H "X-API-KEY: ${mobileApiKey}" \\
+                    {`curl -X POST "http://localhost:8085/api/v1/convert/direct/ocr?language=eng" \\
+  -H "X-API-KEY: ${activeToken}" \\
   -F "file=@scanned.pdf"`}
                   </pre>
                 </div>
@@ -952,7 +948,7 @@ Page 2 Text Content...`}
                     Universal Bearer Token Architecture
                   </h3>
                   <p className="text-secondary small mb-3" style={{ lineHeight: '1.6' }}>
-                    Mobile applications and automated clients can authenticate using either a signed <strong>JWT Bearer Token</strong> via credentials login, or the static machine-to-machine key <code className="text-dark bg-light px-2 py-1 rounded border">X-API-KEY: {mobileApiKey}</code>. <strong>Both methods grant 100% full access to every API endpoint</strong> across the entire Kuwy system (Converters, OCR, and Utilities).
+                    Every API endpoint across the Kuwy ecosystem (all 20+ Converter Tools, Identity OCR & KYC APIs, and Data Utilities) is strictly secured with RFC 6750 <strong>JWT Bearer Token</strong> authentication. Once authenticated, passing <code>Authorization: Bearer &lt;token&gt;</code> grants 100% full access to every API with per-user data isolation and auditing.
                   </p>
 
                   <div className="p-3 rounded-3 mb-3 border bg-light shadow-xs" style={{ borderColor: '#e2e8f0' }}>
@@ -1052,13 +1048,13 @@ Page 2 Text Content...`}
                   <div className="col-6">
                     <span className="small fw-bold text-muted text-uppercase d-block" style={{ fontSize: '0.68rem' }}>Success (200 OK)</span>
                     <pre className="p-2 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.7rem' }}>
-{`{"token":"eyJ0e...","user":{"email":"demo@kuwy.com"}}`}
+                      {`{"token":"eyJ0e...","user":{"email":"demo@kuwy.com"}}`}
                     </pre>
                   </div>
                   <div className="col-6">
                     <span className="small fw-bold text-danger text-uppercase d-block" style={{ fontSize: '0.68rem' }}>Failure (401 Unauthorized)</span>
                     <pre className="p-2 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.7rem' }}>
-{`{"status":401,"error":"Invalid credentials"}`}
+                      {`{"status":401,"error":"Invalid credentials"}`}
                     </pre>
                   </div>
                 </div>
@@ -1076,7 +1072,7 @@ Page 2 Text Content...`}
                   </button>
                 </div>
                 <pre className="p-2 bg-dark text-white rounded font-monospace small mb-0" style={{ fontSize: '0.74rem' }}>
-{`curl -X POST "http://localhost:8085/api/v1/auth/login" \\
+                  {`curl -X POST "http://localhost:8085/api/v1/auth/login" \\
   -H "Content-Type: application/json" \\
   -d '{"email":"demo@kuwy.com","password":"Password@123"}'`}
                 </pre>
@@ -1095,13 +1091,13 @@ Page 2 Text Content...`}
                   <div className="col-6">
                     <span className="small fw-bold text-muted text-uppercase d-block" style={{ fontSize: '0.68rem' }}>Success (200 OK)</span>
                     <pre className="p-2 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.7rem' }}>
-{`{"id":1,"name":"Kuwy User","email":"demo@kuwy.com"}`}
+                      {`{"id":1,"name":"Kuwy User","email":"demo@kuwy.com"}`}
                     </pre>
                   </div>
                   <div className="col-6">
                     <span className="small fw-bold text-danger text-uppercase d-block" style={{ fontSize: '0.68rem' }}>Failure (401 Unauthorized)</span>
                     <pre className="p-2 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.7rem' }}>
-{`{"status":401,"error":"Token expired"}`}
+                      {`{"status":401,"error":"Token expired"}`}
                     </pre>
                   </div>
                 </div>
@@ -1118,7 +1114,7 @@ Page 2 Text Content...`}
                   </button>
                 </div>
                 <pre className="p-2 bg-dark text-white rounded font-monospace small mb-0" style={{ fontSize: '0.74rem' }}>
-{`curl -X GET "http://localhost:8085/api/v1/auth/me" \\
+                  {`curl -X GET "http://localhost:8085/api/v1/auth/me" \\
   -H "Authorization: Bearer ${activeToken}"`}
                 </pre>
               </div>
@@ -1179,8 +1175,8 @@ curl -X POST "http://localhost:8085/api/v1/convert/direct/image-to-text?language
   -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "files=@receipt.jpg"
 
-# Note: Static Machine-to-Machine API Key also supported interchangeably:
-# -H "X-API-KEY: kuwy_mobile_live_key_2026"`;
+# Mandatory Header for All Requests:
+# -H "Authorization: Bearer <YOUR_JWT_TOKEN>"`;
 
     case 'swift':
       return `// Swift 5.5+ (iOS 15+) using async/await & URLSession
@@ -1360,7 +1356,7 @@ const ALL_CONVERTERS = [
     successResponse: `HTTP/1.1 200 OK\nContent-Type: application/pdf\nContent-Disposition: attachment; filename="document.pdf"`,
     failureResponse: `HTTP/1.1 400 Bad Request\n{\n  "status": 400,\n  "error": "Bad Request",\n  "message": "Invalid file format. Word converter only accepts .docx or .doc files."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/word-to-pdf" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@sample.docx" \\
   -o converted.pdf`,
   },
@@ -1379,7 +1375,7 @@ const ALL_CONVERTERS = [
     successResponse: `HTTP/1.1 200 OK\nContent-Type: application/pdf\nContent-Disposition: attachment; filename="converted_images.pdf"`,
     failureResponse: `HTTP/1.1 400 Bad Request\n{\n  "status": 400,\n  "error": "Bad Request",\n  "message": "At least one image file (JPG, PNG, WebP) is required."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/image-to-pdf" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "files=@page1.jpg" \\
   -F "files=@page2.png" \\
   -o combined.pdf`,
@@ -1400,7 +1396,7 @@ const ALL_CONVERTERS = [
     successResponse: `HTTP/1.1 200 OK\nContent-Type: application/zip (or image/jpeg)\nContent-Disposition: attachment; filename="output_images.zip"`,
     failureResponse: `HTTP/1.1 400 Bad Request\n{\n  "status": 400,\n  "error": "Bad Request",\n  "message": "PDF file is required and cannot be empty."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/pdf-to-images?format=jpg&dpi=150" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@document.pdf" \\
   -o output_images.zip`,
   },
@@ -1419,7 +1415,7 @@ const ALL_CONVERTERS = [
     successResponse: `HTTP/1.1 200 OK\nContent-Type: application/pdf\nContent-Disposition: attachment; filename="html_converted.pdf"`,
     failureResponse: `HTTP/1.1 400 Bad Request\n{\n  "status": 400,\n  "error": "Bad Request",\n  "message": "Either an HTML file or 'html' text parameter must be provided."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/html-to-pdf" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@invoice.html" \\
   -o invoice.pdf`,
   },
@@ -1441,7 +1437,7 @@ const ALL_CONVERTERS = [
     successResponse: `HTTP/1.1 200 OK\nContent-Type: application/pdf\nContent-Disposition: attachment; filename="compressed_doc.pdf"`,
     failureResponse: `HTTP/1.1 400 Bad Request\n{\n  "status": 400,\n  "error": "Bad Request",\n  "message": "PDF file is required for compression."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/compress-pdf?targetSizeKb=500" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@large.pdf" \\
   -o compressed.pdf`,
   },
@@ -1461,7 +1457,7 @@ const ALL_CONVERTERS = [
     successResponse: `HTTP/1.1 200 OK\nContent-Type: image/jpeg (or zip)\nContent-Disposition: attachment; filename="compressed_photo.jpg"`,
     failureResponse: `HTTP/1.1 400 Bad Request\n{\n  "status": 400,\n  "error": "Bad Request",\n  "message": "At least one image file is required for compression."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/compress-image?quality=0.7" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "files=@photo.jpg" \\
   -o compressed.jpg`,
   },
@@ -1482,7 +1478,7 @@ const ALL_CONVERTERS = [
     successResponse: `HTTP/1.1 200 OK\nContent-Type: application/pdf\nContent-Disposition: attachment; filename="merged_document.pdf"`,
     failureResponse: `HTTP/1.1 400 Bad Request\n{\n  "status": 400,\n  "error": "Bad Request",\n  "message": "At least two PDF files are required for merging."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/merge" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "files=@part1.pdf" \\
   -F "files=@part2.pdf" \\
   -o merged.pdf`,
@@ -1503,7 +1499,7 @@ const ALL_CONVERTERS = [
     successResponse: `HTTP/1.1 200 OK\nContent-Type: application/zip\nContent-Disposition: attachment; filename="split_documents.zip"`,
     failureResponse: `HTTP/1.1 400 Bad Request\n{\n  "status": 400,\n  "error": "Bad Request",\n  "message": "Parameter 'ranges' is required (e.g. '1-3,4-5')."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/split?ranges=1-2,3-5" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@document.pdf" \\
   -o split_documents.zip`,
   },
@@ -1523,7 +1519,7 @@ const ALL_CONVERTERS = [
     successResponse: `HTTP/1.1 200 OK\nContent-Type: application/pdf\nContent-Disposition: attachment; filename="cropped.pdf"`,
     failureResponse: `HTTP/1.1 400 Bad Request\n{\n  "status": 400,\n  "error": "Bad Request",\n  "message": "PDF file is required and cannot be empty."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/crop?top=20&bottom=20&left=20&right=20" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@document.pdf" \\
   -o cropped.pdf`,
   },
@@ -1543,7 +1539,7 @@ const ALL_CONVERTERS = [
     successResponse: `HTTP/1.1 200 OK\nContent-Type: application/pdf\nContent-Disposition: attachment; filename="rotated_90_document.pdf"`,
     failureResponse: `HTTP/1.1 400 Bad Request\n{\n  "status": 400,\n  "error": "Bad Request",\n  "message": "PDF file is required and cannot be empty."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/rotate?degrees=90" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@document.pdf" \\
   -o rotated.pdf`,
   },
@@ -1563,7 +1559,7 @@ const ALL_CONVERTERS = [
     successResponse: `HTTP/1.1 200 OK\nContent-Type: application/pdf\nContent-Disposition: attachment; filename="deleted_pages.pdf"`,
     failureResponse: `HTTP/1.1 400 Bad Request\n{\n  "status": 400,\n  "error": "Bad Request",\n  "message": "Parameter 'pages' is required to delete pages (e.g. 2,4)."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/delete-pages?pages=2,4" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@document.pdf" \\
   -o pages_deleted.pdf`,
   },
@@ -1583,7 +1579,7 @@ const ALL_CONVERTERS = [
     successResponse: `HTTP/1.1 200 OK\nContent-Type: application/pdf\nContent-Disposition: attachment; filename="extracted_pages.pdf"`,
     failureResponse: `HTTP/1.1 400 Bad Request\n{\n  "status": 400,\n  "error": "Bad Request",\n  "message": "Parameter 'pages' is required to extract pages (e.g. 1,3,5)."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/extract-pages?pages=1,3,5" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@document.pdf" \\
   -o extracted.pdf`,
   },
@@ -1603,7 +1599,7 @@ const ALL_CONVERTERS = [
     successResponse: `HTTP/1.1 200 OK\nContent-Type: application/pdf\nContent-Disposition: attachment; filename="organized.pdf"`,
     failureResponse: `HTTP/1.1 400 Bad Request\n{\n  "status": 400,\n  "error": "Bad Request",\n  "message": "Parameter 'order' is required to re-arrange pages (e.g. '3,1,2')."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/organize?order=3,1,2" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@document.pdf" \\
   -o reordered.pdf`,
   },
@@ -1625,7 +1621,7 @@ const ALL_CONVERTERS = [
     successResponse: `HTTP/1.1 200 OK\nContent-Type: application/pdf\nContent-Disposition: attachment; filename="protected.pdf"`,
     failureResponse: `HTTP/1.1 400 Bad Request\n{\n  "status": 400,\n  "error": "Bad Request",\n  "message": "Password is required to encrypt and protect the PDF."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/protect?password=KuwyPass123" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@document.pdf" \\
   -o protected.pdf`,
   },
@@ -1645,7 +1641,7 @@ const ALL_CONVERTERS = [
     successResponse: `HTTP/1.1 200 OK\nContent-Type: application/pdf\nContent-Disposition: attachment; filename="unlocked.pdf"`,
     failureResponse: `HTTP/1.1 400 Bad Request\n{\n  "status": 400,\n  "error": "Bad Request",\n  "message": "Password is required to decrypt and unlock the PDF."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/unlock?password=KuwyPass123" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@protected.pdf" \\
   -o unlocked.pdf`,
   },
@@ -1665,7 +1661,7 @@ const ALL_CONVERTERS = [
     successResponse: `HTTP/1.1 200 OK\nContent-Type: application/pdf\nContent-Disposition: attachment; filename="watermarked.pdf"`,
     failureResponse: `HTTP/1.1 400 Bad Request\n{\n  "status": 400,\n  "error": "Bad Request",\n  "message": "Watermark text is required."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/watermark?text=CONFIDENTIAL" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@document.pdf" \\
   -o watermarked.pdf`,
   },
@@ -1685,7 +1681,7 @@ const ALL_CONVERTERS = [
     successResponse: `HTTP/1.1 200 OK\nContent-Type: application/pdf\nContent-Disposition: attachment; filename="numbered.pdf"`,
     failureResponse: `HTTP/1.1 400 Bad Request\n{\n  "status": 400,\n  "error": "Bad Request",\n  "message": "PDF file is required and cannot be empty."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/page-numbers?position=bottom-right" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@document.pdf" \\
   -o numbered.pdf`,
   },
@@ -1705,7 +1701,7 @@ const ALL_CONVERTERS = [
     successResponse: `HTTP/1.1 200 OK\nContent-Type: application/pdf\nContent-Disposition: attachment; filename="edited.pdf"`,
     failureResponse: `HTTP/1.1 400 Bad Request\n{\n  "status": 400,\n  "error": "Bad Request",\n  "message": "Text content is required for editing PDF."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/convert/direct/edit-pdf?text=APPROVED&x=50&y=720&fontSize=16&color=%230055ff" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@document.pdf" \\
   -o edited.pdf`,
   },
@@ -1724,7 +1720,7 @@ const ALL_CONVERTERS = [
     successResponse: `{\n  "success": true,\n  "rowCount": 2,\n  "columnCount": 2,\n  "csv": "id,name\\n1,Kuwy\\n2,Mobile\\n"\n}`,
     failureResponse: `{\n  "status": 400,\n  "error": "Malformed JSON Request",\n  "message": "Request body contains invalid or malformed JSON syntax."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/converters/json-to-csv" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -H "Content-Type: application/json" \\
   -d '{"json":"[{\\"id\\":1,\\"name\\":\\"Kuwy\\"},{\\"id\\":2,\\"name\\":\\"Mobile\\"}]"}'`,
   },
@@ -1741,7 +1737,7 @@ const ALL_CONVERTERS = [
     successResponse: `{\n  "success": true,\n  "rowCount": 2,\n  "json": [\n    {"id": "101", "name": "John", "city": "Chennai"},\n    {"id": "102", "name": "David", "city": "Bengaluru"}\n  ]\n}`,
     failureResponse: `{\n  "error": "'csv' field is required."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/converters/csv-to-json" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -H "Content-Type: application/json" \\
   -d '{"csv":"id,name\\n1,Kuwy\\n2,Mobile"}'`,
   },
@@ -1758,7 +1754,7 @@ const ALL_CONVERTERS = [
     successResponse: `{\n  "success": true,\n  "encoded": "SGVsbG8gS3V3eSBNb2JpbGUh"\n}`,
     failureResponse: `{\n  "error": "'text' field is required."\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/converters/base64-encode" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -H "Content-Type: application/json" \\
   -d '{"text":"Hello Kuwy Mobile!"}'`,
   },
@@ -1775,7 +1771,7 @@ const ALL_CONVERTERS = [
     successResponse: `{\n  "success": true,\n  "decoded": "Hello Kuwy Mobile!"\n}`,
     failureResponse: `{\n  "error": "Invalid Base64 input string"\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/converters/base64-decode" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -H "Content-Type: application/json" \\
   -d '{"encoded":"SGVsbG8gS3V3eSBNb2JpbGUh"}'`,
   },
@@ -1792,7 +1788,7 @@ const ALL_CONVERTERS = [
     successResponse: `{\n  "success": true,\n  "algorithm": "SHA-256",\n  "inputLength": 9,\n  "hash": "86c4d74090f98ad12e1278d56cbb1927182b8614066f6eefd8343a427bb9ec7e"\n}`,
     failureResponse: `{\n  "error": "Unsupported algorithm: SHA-999"\n}`,
     curl: `curl -X POST "http://localhost:8085/api/v1/converters/hash" \\
-  -H "X-API-KEY: kuwy_mobile_live_key_2026" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -H "Content-Type: application/json" \\
   -d '{"text":"verify-me","algorithm":"SHA-256"}'`,
   },

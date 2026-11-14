@@ -35,6 +35,12 @@ export const clearStoredToken = () => {
 };
 
 export const getStoredUser = (): UserProfile | null => {
+  const token = getStoredToken();
+  if (!token) {
+    // If no token exists, the user is not authenticated; clear any stale user data
+    localStorage.removeItem('kuwy_auth_user');
+    return null;
+  }
   const u = localStorage.getItem('kuwy_auth_user');
   if (u) {
     try {
@@ -62,23 +68,24 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
-// Global Axios Response Interceptor: Redirect to /login on 401 Unauthorized
-axios.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error.response && error.response.status === 401) {
-      clearStoredToken();
-      if (
-        !window.location.pathname.startsWith('/login') &&
-        !window.location.pathname.startsWith('/signup') &&
-        !window.location.pathname.startsWith('/api-docs')
-      ) {
-        window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
-      }
+// Response Interceptor: Catch 401 Unauthorized across both axios and apiClient
+const handle401Unauthorized = (error: any) => {
+  if (error.response && error.response.status === 401) {
+    clearStoredToken();
+    window.dispatchEvent(new CustomEvent('kuwy-auth-unauthorized'));
+    if (
+      !window.location.pathname.startsWith('/login') &&
+      !window.location.pathname.startsWith('/signup') &&
+      !window.location.pathname.startsWith('/api-docs')
+    ) {
+      window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
     }
-    return Promise.reject(error);
   }
-);
+  return Promise.reject(error);
+};
+
+axios.interceptors.response.use((res) => res, handle401Unauthorized);
+apiClient.interceptors.response.use((res) => res, handle401Unauthorized);
 
 const getAuthHeaders = (): Record<string, string> => {
   const token = getStoredToken();

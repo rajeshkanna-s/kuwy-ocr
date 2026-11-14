@@ -33,12 +33,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleQuickDemoFill = () => {
-    setLoginEmail('demo@kuwy.com');
-    setLoginPassword('Password@123');
-    setError(null);
-  };
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -178,21 +172,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                   />
-                </div>
-
-                {/* Quick Demo Login Preset Button */}
-                <div className="p-2 mb-3 rounded-3 bg-light border d-flex justify-content-between align-items-center">
-                  <div className="small text-muted" style={{ fontSize: '0.75rem' }}>
-                    <strong>Default Demo:</strong> demo@kuwy.com
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-xs btn-outline-danger py-1 px-2 fw-bold"
-                    style={{ fontSize: '0.72rem' }}
-                    onClick={handleQuickDemoFill}
-                  >
-                    Fill Demo Credentials
-                  </button>
                 </div>
 
                 <button

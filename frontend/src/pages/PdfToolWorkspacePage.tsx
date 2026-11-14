@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import type { DragEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { PDF_TOOLS } from './PdfToolsHubPage';
-import { api } from '../services/api';
+import { api, getStoredToken } from '../services/api';
+import { AuthModal } from '../components/AuthModal';
 import type { PdfJobResponse } from '../types';
 
 export const PdfToolWorkspacePage: React.FC = () => {
@@ -29,6 +30,7 @@ export const PdfToolWorkspacePage: React.FC = () => {
   const [jobResponse, setJobResponse] = useState<PdfJobResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
 
   // Tool Specific Options
   const [degrees, setDegrees] = useState<number>(90);
@@ -172,6 +174,15 @@ export const PdfToolWorkspacePage: React.FC = () => {
 
   const handleExecute = async () => {
     if (files.length === 0) return;
+
+    // Check token upfront
+    const token = getStoredToken();
+    if (!token) {
+      setError('Authentication required: Please sign in to process documents with Kuwy Tools.');
+      setShowAuthModal(true);
+      return;
+    }
+
     setProcessing(true);
     setError(null);
     setUploadProgress(0);
@@ -183,7 +194,12 @@ export const PdfToolWorkspacePage: React.FC = () => {
       });
       setJobResponse(res);
     } catch (err: any) {
-      setError(err.response?.data?.message || err.message || 'Processing failed');
+      if (err.response?.status === 401 || err.message?.toLowerCase().includes('unauthorized')) {
+        setError('Your session has expired or authentication failed. Please sign in again.');
+        setShowAuthModal(true);
+      } else {
+        setError(err.response?.data?.message || err.message || 'Processing failed');
+      }
       setProcessing(false);
     }
   };
@@ -241,7 +257,7 @@ export const PdfToolWorkspacePage: React.FC = () => {
 
   return (
     <div
-      className={`d-flex flex-column ${isDragging ? 'opacity-75 bg-light' : ''}`}
+      className={`d-flex flex-column animate-fade-in ${isDragging ? 'opacity-75 bg-light' : ''}`}
       style={{ minHeight: 'calc(100vh - 65px)', backgroundColor: '#ffffff' }}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -250,39 +266,348 @@ export const PdfToolWorkspacePage: React.FC = () => {
       {renderFileInput()}
 
       {/* ======================================================================
-          STATE 1: INITIAL / EMPTY LANDING STATE (Screenshot 2 Background Style)
+          STATE 1: INITIAL / EMPTY LANDING STATE - ENTERPRISE WORKSPACE
           ====================================================================== */}
       {files.length === 0 && !processing && !jobResponse && (
-        <div className="container py-4 py-md-5 my-auto text-center px-3">
-          <div className="mx-auto" style={{ maxWidth: '780px' }}>
-            <h1
-              className="fw-bolder mb-3 text-dark display-5"
-              style={{ letterSpacing: '-0.03em' }}
-            >
-              {tool.title}
-            </h1>
-            <p
-              className="text-secondary mb-4 mb-md-5 fs-6 fs-md-5"
-              style={{ lineHeight: '1.5' }}
-            >
-              {tool.description || 'Make DOC and DOCX files easy to read by converting them to PDF.'}
-            </p>
-
-            {/* Big Red Button */}
-            <div className="d-flex justify-content-center align-items-center gap-3 mb-4 flex-wrap">
+        <div className="d-flex flex-column flex-grow-1">
+          {/* Top Breadcrumb & Quick Action Navigation Bar */}
+          <div className="workspace-top-bar d-flex align-items-center justify-content-between px-3 px-md-4 py-2.5">
+            <div className="d-flex align-items-center gap-2 flex-wrap">
               <button
-                className="btn btn-kuwy-primary py-2.5 py-md-3 px-4 px-md-5 rounded-3 d-inline-flex align-items-center justify-content-center gap-2 shadow w-100 w-sm-auto"
-                style={{ fontSize: '1.15rem' }}
-                onClick={() => fileInputRef.current?.click()}
+                className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5 py-1 px-3 rounded-pill fw-semibold"
+                onClick={() => navigate('/pdf-tools')}
+                title="Return to PDF Tools Catalog"
               >
-                <span>Select {tool.id === 'word-to-pdf' ? 'WORD' : tool.id === 'images-to-pdf' ? 'IMAGE' : 'PDF'} files</span>
+                <i className="bi bi-arrow-left"></i>
+                <span>All PDF Tools</span>
               </button>
+              <span className="text-muted small">/</span>
+              <span
+                className="badge rounded-pill fw-semibold"
+                style={{
+                  background: `${tool.color}15`,
+                  color: tool.color,
+                  border: `1px solid ${tool.color}35`,
+                  fontSize: '0.72rem',
+                }}
+              >
+                {tool.category}
+              </span>
+              <span className="text-muted small d-none d-sm-inline">/</span>
+              <span className="small fw-bold text-dark d-none d-sm-inline">{tool.title}</span>
             </div>
 
-            <p className="text-muted small" style={{ fontSize: '0.9rem' }}>
-              <span className="d-none d-sm-inline">or drop {tool.id === 'word-to-pdf' ? 'WORD' : 'PDF'} documents here</span>
-              <span className="d-sm-none">Tap button above to select files from device</span>
-            </p>
+            <div className="d-flex align-items-center gap-2">
+              <button
+                className="btn btn-sm btn-outline-secondary d-none d-md-inline-flex align-items-center gap-1.5 py-1 px-3 rounded-pill fw-semibold"
+                onClick={() => navigate('/api-docs')}
+                title="View REST API documentation"
+              >
+                <i className="bi bi-terminal-fill text-danger"></i>
+                <span>API Docs</span>
+              </button>
+              <button
+                className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1.5 py-1 px-3 rounded-pill fw-semibold"
+                onClick={() => navigate('/documents')}
+                title="View document repository"
+              >
+                <i className="bi bi-folder2-open"></i>
+                <span>Repository</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Hero Section & Interactive Elevated Dropzone Box */}
+          <div className="workspace-hero-wrap py-5 px-3 flex-grow-1">
+            <div className="container" style={{ maxWidth: '960px' }}>
+              {/* Tool Header */}
+              <div className="text-center mx-auto mb-4" style={{ maxWidth: '720px' }}>
+                <div className="d-inline-flex align-items-center gap-2 mb-2 px-3 py-1 rounded-pill bg-white border shadow-xs">
+                  <span
+                    className="rounded-circle d-inline-block"
+                    style={{ width: '8px', height: '8px', backgroundColor: tool.color }}
+                  ></span>
+                  <span
+                    className="small fw-bold text-muted text-uppercase tracking-wider"
+                    style={{ fontSize: '0.72rem' }}
+                  >
+                    {tool.badge ? `${tool.badge} • ${tool.category}` : tool.category}
+                  </span>
+                </div>
+                <h1
+                  className="fw-bolder text-slate-900 mb-2 display-6"
+                  style={{ letterSpacing: '-0.025em' }}
+                >
+                  {tool.title}
+                </h1>
+                <p className="text-muted fs-6 mb-0" style={{ lineHeight: '1.6' }}>
+                  {tool.description || 'Convert, optimize, and transform your documents with lossless accuracy.'}
+                </p>
+              </div>
+
+              {/* Elevated Interactive Dropzone Card */}
+              <div
+                className={`workspace-dropzone-box text-center mx-auto ${isDragging ? 'dragging' : ''}`}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {/* Ambient Glowing Tool Icon Circle */}
+                <div
+                  className="workspace-tool-icon-circle shadow-sm"
+                  style={{
+                    background: `linear-gradient(135deg, ${tool.color}20 0%, ${tool.color}08 100%)`,
+                    color: tool.color,
+                    border: `1.5px solid ${tool.color}35`,
+                  }}
+                >
+                  <i className={`bi ${tool.icon}`}></i>
+                </div>
+
+                {/* Primary Action Button */}
+                <div className="mb-3">
+                  <button
+                    type="button"
+                    className="workspace-primary-btn shadow"
+                    style={{
+                      background: `linear-gradient(135deg, ${tool.color} 0%, ${tool.color}dd 100%)`,
+                      boxShadow: `0 8px 24px ${tool.color}35`,
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      fileInputRef.current?.click();
+                    }}
+                  >
+                    <i className="bi bi-cloud-arrow-up-fill fs-5"></i>
+                    <span>
+                      Select {tool.id === 'word-to-pdf' ? 'WORD' : tool.id === 'images-to-pdf' ? 'IMAGE' : 'PDF'} Files
+                    </span>
+                  </button>
+                </div>
+
+                {/* Drag Hint */}
+                <p className="text-muted small mb-3 fw-medium">
+                  <span className="d-none d-sm-inline">
+                    or drag & drop your {tool.id === 'word-to-pdf' ? 'Word' : 'PDF'} files anywhere inside this card
+                  </span>
+                  <span className="d-sm-none">Tap button above to select files from your device</span>
+                </p>
+
+                {/* Quick Pre-Upload Configuration Widget (for OCR Language, Rotation, etc.) */}
+                {tool.id === 'ocr' && (
+                  <div
+                    className="p-2.5 rounded-3 border bg-light d-inline-flex align-items-center gap-2 flex-wrap mb-3 mx-auto shadow-xs"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <span className="small text-muted fw-bold">
+                      <i className="bi bi-translate text-primary me-1"></i>Recognition Language:
+                    </span>
+                    <div className="btn-group btn-group-sm">
+                      {[
+                        { id: 'eng', label: 'English (eng)' },
+                        { id: 'tam', label: 'Tamil (தமிழ்)' },
+                        { id: 'hin', label: 'Hindi (हिन्दी)' },
+                      ].map((l) => (
+                        <button
+                          key={l.id}
+                          type="button"
+                          className={`btn btn-sm fw-semibold ${
+                            ocrLanguage === l.id ? 'btn-primary' : 'btn-outline-secondary bg-white'
+                          }`}
+                          onClick={() => setOcrLanguage(l.id)}
+                        >
+                          {l.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {tool.id === 'rotate' && (
+                  <div
+                    className="p-2.5 rounded-3 border bg-light d-inline-flex align-items-center gap-2 flex-wrap mb-3 mx-auto shadow-xs"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <span className="small text-muted fw-bold">
+                      <i className="bi bi-arrow-repeat text-primary me-1"></i>Default Angle:
+                    </span>
+                    <div className="btn-group btn-group-sm">
+                      {[90, 180, 270].map((deg) => (
+                        <button
+                          key={deg}
+                          type="button"
+                          className={`btn btn-sm fw-semibold ${
+                            degrees === deg ? 'btn-primary' : 'btn-outline-secondary bg-white'
+                          }`}
+                          onClick={() => setDegrees(deg)}
+                        >
+                          {deg}° CW
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* File Specs & Security Badges Pill Bar */}
+                <div className="d-flex justify-content-center align-items-center gap-2 flex-wrap mt-2">
+                  <span className="workspace-specs-pill">
+                    <i className="bi bi-file-earmark-check text-primary"></i>
+                    Formats: {tool.acceptedFormats.replace(/\./g, ' ').toUpperCase()}
+                  </span>
+                  <span className="workspace-specs-pill">
+                    <i className="bi bi-hdd-network text-success"></i>
+                    Max 50 MB
+                  </span>
+                  <span className="workspace-specs-pill">
+                    <i className="bi bi-shield-lock-fill text-muted"></i>
+                    256-Bit SSL • Auto-Purged in 2h
+                  </span>
+                  {tool.multiple && (
+                    <span className="workspace-specs-pill">
+                      <i className="bi bi-collection text-info"></i>
+                      Multi-File Batch Supported
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* 3-Step Guided Workflow Strip */}
+              <div className="mt-5 mx-auto" style={{ maxWidth: '820px' }}>
+                <div className="text-center mb-3">
+                  <span className="small fw-bold text-muted text-uppercase tracking-wider">
+                    How It Works in 3 Simple Steps
+                  </span>
+                </div>
+                <div className="row g-3">
+                  <div className="col-md-4 col-12">
+                    <div className="workspace-step-card">
+                      <div className="workspace-step-num bg-primary-subtle text-primary">1</div>
+                      <div className="fw-bold text-dark small mb-1">Select Document</div>
+                      <div className="text-muted" style={{ fontSize: '0.75rem' }}>
+                        Choose files from your computer, tablet, or phone.
+                      </div>
+                    </div>
+                  </div>
+                  <div className="col-md-4 col-12">
+                    <div className="workspace-step-card">
+                      <div className="workspace-step-num bg-success-subtle text-success">2</div>
+                      <div className="fw-bold text-dark small mb-1">Process in Memory</div>
+                      <div className="text-muted" style={{ fontSize: '0.75rem' }}>
+                        Engine transforms pages with native speed and OCR fidelity.
+                      </div>
+                    </div>
+                  </div>
+                  <div className="col-md-4 col-12">
+                    <div className="workspace-step-card">
+                      <div className="workspace-step-num bg-warning-subtle text-warning">3</div>
+                      <div className="fw-bold text-dark small mb-1">Download & Share</div>
+                      <div className="text-muted" style={{ fontSize: '0.75rem' }}>
+                        Download the processed file directly or copy the stream link.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Enterprise Features Quality Grid */}
+              <div className="mt-4 mx-auto" style={{ maxWidth: '820px' }}>
+                <div className="row g-3">
+                  <div className="col-md-3 col-6">
+                    <div className="workspace-feature-card">
+                      <div className="workspace-feature-icon bg-danger-subtle text-danger">
+                        <i className="bi bi-lightning-charge-fill"></i>
+                      </div>
+                      <div className="fw-bold text-dark small mb-1">Lightning Speed</div>
+                      <div className="text-muted" style={{ fontSize: '0.72rem' }}>
+                        Sub-second processing with byte streaming.
+                      </div>
+                    </div>
+                  </div>
+                  <div className="col-md-3 col-6">
+                    <div className="workspace-feature-card">
+                      <div className="workspace-feature-icon bg-success-subtle text-success">
+                        <i className="bi bi-shield-lock-fill"></i>
+                      </div>
+                      <div className="fw-bold text-dark small mb-1">100% Private</div>
+                      <div className="text-muted" style={{ fontSize: '0.72rem' }}>
+                        Strictly encrypted payload, auto-purged after 2 hours.
+                      </div>
+                    </div>
+                  </div>
+                  <div className="col-md-3 col-6">
+                    <div className="workspace-feature-card">
+                      <div className="workspace-feature-icon bg-primary-subtle text-primary">
+                        <i className="bi bi-check2-circle"></i>
+                      </div>
+                      <div className="fw-bold text-dark small mb-1">High Accuracy</div>
+                      <div className="text-muted" style={{ fontSize: '0.72rem' }}>
+                        Preserves fonts, vector graphics, and OCR text layers.
+                      </div>
+                    </div>
+                  </div>
+                  <div className="col-md-3 col-6">
+                    <div className="workspace-feature-card">
+                      <div className="workspace-feature-icon bg-info-subtle text-info">
+                        <i className="bi bi-phone-fill"></i>
+                      </div>
+                      <div className="fw-bold text-dark small mb-1">All Platforms</div>
+                      <div className="text-muted" style={{ fontSize: '0.72rem' }}>
+                        Works smoothly on mobile, tablet, and desktop.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Related Tools Quick Switcher */}
+              <div className="mt-5 mx-auto" style={{ maxWidth: '820px' }}>
+                <div className="d-flex align-items-center justify-content-between mb-3">
+                  <span className="small fw-bold text-muted text-uppercase tracking-wider">
+                    Other Popular PDF Tools
+                  </span>
+                  <button
+                    className="btn btn-sm btn-link text-primary text-decoration-none p-0 fw-semibold"
+                    onClick={() => navigate('/pdf-tools')}
+                  >
+                    View all tools <i className="bi bi-arrow-right"></i>
+                  </button>
+                </div>
+                <div className="row g-2">
+                  {PDF_TOOLS.filter((t) => t.id !== tool.id)
+                    .slice(0, 6)
+                    .map((rt) => (
+                      <div key={rt.id} className="col-md-4 col-sm-6 col-12">
+                        <div
+                          className="p-2.5 rounded-3 bg-white border shadow-xs d-flex align-items-center justify-content-between transition-all"
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => navigate(`/pdf-tools/${rt.id}`)}
+                        >
+                          <div className="d-flex align-items-center gap-2 text-truncate">
+                            <div
+                              className="rounded-2 d-flex align-items-center justify-content-center"
+                              style={{
+                                width: '32px',
+                                height: '32px',
+                                background: `${rt.color}15`,
+                                color: rt.color,
+                                fontSize: '1rem',
+                                flexShrink: 0,
+                              }}
+                            >
+                              <i className={`bi ${rt.icon}`}></i>
+                            </div>
+                            <div className="text-truncate">
+                              <div className="fw-semibold text-dark small text-truncate">{rt.title}</div>
+                              <div className="text-muted" style={{ fontSize: '0.68rem' }}>
+                                {rt.category}
+                              </div>
+                            </div>
+                          </div>
+                          <i className="bi bi-chevron-right text-muted small ms-2"></i>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -375,9 +700,26 @@ export const PdfToolWorkspacePage: React.FC = () => {
             </div>
 
             {error && (
-              <div className="alert alert-danger py-2 px-3 mt-3 small d-flex align-items-center gap-2">
-                <i className="bi bi-exclamation-triangle-fill"></i>
-                <span>{error}</span>
+              <div
+                className="alert alert-danger py-2.5 px-3 mt-3 small d-flex align-items-center justify-content-between gap-3 shadow-xs rounded-3"
+                style={{ maxWidth: '640px' }}
+              >
+                <div className="d-flex align-items-center gap-2">
+                  <i className="bi bi-exclamation-triangle-fill fs-6 text-danger"></i>
+                  <span>{error}</span>
+                </div>
+                {(!getStoredToken() ||
+                  error.toLowerCase().includes('auth') ||
+                  error.toLowerCase().includes('session') ||
+                  error.toLowerCase().includes('network')) && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger py-1 px-3 rounded-pill fw-semibold shadow-xs text-nowrap"
+                    onClick={() => setShowAuthModal(true)}
+                  >
+                    <i className="bi bi-box-arrow-in-right me-1"></i>Sign In
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -801,23 +1143,43 @@ export const PdfToolWorkspacePage: React.FC = () => {
       )}
 
       {/* ======================================================================
-          STATE 3: CONVERTING / PROCESSING STATE (Screenshot 4 Match)
+          STATE 3: CONVERTING / PROCESSING STATE
           ====================================================================== */}
       {processing && (
         <div className="container py-5 my-auto text-center">
           <div className="mx-auto" style={{ maxWidth: '640px' }}>
-            <h2 className="fw-bolder mb-5 text-dark" style={{ fontSize: '2.25rem', letterSpacing: '-0.02em' }}>
-              Converting {tool.id === 'word-to-pdf' ? 'WORD to PDF' : tool.title}...
-            </h2>
+            {/* Animated Tool Icon */}
+            <div
+              className="workspace-tool-icon-circle shadow-sm mb-3"
+              style={{
+                background: `linear-gradient(135deg, ${tool.color}20 0%, ${tool.color}08 100%)`,
+                color: tool.color,
+                border: `1.5px solid ${tool.color}35`,
+              }}
+            >
+              <i className={`bi ${tool.icon}`}></i>
+            </div>
 
-            {/* Sleek Circular Spinning Arc (Screenshot 4 Match!) */}
+            <h2 className="fw-bolder mb-2 text-dark" style={{ fontSize: '2rem', letterSpacing: '-0.02em' }}>
+              Processing {tool.title}...
+            </h2>
+            <p className="text-muted small mb-4">
+              Please wait while our engine processes your document with high accuracy.
+            </p>
+
+            {/* Sleek Circular Spinning Arc */}
             <div className="kuwy-spinner-arc mb-4"></div>
+
+            {/* Animated Pulse Bar */}
+            <div className="workspace-pulse-bar mb-3">
+              <div className="workspace-pulse-bar-fill"></div>
+            </div>
 
             <div className="text-muted small font-monospace">
               {uploadProgress < 100 && !jobResponse ? (
                 <span>Streaming document payload ({uploadProgress}%)...</span>
               ) : (
-                <span>{jobResponse?.status || 'PROCESSING'} • Apache PDFBox Engine</span>
+                <span>{jobResponse?.status || 'PROCESSING'} • Apache PDFBox & Tesseract Engine</span>
               )}
             </div>
           </div>
@@ -825,24 +1187,35 @@ export const PdfToolWorkspacePage: React.FC = () => {
       )}
 
       {/* ======================================================================
-          STATE 4: SUCCESS / DOWNLOAD STATE (Screenshot 5 Match)
+          STATE 4: SUCCESS / DOWNLOAD STATE
           ====================================================================== */}
       {jobResponse && jobResponse.status === 'COMPLETED' && (
         <div className="container py-5 my-auto text-center">
           <div className="mx-auto" style={{ maxWidth: '780px' }}>
+            {/* Success Checkmark Badge */}
+            <div
+              className="rounded-circle bg-success-subtle text-success mx-auto mb-3 d-flex align-items-center justify-content-center shadow-sm"
+              style={{ width: '64px', height: '64px', fontSize: '2rem' }}
+            >
+              <i className="bi bi-check-lg"></i>
+            </div>
+
             {/* Main Success Title */}
-            <h1 className="fw-bolder text-dark mb-4" style={{ fontSize: '2.5rem', letterSpacing: '-0.02em' }}>
+            <h1 className="fw-bolder text-dark mb-2" style={{ fontSize: '2.25rem', letterSpacing: '-0.02em' }}>
               {tool.id === 'word-to-pdf'
                 ? 'WORD file has been converted to PDF'
-                : `${tool.title} has completed`}
+                : `${tool.title} has completed successfully`}
             </h1>
+            <p className="text-muted small mb-4">
+              Your processed file is ready. Download it directly or copy the stream URL.
+            </p>
 
-            {/* Big Prominent Red Download Button + Action Circles (Screenshot 5 Match) */}
+            {/* Big Prominent Red Download Button + Action Circles */}
             <div className="d-flex justify-content-center align-items-center gap-3 mb-5 flex-wrap">
               {/* Back / Restart Circle */}
               <button
                 className="btn btn-secondary rounded-circle d-flex align-items-center justify-content-center text-white"
-                style={{ width: '46px', height: '46px', backgroundColor: '#475569' }}
+                style={{ width: '48px', height: '48px', backgroundColor: '#475569' }}
                 title="Convert another document"
                 onClick={handleReset}
               >
@@ -852,11 +1225,11 @@ export const PdfToolWorkspacePage: React.FC = () => {
               {/* Big Red Download PDF Button */}
               <button
                 className="btn btn-kuwy-primary py-3 px-5 rounded-3 d-inline-flex align-items-center gap-2 shadow"
-                style={{ fontSize: '1.35rem', padding: '16px 48px' }}
+                style={{ fontSize: '1.25rem', padding: '16px 42px' }}
                 onClick={handleDownload}
               >
                 <i className="bi bi-download fs-4"></i>
-                <span>Download PDF</span>
+                <span>Download {jobResponse.outputFileName ? 'Result' : 'PDF'}</span>
               </button>
 
               {/* Copy Share Link Circle */}
@@ -874,14 +1247,24 @@ export const PdfToolWorkspacePage: React.FC = () => {
                 title="Process another document"
                 onClick={handleReset}
               >
-                <i className="bi bi-trash"></i>
+                <i className="bi bi-arrow-repeat"></i>
               </button>
             </div>
 
-            {/* "Continue to..." Recommendations Card (Screenshot 5 Match) */}
+            {/* Output File Summary Pill */}
+            {jobResponse.outputFileName && (
+              <div className="mb-4">
+                <span className="workspace-specs-pill py-2 px-3">
+                  <i className="bi bi-file-earmark-check-fill text-success"></i>
+                  Output File: <strong className="text-dark">{jobResponse.outputFileName}</strong>
+                </span>
+              </div>
+            )}
+
+            {/* "Continue to..." Recommendations Card */}
             <div className="kuwy-continue-card mb-4 text-start">
               <div className="fw-bold text-dark mb-3" style={{ fontSize: '0.96rem' }}>
-                Continue to...
+                <i className="bi bi-arrow-right-circle text-primary me-1.5"></i>Continue with other tools...
               </div>
               <div className="row g-2">
                 <div className="col-md-4 col-sm-6">
@@ -940,12 +1323,20 @@ export const PdfToolWorkspacePage: React.FC = () => {
                 </div>
               </div>
             </div>
-
-
-
           </div>
         </div>
       )}
+
+      {/* Auth Modal for Unauthenticated Users */}
+      <AuthModal
+        isOpen={showAuthModal}
+        initialMode="login"
+        onClose={() => setShowAuthModal(false)}
+        onSuccess={() => {
+          setShowAuthModal(false);
+          setError(null);
+        }}
+      />
     </div>
   );
 };

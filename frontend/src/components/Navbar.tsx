@@ -56,8 +56,22 @@ export const Navbar: React.FC = () => {
     >
       <nav className="navbar navbar-expand-lg kuwy-navbar py-2 px-lg-4 px-3">
         <div className="container-fluid px-0">
-          {/* Brand Logo: Kuwy Tools */}
-          <NavLink className="navbar-brand d-flex align-items-center text-decoration-none py-0 me-3 me-xl-4" to="/">
+          {/* Brand Logo: Kuwy Tools with Modern Emblem */}
+          <NavLink className="navbar-brand d-flex align-items-center gap-2 text-decoration-none py-0 me-3 me-xl-4" to="/">
+            <div
+              className="d-flex align-items-center justify-content-center text-white"
+              style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '9px',
+                background: 'linear-gradient(135deg, #e5322d 0%, #b91c1c 100%)',
+                fontSize: '1rem',
+                boxShadow: '0 3px 10px rgba(229, 50, 45, 0.3)',
+                transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+              }}
+            >
+              <i className="bi bi-stack"></i>
+            </div>
             <span className="kuwy-brand-text d-flex align-items-center">
               <span className="text-dark">Kuwy</span>
               <span className="text-danger ms-1">Tools</span>
@@ -73,19 +87,23 @@ export const Navbar: React.FC = () => {
             <i className={`bi bi-${mobileNavOpen ? 'x-lg' : 'list'} fs-4 text-dark`}></i>
           </button>
 
-          <div className={`navbar-collapse ${mobileNavOpen ? 'show d-block' : 'd-none d-lg-flex'}`} id="navbarContent">
-            {/* Main Menu Links */}
+          <div className={`navbar-collapse ${mobileNavOpen ? 'show d-block mt-2 mt-lg-0' : 'd-none d-lg-flex'}`} id="navbarContent">
+            {/* Main Primary Navigation */}
             <ul className="navbar-nav me-auto mb-2 mb-lg-0 gap-1 align-items-lg-center">
-              {/* Home Link */}
+              {/* Document OCR & KYC (Primary Workspace) */}
               <li className="nav-item">
                 <NavLink
-                  className={({ isActive }) => `kuwy-nav-link d-inline-flex align-items-center gap-1.5 ${isActive ? 'active' : ''}`}
+                  className={({ isActive }) =>
+                    `kuwy-nav-link d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-pill ${
+                      isActive ? 'active fw-bold text-danger' : 'text-slate-700'
+                    }`
+                  }
                   to="/"
                   end
                   onClick={() => setMobileNavOpen(false)}
                 >
-                  <i className="bi bi-house-door-fill text-danger"></i>
-                  <span>Home</span>
+                  <i className="bi bi-file-earmark-person-fill text-danger"></i>
+                  <span>Document OCR & KYC</span>
                 </NavLink>
               </li>
 
@@ -93,78 +111,71 @@ export const Navbar: React.FC = () => {
               <li className="nav-item position-relative">
                 <button
                   type="button"
-                  className={`kuwy-nav-link d-inline-flex align-items-center gap-1.5 ${showAllTools ? 'active text-danger' : ''}`}
+                  className={`kuwy-nav-link d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-pill ${
+                    showAllTools || location.pathname.startsWith('/pdf-tools') ? 'active fw-bold text-danger' : 'text-slate-700'
+                  }`}
                   onClick={() => {
                     setShowAllTools(!showAllTools);
                     setMobileNavOpen(false);
                   }}
                 >
                   <i className="bi bi-file-earmark-pdf-fill text-danger"></i>
-                  <span className="fw-bold">All PDF Tools</span>
-                  <i className={`bi bi-chevron-${showAllTools ? 'up' : 'down'} ms-1`} style={{ fontSize: '0.7rem' }}></i>
+                  <span>All PDF Tools</span>
+                  <i
+                    className={`bi bi-chevron-${showAllTools ? 'up' : 'down'} ms-1`}
+                    style={{ fontSize: '0.68rem', transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)' }}
+                  ></i>
                 </button>
               </li>
 
               {/* Developer & Business Suite Link */}
               <li className="nav-item">
                 <NavLink
-                  className={({ isActive }) => `kuwy-nav-link d-inline-flex align-items-center gap-1 ${isActive ? 'active' : ''}`}
+                  className={({ isActive }) =>
+                    `kuwy-nav-link d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-pill ${
+                      isActive ? 'active fw-bold text-primary' : 'text-slate-700'
+                    }`
+                  }
                   to="/tools"
                   onClick={() => setMobileNavOpen(false)}
                 >
-                  <i className="bi bi-tools text-primary"></i>
+                  <i className="bi bi-cpu-fill text-primary"></i>
                   <span>Business & Dev Suite</span>
+                </NavLink>
+              </li>
+
+              {/* Document Repository */}
+              <li className="nav-item">
+                <NavLink
+                  className={({ isActive }) =>
+                    `kuwy-nav-link d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-pill ${
+                      isActive ? 'active fw-bold text-emerald' : 'text-slate-700'
+                    }`
+                  }
+                  to="/documents"
+                  onClick={() => setMobileNavOpen(false)}
+                >
+                  <i className="bi bi-folder2-open text-primary"></i>
+                  <span>Repository</span>
                 </NavLink>
               </li>
             </ul>
 
             {/* Right Side Utilities & User Actions */}
-            <div className="d-flex align-items-center gap-2 flex-wrap">
+            <div className="d-flex align-items-center gap-2 flex-wrap pt-2 pt-lg-0 border-top border-top-lg-0">
               {/* API Documentation Page Link */}
               <NavLink
                 to="/api-docs"
                 className={({ isActive }) =>
-                  `btn btn-sm ${isActive ? 'btn-danger text-white' : 'btn-outline-danger'} d-inline-flex align-items-center gap-1 fw-bold px-3 py-1 rounded-pill`
+                  `btn btn-sm ${
+                    isActive ? 'btn-danger text-white shadow-xs' : 'btn-outline-danger'
+                  } d-inline-flex align-items-center gap-1.5 fw-bold px-3 py-1 rounded-pill transition-all`
                 }
                 style={{ fontSize: '0.78rem' }}
                 onClick={() => setMobileNavOpen(false)}
               >
-                <i className="bi bi-file-earmark-code"></i>
+                <i className="bi bi-terminal-fill"></i>
                 <span>API Docs</span>
-              </NavLink>
-
-              {/* Business, Finance & Developer Toolkit Switcher Pill */}
-              <NavLink
-                to="/tools"
-                className={({ isActive }) =>
-                  `btn btn-sm ${isActive ? 'btn-primary text-white' : 'btn-outline-primary'} d-inline-flex align-items-center gap-1 fw-bold px-3 py-1 rounded-pill`
-                }
-                style={{ fontSize: '0.78rem' }}
-                onClick={() => setMobileNavOpen(false)}
-              >
-                <i className="bi bi-cpu"></i>
-                <span>Dev & Business Suite</span>
-              </NavLink>
-
-              {/* Document OCR & KYC Switcher Pill */}
-              <NavLink
-                to="/"
-                className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-2 fw-semibold px-3 py-1 rounded-pill"
-                style={{ fontSize: '0.78rem' }}
-                onClick={() => setMobileNavOpen(false)}
-              >
-                <i className="bi bi-file-earmark-person"></i>
-                <span>Document OCR & KYC</span>
-              </NavLink>
-
-              <NavLink
-                to="/documents"
-                className="btn btn-sm btn-light border d-inline-flex align-items-center gap-1 fw-semibold px-3 py-1 rounded-pill text-muted"
-                style={{ fontSize: '0.78rem' }}
-                onClick={() => setMobileNavOpen(false)}
-              >
-                <i className="bi bi-folder2-open"></i>
-                <span>Repository</span>
               </NavLink>
 
               <span className="text-muted d-none d-lg-inline px-1">|</span>
@@ -173,7 +184,7 @@ export const Navbar: React.FC = () => {
               {currentUser ? (
                 <div className="dropdown position-relative">
                   <button
-                    className="btn btn-sm d-flex align-items-center gap-2 border rounded-pill bg-light px-2 py-1"
+                    className="btn btn-sm d-flex align-items-center gap-2 border rounded-pill bg-white px-2 py-1 shadow-xs"
                     type="button"
                     onClick={() => setUserDropdownOpen(!userDropdownOpen)}
                   >
@@ -189,26 +200,40 @@ export const Navbar: React.FC = () => {
 
                   {userDropdownOpen && (
                     <div
-                      className="dropdown-menu show shadow-sm border p-2 position-absolute end-0 mt-1"
-                      style={{ minWidth: '220px', borderRadius: '10px', zIndex: 1055 }}
+                      className="dropdown-menu show shadow-md border p-2 position-absolute end-0 mt-1 animate-fade-in"
+                      style={{ minWidth: '230px', borderRadius: '12px', zIndex: 1055 }}
                     >
                       <div className="px-2 py-1 mb-1 border-bottom">
                         <div className="fw-bold small text-dark">{currentUser.name}</div>
-                        <div className="text-muted small" style={{ fontSize: '0.72rem' }}>{currentUser.email}</div>
-                        <span className="badge bg-danger-subtle text-danger border border-danger-subtle mt-1 font-monospace" style={{ fontSize: '0.65rem' }}>
+                        <div className="text-muted small text-truncate" style={{ fontSize: '0.72rem' }}>
+                          {currentUser.email}
+                        </div>
+                        <span
+                          className="badge bg-danger-subtle text-danger border border-danger-subtle mt-1 font-monospace"
+                          style={{ fontSize: '0.65rem' }}
+                        >
                           {currentUser.role}
                         </span>
                       </div>
                       <NavLink
                         to="/api-docs"
-                        className="dropdown-item small py-1 rounded-2"
+                        className="dropdown-item small py-1.5 rounded-2 d-flex align-items-center gap-2"
                         onClick={() => setUserDropdownOpen(false)}
                       >
-                        <i className="bi bi-code-slash me-2 text-danger"></i>
+                        <i className="bi bi-code-slash text-danger"></i>
                         <span>Developer API Docs</span>
                       </NavLink>
+                      <NavLink
+                        to="/documents"
+                        className="dropdown-item small py-1.5 rounded-2 d-flex align-items-center gap-2"
+                        onClick={() => setUserDropdownOpen(false)}
+                      >
+                        <i className="bi bi-folder2-open text-primary"></i>
+                        <span>Document Repository</span>
+                      </NavLink>
+                      <div className="dropdown-divider my-1"></div>
                       <button
-                        className="dropdown-item small py-1 rounded-2 text-danger"
+                        className="dropdown-item small py-1.5 rounded-2 text-danger d-flex align-items-center gap-2"
                         onClick={() => {
                           clearStoredToken();
                           setCurrentUser(null);
@@ -216,7 +241,7 @@ export const Navbar: React.FC = () => {
                           navigate('/login');
                         }}
                       >
-                        <i className="bi bi-box-arrow-right me-2"></i>
+                        <i className="bi bi-box-arrow-right"></i>
                         <span>Sign Out</span>
                       </button>
                     </div>

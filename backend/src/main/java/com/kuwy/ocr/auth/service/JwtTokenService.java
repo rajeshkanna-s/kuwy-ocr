@@ -29,8 +29,11 @@ public class JwtTokenService {
 
     public JwtTokenService(
             ObjectMapper objectMapper,
-            @Value("${app.jwt.secret:KuwyOcrSuperSecureSecretKeyForJwtAuthentication2026!@#$%^&*()_+KuwyTools}") String secret,
+            @Value("${app.jwt.secret}") String secret,
             @Value("${app.jwt.expiration-seconds:86400}") long expirationSeconds) {
+        if (secret == null || secret.length() < 32) {
+            throw new IllegalStateException("JWT_SECRET must be configured with at least 32 characters");
+        }
         this.objectMapper = objectMapper;
         this.secretKeyBytes = secret.getBytes(StandardCharsets.UTF_8);
         this.expirationSeconds = expirationSeconds;

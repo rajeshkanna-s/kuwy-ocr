@@ -459,7 +459,7 @@ public class MobileConverterController {
         response.put("platform", "Kuwy Mobile Converter Hub");
         response.put("version", "v1");
         response.put("totalConverters", converters.size());
-        response.put("authHeader", "Authorization: Bearer <token> OR X-API-KEY: kuwy_mobile_live_key_2026");
+        response.put("authHeader", "Authorization: Bearer <token>");
         response.put("converters", converters);
 
         return ResponseEntity.ok(response);

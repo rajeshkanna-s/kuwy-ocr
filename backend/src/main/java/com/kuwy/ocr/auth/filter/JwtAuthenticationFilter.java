@@ -45,7 +45,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         // Whitelist public auth endpoints and API documentation
-        return path.startsWith("/api/v1/auth/") ||
+        return path.equals("/api/v1/auth/signup") ||
+               path.equals("/api/v1/auth/login") ||
                path.startsWith("/v3/api-docs") ||
                path.startsWith("/swagger-ui") ||
                path.equals("/swagger-ui.html") ||
@@ -59,27 +60,33 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         String authHeader = request.getHeader("Authorization");
-        String apiKey = request.getHeader("X-API-KEY");
-
-        // Mobile & SDK API Key authentication
-        if (apiKey != null && ("kuwy_mobile_live_key_2026".equals(apiKey.trim()) || "kuwy_api_key_default".equals(apiKey.trim()))) {
-            request.setAttribute("AUTHENTICATED_USER_EMAIL", "mobile-app@kuwy.com");
-            filterChain.doFilter(request, response);
-            return;
-        }
-
         // Bearer JWT Token authentication
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String token = authHeader.substring(7).trim();
             if (jwtTokenService.validateToken(token)) {
                 String email = jwtTokenService.extractEmail(token);
                 request.setAttribute("AUTHENTICATED_USER_EMAIL", email);
+                Map<String, Object> claims = jwtTokenService.extractClaims(token);
+                if (claims != null) {
+                    request.setAttribute("AUTHENTICATED_USER_ROLE", claims.get("role"));
+                }
                 filterChain.doFilter(request, response);
                 return;
             }
         }
 
-        // Authentication failure for protected API routes
+        // Authentication failure for protected API routes - ensure CORS headers so browsers receive 401 instead of Network Error
+        String origin = request.getHeader("Origin");
+        if (origin != null && !origin.isBlank()) {
+            response.setHeader("Access-Control-Allow-Origin", origin);
+            response.setHeader("Access-Control-Allow-Credentials", "true");
+        } else {
+            response.setHeader("Access-Control-Allow-Origin", "*");
+        }
+        response.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, PATCH");
+        response.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Client-Source, Accept, Origin, X-Requested-With");
+        response.setHeader("Access-Control-Max-Age", "3600");
+
         log.warn("Blocked unauthorized access attempt to: {} [{}]", request.getRequestURI(), request.getMethod());
         response.setStatus(HttpStatus.UNAUTHORIZED.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
@@ -87,7 +94,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         Map<String, Object> errorBody = new HashMap<>();
         errorBody.put("status", 401);
         errorBody.put("error", "Unauthorized");
-        errorBody.put("message", "Full authentication is required. Please obtain a Bearer token from POST /api/v1/auth/login or use demo credentials (demo@kuwy.com / Password@123).");
+        errorBody.put("message", "Full authentication is required. Please obtain a Bearer token from POST /api/v1/auth/login.");
         errorBody.put("path", request.getRequestURI());
         errorBody.put("timestamp", LocalDateTime.now().toString());
 

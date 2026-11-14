@@ -42,17 +42,6 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const fillDemo = (role: 'user' | 'admin') => {
-    if (role === 'user') {
-      setEmail('demo@kuwy.com');
-      setPassword('Password@123');
-    } else {
-      setEmail('admin@kuwy.com');
-      setPassword('Password@123');
-    }
-    setErrorMsg(null);
-  };
-
   return (
     <div className="container py-5 my-md-4">
       <div className="row justify-content-center">
@@ -146,36 +135,9 @@ export const LoginPage: React.FC = () => {
                 </button>
               </form>
 
-              {/* Demo Credentials Box */}
               <div className="mt-4 p-3 bg-light rounded-3 border">
-                <div className="d-flex align-items-center justify-content-between mb-2">
-                  <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>
-                    Quick Test Credentials
-                  </span>
-                  <span className="badge bg-success-subtle text-success border border-success-subtle" style={{ fontSize: '0.65rem' }}>
-                    Instant Fill
-                  </span>
-                </div>
-                <div className="d-grid gap-2 d-sm-flex">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-secondary flex-fill small"
-                    onClick={() => fillDemo('user')}
-                  >
-                    <i className="bi bi-person me-1"></i>
-                    Demo User
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-secondary flex-fill small"
-                    onClick={() => fillDemo('admin')}
-                  >
-                    <i className="bi bi-shield-check me-1"></i>
-                    Admin User
-                  </button>
-                </div>
                 <div className="text-muted mt-2" style={{ fontSize: '0.72rem' }}>
-                  Default password: <code>Password@123</code>
+                  Use the email and password associated with your account.
                 </div>
               </div>
 

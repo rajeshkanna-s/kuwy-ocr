@@ -18,6 +18,7 @@ public class PdfJob {
     private String status; // QUEUED, PROCESSING, COMPLETED, FAILED
     private int progress;
     private String source;
+    private String ownerEmail;
     private int inputFileCount;
     private String outputFileName;
     private String outputFilePath;

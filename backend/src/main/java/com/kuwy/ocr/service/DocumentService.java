@@ -83,6 +83,7 @@ public class DocumentService {
         doc.setStoragePath(storedPath.toString());
         doc.setStatus(DocumentStatus.QUEUED);
         doc.setLanguage(language != null && !language.isBlank() ? language : "eng");
+        doc.setOwnerEmail(authenticatedEmail(request));
         doc.setCreatedAt(LocalDateTime.now());
         doc.setUpdatedAt(LocalDateTime.now());
 
@@ -109,7 +110,7 @@ public class DocumentService {
     public List<DocumentResponse> listDocuments(String query, String documentType, String status, String source, HttpServletRequest request) {
         log.debug("Listing documents: query='{}', type='{}', status='{}', source='{}'", query, documentType, status, source);
         Map<Long, Long> times = ocrResultRepository.findAllProcessingTimes();
-        return documentRepository.search(query, documentType, status).stream()
+        return documentRepository.searchForOwner(query, documentType, status, authenticatedEmail(request), isAdmin(request)).stream()
                 .map(d -> {
                     DocumentResponse res = mapToDocumentResponse(d);
                     Long time = times.get(d.getId());
@@ -123,7 +124,7 @@ public class DocumentService {
     }
 
     public OcrResultDto updateExtractedFields(Long id, com.kuwy.ocr.dto.ExtractedFieldsDto fields, String source, HttpServletRequest request) {
-        Document doc = documentRepository.findById(id)
+        Document doc = documentRepository.findByIdForOwner(id, authenticatedEmail(request), isAdmin(request))
                 .orElseThrow(() -> new ResourceNotFoundException("Document not found with ID: " + id));
 
         OcrResult result = ocrResultRepository.findByDocumentId(id)
@@ -152,7 +153,7 @@ public class DocumentService {
     }
 
     public DocumentResponse getDocument(Long id, String source, HttpServletRequest request) {
-        Document doc = documentRepository.findById(id)
+        Document doc = documentRepository.findByIdForOwner(id, authenticatedEmail(request), isAdmin(request))
                 .orElseThrow(() -> new ResourceNotFoundException("Document not found with ID: " + id));
 
         if (!"FRONTEND".equalsIgnoreCase(source)) {
@@ -169,7 +170,7 @@ public class DocumentService {
     }
 
     public DocumentStatusResponse getDocumentStatus(Long id, String source, HttpServletRequest request) {
-        Document doc = documentRepository.findById(id)
+        Document doc = documentRepository.findByIdForOwner(id, authenticatedEmail(request), isAdmin(request))
                 .orElseThrow(() -> new ResourceNotFoundException("Document not found with ID: " + id));
 
         int progress = switch (doc.getStatus()) {
@@ -192,7 +193,7 @@ public class DocumentService {
     }
 
     public OcrResultDto getOcrResult(Long id, String source, HttpServletRequest request) {
-        Document doc = documentRepository.findById(id)
+        Document doc = documentRepository.findByIdForOwner(id, authenticatedEmail(request), isAdmin(request))
                 .orElseThrow(() -> new ResourceNotFoundException("Document not found with ID: " + id));
 
         OcrResult result = ocrResultRepository.findByDocumentId(id)
@@ -323,6 +324,8 @@ public class DocumentService {
     }
 
     public String getExtractedText(Long id, String source, HttpServletRequest request) {
+        documentRepository.findByIdForOwner(id, authenticatedEmail(request), isAdmin(request))
+                .orElseThrow(() -> new ResourceNotFoundException("Document not found with ID: " + id));
         OcrResult result = ocrResultRepository.findByDocumentId(id)
                 .orElseThrow(() -> new ResourceNotFoundException("OCR result not yet available for document ID: " + id));
 
@@ -334,7 +337,7 @@ public class DocumentService {
 
     @Transactional
     public void deleteDocument(Long id, String source, HttpServletRequest request) {
-        Document doc = documentRepository.findById(id)
+        Document doc = documentRepository.findByIdForOwner(id, authenticatedEmail(request), isAdmin(request))
                 .orElseThrow(() -> new ResourceNotFoundException("Document not found with ID: " + id));
 
         if (doc.getStoragePath() != null) {
@@ -343,11 +346,13 @@ public class DocumentService {
 
         // Log audit event before deletion with null document ID to prevent foreign key violation on deleted entity
         auditService.logEvent(null, "DELETE_DOCUMENT", source, "SUCCESS", "Deleted document #" + id + ": " + doc.getOriginalFileName(), request);
-        documentRepository.deleteById(id);
+        if (!documentRepository.deleteByIdForOwner(id, authenticatedEmail(request), isAdmin(request))) {
+            throw new ResourceNotFoundException("Document not found with ID: " + id);
+        }
     }
 
     public void retryProcessing(Long id, String source, HttpServletRequest request) {
-        Document doc = documentRepository.findById(id)
+        Document doc = documentRepository.findByIdForOwner(id, authenticatedEmail(request), isAdmin(request))
                 .orElseThrow(() -> new ResourceNotFoundException("Document not found with ID: " + id));
 
         documentRepository.updateStatus(id, DocumentStatus.QUEUED, null);
@@ -371,6 +376,18 @@ public class DocumentService {
         res.setCreatedAt(d.getCreatedAt());
         res.setUpdatedAt(d.getUpdatedAt());
         return res;
+    }
+
+    private String authenticatedEmail(HttpServletRequest request) {
+        Object email = request.getAttribute("AUTHENTICATED_USER_EMAIL");
+        if (email == null || email.toString().isBlank()) {
+            throw new IllegalStateException("Authenticated user is required");
+        }
+        return email.toString();
+    }
+
+    private boolean isAdmin(HttpServletRequest request) {
+        return "ROLE_ADMIN".equals(request.getAttribute("AUTHENTICATED_USER_ROLE"));
     }
 }
 

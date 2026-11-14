@@ -36,6 +36,9 @@ export const DocumentListPage: React.FC = () => {
   const [formatFilter, setFormatFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [langFilter, setLangFilter] = useState('ALL');
+  const [dateFilter, setDateFilter] = useState<'ALL' | 'TODAY' | 'YESTERDAY' | 'LAST_7_DAYS' | 'LAST_30_DAYS' | 'THIS_MONTH' | 'CUSTOM'>('ALL');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
 
   // DataTable Sort & Pagination
   const [sortField, setSortField] = useState<SortField>('id');
@@ -73,7 +76,7 @@ export const DocumentListPage: React.FC = () => {
   // Reset to page 1 when filters or pageSize change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, typeFilter, formatFilter, statusFilter, langFilter, pageSize, sortField, sortOrder]);
+  }, [searchQuery, typeFilter, formatFilter, statusFilter, langFilter, dateFilter, startDate, endDate, pageSize, sortField, sortOrder]);
 
   const handleDelete = async (id: number, name: string) => {
     if (!window.confirm(`Delete document #${id} ("${name}")?`)) return;
@@ -150,6 +153,14 @@ export const DocumentListPage: React.FC = () => {
   const filteredDocs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const endOfToday = startOfToday + 86400000 - 1;
+    const startOfYesterday = startOfToday - 86400000;
+    const endOfYesterday = startOfToday - 1;
+    const sevenDaysAgo = startOfToday - 6 * 86400000;
+    const thirtyDaysAgo = startOfToday - 29 * 86400000;
+
     const list = documents.filter((doc) => {
       const ext = getFileExtension(doc.originalFileName);
       const matchesQuery =
@@ -171,7 +182,40 @@ export const DocumentListPage: React.FC = () => {
         else matchesFormat = ext === formatFilter;
       }
 
-      return matchesQuery && matchesType && matchesStatus && matchesLang && matchesFormat;
+      // Date Matching
+      let matchesDate = true;
+      if (dateFilter !== 'ALL' || startDate || endDate) {
+        if (!doc.createdAt) {
+          matchesDate = false;
+        } else {
+          const docDate = new Date(doc.createdAt);
+          const docTime = docDate.getTime();
+          if (isNaN(docTime)) {
+            matchesDate = false;
+          } else if (dateFilter === 'TODAY') {
+            matchesDate = docTime >= startOfToday && docTime <= endOfToday;
+          } else if (dateFilter === 'YESTERDAY') {
+            matchesDate = docTime >= startOfYesterday && docTime <= endOfYesterday;
+          } else if (dateFilter === 'LAST_7_DAYS') {
+            matchesDate = docTime >= sevenDaysAgo && docTime <= endOfToday;
+          } else if (dateFilter === 'LAST_30_DAYS') {
+            matchesDate = docTime >= thirtyDaysAgo && docTime <= endOfToday;
+          } else if (dateFilter === 'THIS_MONTH') {
+            matchesDate = docDate.getFullYear() === now.getFullYear() && docDate.getMonth() === now.getMonth();
+          } else if (dateFilter === 'CUSTOM' || startDate || endDate) {
+            if (startDate) {
+              const start = new Date(startDate + 'T00:00:00').getTime();
+              if (!isNaN(start) && docTime < start) matchesDate = false;
+            }
+            if (endDate && matchesDate) {
+              const end = new Date(endDate + 'T23:59:59.999').getTime();
+              if (!isNaN(end) && docTime > end) matchesDate = false;
+            }
+          }
+        }
+      }
+
+      return matchesQuery && matchesType && matchesStatus && matchesLang && matchesFormat && matchesDate;
     });
 
     return [...list].sort((a, b) => {
@@ -212,7 +256,7 @@ export const DocumentListPage: React.FC = () => {
           return b.id - a.id;
       }
     });
-  }, [documents, searchQuery, typeFilter, formatFilter, statusFilter, langFilter, sortField, sortOrder]);
+  }, [documents, searchQuery, typeFilter, formatFilter, statusFilter, langFilter, dateFilter, startDate, endDate, sortField, sortOrder]);
 
   // Pagination Calculations (Capped at MAX_PAGES = 100)
   const totalFiltered = filteredDocs.length;
@@ -254,11 +298,44 @@ export const DocumentListPage: React.FC = () => {
     const byFormat: Record<string, number> = {};
     const byDocType: Record<string, number> = {};
 
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const endOfToday = startOfToday + 86400000 - 1;
+    const startOfYesterday = startOfToday - 86400000;
+    const endOfYesterday = startOfToday - 1;
+    const sevenDaysAgo = startOfToday - 6 * 86400000;
+
+    const byDatePeriod = {
+      today: 0,
+      yesterday: 0,
+      last7Days: 0,
+      thisMonth: 0,
+    };
+
     documents.forEach((d) => {
       const ext = getFileExtension(d.originalFileName);
       const normExt = ext === 'JPEG' ? 'JPG' : ext === 'DOCX' ? 'DOC' : ext;
       byFormat[normExt] = (byFormat[normExt] || 0) + 1;
       byDocType[d.documentType] = (byDocType[d.documentType] || 0) + 1;
+
+      if (d.createdAt) {
+        const docDate = new Date(d.createdAt);
+        const docTime = docDate.getTime();
+        if (!isNaN(docTime)) {
+          if (docTime >= startOfToday && docTime <= endOfToday) {
+            byDatePeriod.today++;
+          }
+          if (docTime >= startOfYesterday && docTime <= endOfYesterday) {
+            byDatePeriod.yesterday++;
+          }
+          if (docTime >= sevenDaysAgo && docTime <= endOfToday) {
+            byDatePeriod.last7Days++;
+          }
+          if (docDate.getFullYear() === now.getFullYear() && docDate.getMonth() === now.getMonth()) {
+            byDatePeriod.thisMonth++;
+          }
+        }
+      }
     });
 
     const completedWithTime = documents.filter((d) => d.status === 'COMPLETED' && d.processingTimeMs && d.processingTimeMs > 0);
@@ -278,6 +355,7 @@ export const DocumentListPage: React.FC = () => {
       totalHits: apiHits + webHits,
       byFormat,
       byDocType,
+      byDatePeriod,
       avgDurationMs,
     };
   }, [documents]);
@@ -338,6 +416,9 @@ export const DocumentListPage: React.FC = () => {
     setFormatFilter('ALL');
     setStatusFilter('ALL');
     setLangFilter('ALL');
+    setDateFilter('ALL');
+    setStartDate('');
+    setEndDate('');
     setSortField('id');
     setSortOrder('desc');
     setCurrentPage(1);
@@ -348,7 +429,10 @@ export const DocumentListPage: React.FC = () => {
     typeFilter !== 'ALL' ||
     formatFilter !== 'ALL' ||
     statusFilter !== 'ALL' ||
-    langFilter !== 'ALL';
+    langFilter !== 'ALL' ||
+    dateFilter !== 'ALL' ||
+    startDate !== '' ||
+    endDate !== '';
 
   const renderFormatBadge = (filename: string) => {
     const ext = getFileExtension(filename);
@@ -383,7 +467,7 @@ export const DocumentListPage: React.FC = () => {
   };
 
   return (
-    <div className="container-fluid px-lg-4 px-3 py-3">
+    <div className="container-fluid px-lg-4 px-3 py-3 animate-fade-in">
       {/* Executive Page Header */}
       <div className="page-header-bar">
         <div className="page-title-group">
@@ -395,37 +479,41 @@ export const DocumentListPage: React.FC = () => {
 
         <div className="d-flex align-items-center gap-2 flex-wrap">
           <button
-            className="btn btn-outline-secondary btn-toolbar-action bg-white"
+            className="btn btn-toolbar-action btn-toolbar-metrics"
             onClick={() => setShowReports(!showReports)}
+            title="Toggle executive KPI metric cards"
           >
-            <i className="bi bi-bar-chart-line"></i>
+            <i className={`bi ${showReports ? 'bi-eye-slash-fill text-muted' : 'bi-bar-chart-fill text-primary'}`}></i>
             <span>{showReports ? 'Hide Metrics' : 'Show Metrics'}</span>
           </button>
 
           <button
-            className="btn btn-outline-success btn-toolbar-action bg-white"
+            className="btn btn-toolbar-action btn-toolbar-csv"
             onClick={exportCsvReport}
             disabled={totalFiltered === 0}
+            title="Export filtered records to CSV"
           >
-            <i className="bi bi-file-earmark-spreadsheet"></i>
+            <i className="bi bi-file-earmark-excel-fill text-success"></i>
             <span>Export CSV</span>
           </button>
 
           <button
             className={`btn btn-toolbar-action ${
-              autoRefresh ? 'btn-outline-primary bg-white' : 'btn-outline-secondary bg-white'
+              autoRefresh ? 'btn-toolbar-sync-on' : 'btn-toolbar-sync-off'
             }`}
             onClick={() => setAutoRefresh(!autoRefresh)}
+            title="Toggle real-time auto-refresh"
           >
             <span className={`live-dot ${autoRefresh ? '' : 'opacity-25'}`}></span>
             <span>Auto-Sync {autoRefresh ? 'ON' : 'OFF'}</span>
           </button>
 
           <button
-            className="btn btn-primary btn-toolbar-action shadow-sm"
+            className="btn btn-toolbar-action btn-toolbar-upload"
             onClick={() => navigate('/')}
+            title="Upload and extract new document"
           >
-            <i className="bi bi-plus-lg"></i>
+            <i className="bi bi-cloud-arrow-up-fill"></i>
             <span>New Upload</span>
           </button>
         </div>
@@ -538,6 +626,52 @@ export const DocumentListPage: React.FC = () => {
       <div className="filter-surface">
         {/* Top Row: Quick Facet Distribution Pills */}
         <div className="facet-strip">
+          {/* Date Quick Facet Group */}
+          <div className="facet-group">
+            <span className="facet-group-label">
+              <i className="bi bi-calendar3"></i> Dates:
+            </span>
+            <button
+              type="button"
+              onClick={() => { setDateFilter('ALL'); setStartDate(''); setEndDate(''); }}
+              className={`facet-pill ${dateFilter === 'ALL' && !startDate && !endDate ? 'active' : ''}`}
+            >
+              All Time
+            </button>
+            <button
+              type="button"
+              onClick={() => setDateFilter(dateFilter === 'TODAY' ? 'ALL' : 'TODAY')}
+              className={`facet-pill ${dateFilter === 'TODAY' ? 'active' : ''}`}
+            >
+              <span>Today</span>
+              <span className="facet-pill-count">{stats.byDatePeriod.today}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDateFilter(dateFilter === 'YESTERDAY' ? 'ALL' : 'YESTERDAY')}
+              className={`facet-pill ${dateFilter === 'YESTERDAY' ? 'active' : ''}`}
+            >
+              <span>Yesterday</span>
+              <span className="facet-pill-count">{stats.byDatePeriod.yesterday}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDateFilter(dateFilter === 'LAST_7_DAYS' ? 'ALL' : 'LAST_7_DAYS')}
+              className={`facet-pill ${dateFilter === 'LAST_7_DAYS' ? 'active' : ''}`}
+            >
+              <span>Last 7 Days</span>
+              <span className="facet-pill-count">{stats.byDatePeriod.last7Days}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDateFilter(dateFilter === 'THIS_MONTH' ? 'ALL' : 'THIS_MONTH')}
+              className={`facet-pill ${dateFilter === 'THIS_MONTH' ? 'active' : ''}`}
+            >
+              <span>This Month</span>
+              <span className="facet-pill-count">{stats.byDatePeriod.thisMonth}</span>
+            </button>
+          </div>
+
           <div className="facet-group">
             <span className="facet-group-label">
               <i className="bi bi-file-earmark-code"></i> Formats:
@@ -583,7 +717,7 @@ export const DocumentListPage: React.FC = () => {
         {/* Bottom Row: Search & Multi-Criteria Selects */}
         <div className="filter-controls-row">
           <div className="row g-2 align-items-center">
-            <div className="col-xl-4 col-md-12">
+            <div className="col-xl-3 col-lg-4 col-12">
               <div className="input-group input-group-sm">
                 <span className="input-group-text bg-light text-muted">
                   <i className="bi bi-search"></i>
@@ -591,7 +725,7 @@ export const DocumentListPage: React.FC = () => {
                 <input
                   type="text"
                   className="form-control"
-                  placeholder="Search by file name, #ID, MIME type, format, or classification..."
+                  placeholder="Search file name, #ID, MIME, format..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -603,7 +737,31 @@ export const DocumentListPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="col-xl-2 col-md-3 col-6">
+            {/* Date Preset Filter Dropdown */}
+            <div className="col-xl-2 col-lg-3 col-6">
+              <select
+                className="form-select form-select-sm"
+                value={dateFilter}
+                onChange={(e) => {
+                  const val = e.target.value as any;
+                  setDateFilter(val);
+                  if (val !== 'CUSTOM') {
+                    setStartDate('');
+                    setEndDate('');
+                  }
+                }}
+              >
+                <option value="ALL">📅 Date: All Time</option>
+                <option value="TODAY">📅 Date: Today ({stats.byDatePeriod.today})</option>
+                <option value="YESTERDAY">📅 Date: Yesterday ({stats.byDatePeriod.yesterday})</option>
+                <option value="LAST_7_DAYS">📅 Date: Last 7 Days ({stats.byDatePeriod.last7Days})</option>
+                <option value="LAST_30_DAYS">📅 Date: Last 30 Days</option>
+                <option value="THIS_MONTH">📅 Date: This Month ({stats.byDatePeriod.thisMonth})</option>
+                <option value="CUSTOM">📅 Date: Custom Range...</option>
+              </select>
+            </div>
+
+            <div className="col-xl-2 col-lg-3 col-6">
               <select className="form-select form-select-sm" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
                 <option value="ALL">All Document Types</option>
                 {Object.entries(DOCUMENT_TYPE_LABELS).map(([k, label]) => (
@@ -612,7 +770,7 @@ export const DocumentListPage: React.FC = () => {
               </select>
             </div>
 
-            <div className="col-xl-2 col-md-3 col-6">
+            <div className="col-xl-2 col-lg-2 col-4">
               <select className="form-select form-select-sm" value={formatFilter} onChange={(e) => setFormatFilter(e.target.value)}>
                 <option value="ALL">All File Formats</option>
                 <option value="JPG">.JPG / .JPEG</option>
@@ -623,7 +781,7 @@ export const DocumentListPage: React.FC = () => {
               </select>
             </div>
 
-            <div className="col-xl-2 col-md-2 col-4">
+            <div className="col-xl-1 col-lg-2 col-4">
               <select className="form-select form-select-sm" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                 <option value="ALL">Status: All</option>
                 <option value="COMPLETED">Completed</option>
@@ -633,7 +791,7 @@ export const DocumentListPage: React.FC = () => {
               </select>
             </div>
 
-            <div className="col-xl-1 col-md-2 col-4">
+            <div className="col-xl-1 col-lg-2 col-4">
               <select className="form-select form-select-sm" value={langFilter} onChange={(e) => setLangFilter(e.target.value)}>
                 <option value="ALL">Lang: All</option>
                 <option value="eng">ENG</option>
@@ -642,7 +800,7 @@ export const DocumentListPage: React.FC = () => {
               </select>
             </div>
 
-            <div className="col-xl-1 col-md-2 col-4">
+            <div className="col-xl-1 col-lg-2 col-12">
               <button
                 className={`btn btn-sm w-100 fw-semibold ${
                   hasActiveFilters ? 'btn-danger' : 'btn-outline-secondary'
@@ -654,6 +812,57 @@ export const DocumentListPage: React.FC = () => {
               </button>
             </div>
           </div>
+
+          {/* Custom Date Range Picker Subbar */}
+          {(dateFilter === 'CUSTOM' || startDate || endDate) && (
+            <div className="custom-date-subbar mt-2 d-flex align-items-center gap-2 flex-wrap">
+              <div className="d-flex align-items-center gap-1.5 text-muted small fw-semibold">
+                <i className="bi bi-calendar3-range text-primary"></i>
+                <span>Custom Date Range:</span>
+              </div>
+              <div className="d-flex align-items-center gap-1">
+                <label className="small text-muted mb-0">From:</label>
+                <input
+                  type="date"
+                  className="form-control form-control-sm"
+                  style={{ width: '150px' }}
+                  value={startDate}
+                  onChange={(e) => {
+                    setStartDate(e.target.value);
+                    setDateFilter('CUSTOM');
+                  }}
+                />
+              </div>
+              <div className="d-flex align-items-center gap-1">
+                <label className="small text-muted mb-0">To:</label>
+                <input
+                  type="date"
+                  className="form-control form-control-sm"
+                  style={{ width: '150px' }}
+                  value={endDate}
+                  onChange={(e) => {
+                    setEndDate(e.target.value);
+                    setDateFilter('CUSTOM');
+                  }}
+                />
+              </div>
+              {(startDate || endDate) && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary py-0 px-2"
+                  style={{ fontSize: '0.75rem', height: '28px' }}
+                  onClick={() => {
+                    setStartDate('');
+                    setEndDate('');
+                    setDateFilter('ALL');
+                  }}
+                  title="Clear date range"
+                >
+                  <i className="bi bi-x-circle me-1"></i>Clear Dates
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -690,7 +899,7 @@ export const DocumentListPage: React.FC = () => {
             </span>
             <div className="btn-group btn-group-sm">
               <button
-                className="btn btn-outline-secondary bg-white"
+                className="btn btn-outline-secondary"
                 disabled={safePage <= 1}
                 onClick={() => setCurrentPage(1)}
                 title="First Page"
@@ -698,7 +907,7 @@ export const DocumentListPage: React.FC = () => {
                 <i className="bi bi-chevron-double-left"></i>
               </button>
               <button
-                className="btn btn-outline-secondary bg-white"
+                className="btn btn-outline-secondary"
                 disabled={safePage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 title="Previous Page"
@@ -706,7 +915,7 @@ export const DocumentListPage: React.FC = () => {
                 <i className="bi bi-chevron-left"></i>
               </button>
               <button
-                className="btn btn-outline-secondary bg-white"
+                className="btn btn-outline-secondary"
                 disabled={safePage >= totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 title="Next Page"
@@ -714,7 +923,7 @@ export const DocumentListPage: React.FC = () => {
                 <i className="bi bi-chevron-right"></i>
               </button>
               <button
-                className="btn btn-outline-secondary bg-white"
+                className="btn btn-outline-secondary"
                 disabled={safePage >= totalPages}
                 onClick={() => setCurrentPage(totalPages)}
                 title="Last Page"

@@ -29,6 +29,7 @@ public class PdfJobRepository {
             .status(rs.getString("status"))
             .progress(rs.getInt("progress"))
             .source(rs.getString("source"))
+            .ownerEmail(rs.getString("owner_email"))
             .inputFileCount(rs.getInt("input_file_count"))
             .outputFileName(rs.getString("output_file_name"))
             .outputFilePath(rs.getString("output_file_path"))
@@ -41,9 +42,9 @@ public class PdfJobRepository {
             .build();
 
     public PdfJob save(PdfJob job) {
-        String sql = "INSERT INTO pdf_jobs (job_uuid, tool_name, status, progress, source, input_file_count, " +
+        String sql = "INSERT INTO pdf_jobs (job_uuid, tool_name, status, progress, source, owner_email, input_file_count, " +
                 "output_file_name, output_file_path, output_file_size, processing_time_ms, parameters_json, error_message, created_at) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(connection -> {
@@ -53,14 +54,15 @@ public class PdfJobRepository {
             ps.setString(3, job.getStatus());
             ps.setInt(4, job.getProgress());
             ps.setString(5, job.getSource());
-            ps.setInt(6, job.getInputFileCount());
-            ps.setString(7, job.getOutputFileName());
-            ps.setString(8, job.getOutputFilePath());
-            ps.setLong(9, job.getOutputFileSize());
-            ps.setLong(10, job.getProcessingTimeMs());
-            ps.setString(11, job.getParametersJson());
-            ps.setString(12, job.getErrorMessage());
-            ps.setTimestamp(13, job.getCreatedAt() != null ? Timestamp.valueOf(job.getCreatedAt()) : new Timestamp(System.currentTimeMillis()));
+            ps.setString(6, job.getOwnerEmail());
+            ps.setInt(7, job.getInputFileCount());
+            ps.setString(8, job.getOutputFileName());
+            ps.setString(9, job.getOutputFilePath());
+            ps.setLong(10, job.getOutputFileSize());
+            ps.setLong(11, job.getProcessingTimeMs());
+            ps.setString(12, job.getParametersJson());
+            ps.setString(13, job.getErrorMessage());
+            ps.setTimestamp(14, job.getCreatedAt() != null ? Timestamp.valueOf(job.getCreatedAt()) : new Timestamp(System.currentTimeMillis()));
             return ps;
         }, keyHolder);
 
@@ -93,9 +95,25 @@ public class PdfJobRepository {
         return results.isEmpty() ? Optional.empty() : Optional.of(results.get(0));
     }
 
+    public Optional<PdfJob> findByUuidForOwner(String jobUuid, String ownerEmail, boolean admin) {
+        if (admin) return findByUuid(jobUuid);
+        String sql = "SELECT * FROM pdf_jobs WHERE job_uuid = ? AND owner_email = ?";
+        List<PdfJob> results = jdbcTemplate.query(sql, rowMapper, jobUuid, ownerEmail);
+        return results.isEmpty() ? Optional.empty() : Optional.of(results.get(0));
+    }
+
     public List<PdfJob> findRecentJobs(int limit) {
         String sql = "SELECT * FROM pdf_jobs ORDER BY created_at DESC LIMIT ?";
         return jdbcTemplate.query(sql, rowMapper, limit);
+    }
+
+    public List<PdfJob> findRecentJobsForOwner(int limit, String ownerEmail, boolean admin) {
+        String sql = admin
+                ? "SELECT * FROM pdf_jobs ORDER BY created_at DESC LIMIT ?"
+                : "SELECT * FROM pdf_jobs WHERE owner_email = ? ORDER BY created_at DESC LIMIT ?";
+        return admin
+                ? jdbcTemplate.query(sql, rowMapper, limit)
+                : jdbcTemplate.query(sql, rowMapper, ownerEmail, limit);
     }
 }
 

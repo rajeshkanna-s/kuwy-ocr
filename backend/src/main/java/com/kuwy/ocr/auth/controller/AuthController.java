@@ -10,8 +10,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -51,24 +49,5 @@ public class AuthController {
         return ResponseEntity.ok(profile);
     }
 
-    @GetMapping("/default-credentials")
-    @Operation(summary = "Retrieve default demo credentials and testing master JWT token")
-    public ResponseEntity<Map<String, Object>> getDefaultCredentials() {
-        Map<String, Object> details = new HashMap<>();
-        details.put("status", "ACTIVE");
-        details.put("defaultUser", Map.of(
-                "email", "demo@kuwy.com",
-                "password", "Password@123",
-                "role", "ROLE_USER"
-        ));
-        details.put("defaultAdmin", Map.of(
-                "email", "admin@kuwy.com",
-                "password", "Password@123",
-                "role", "ROLE_ADMIN"
-        ));
-        details.put("tokenHeaderFormat", "Authorization: Bearer <token>");
-        details.put("message", "Authenticate with demo@kuwy.com / Password@123 at POST /api/v1/auth/login to obtain your signed JWT Bearer token.");
-        return ResponseEntity.ok(details);
-    }
 }
 

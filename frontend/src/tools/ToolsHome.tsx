@@ -85,11 +85,15 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
       <div className="bg-gradient-to-r from-primary via-indigo-600 to-violet-600 rounded-3xl p-6 sm:p-10 shadow-xl shadow-indigo-100/50 text-white relative overflow-hidden">
         <div className="absolute inset-0 opacity-10 bg-[linear-gradient(to_right,#808080_1px,transparent_1px),linear-gradient(to_bottom,#808080_1px,transparent_1px)] bg-[size:24px_24px]" />
         <div className="relative z-10 space-y-4 max-w-3xl">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-xs font-bold text-white shadow-xs">
+            <Sparkles size={13} className="text-amber-300" />
+            <span>50+ Financial, Developer & Productivity Engines</span>
+          </div>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-black font-display tracking-tight leading-tight text-white m-0">
-            Kuwy Tools
+            Kuwy Business & Dev Suite
           </h1>
           <p className="text-white/80 text-sm sm:text-base font-medium max-w-xl">
-            Professional suite of business tax estimators, loan & EMI calculators, wealth planning, utilities, and developer formatters.
+            Professional suite of Indian tax estimators, loan & EMI calculators, wealth planning, utilities, and developer formatters.
           </p>
 
           {/* Search Box in Hero */}
@@ -189,12 +193,12 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
                   <div
                     key={tool.id}
                     onClick={() => handleNavigate(tool.sectionId, tool.id)}
-                    className="group bg-white rounded-2xl border border-slate-200/60 p-3 shadow-sm hover:shadow-md hover:border-primary/20 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col items-center justify-center text-center space-y-2 select-none"
+                    className="group bg-white rounded-2xl border border-slate-200/70 p-3 shadow-xs hover:shadow-lg hover:border-primary/40 hover:-translate-y-1.5 transition-all duration-300 cursor-pointer flex flex-col items-center justify-center text-center space-y-2 select-none relative overflow-hidden"
                   >
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${tool.color} group-hover:scale-105 transition-transform shrink-0`}>
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${tool.color} group-hover:scale-115 group-hover:-rotate-6 transition-all duration-300 shrink-0 shadow-xs`}>
                       <Icon size={20} />
                     </div>
-                    <span className="font-bold text-slate-700 text-xs group-hover:text-primary transition-colors line-clamp-2 leading-tight">
+                    <span className="font-bold text-slate-800 text-xs group-hover:text-primary transition-colors line-clamp-2 leading-tight">
                       {tool.label}
                     </span>
                   </div>
@@ -229,11 +233,11 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
                     return (
                       <div
                         key={item.id}
-                        className="group bg-white rounded-2xl border border-slate-200/60 p-4 shadow-sm hover:shadow-md hover:border-primary/20 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between"
+                        className="group bg-white rounded-2xl border border-slate-200/70 p-4 shadow-xs hover:shadow-lg hover:border-primary/40 hover:-translate-y-1.5 transition-all duration-300 flex flex-col justify-between relative overflow-hidden"
                       >
                         <div className="space-y-3">
                           <div className="flex items-center justify-between">
-                            <div className="w-10 h-10 bg-primary/8 rounded-xl flex items-center justify-center text-primary group-hover:scale-105 transition-transform shrink-0">
+                            <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center text-primary group-hover:scale-115 group-hover:-rotate-6 transition-all duration-300 shrink-0 shadow-xs">
                               <ToolIcon size={20} />
                             </div>
                             <button
@@ -245,17 +249,17 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
                               <Star size={16} className={isFav ? "fill-amber-400 text-amber-400" : ""} />
                             </button>
                           </div>
-                          <div className="tools-card-title group-hover:text-primary transition-colors leading-tight">
+                          <div className="tools-card-title group-hover:text-primary transition-colors leading-tight font-bold text-slate-800">
                             {item.label}
                           </div>
                         </div>
                         <button
                           type="button"
                           onClick={() => handleNavigate(section.id, item.id)}
-                          className="mt-4 flex items-center justify-between w-full text-xs font-semibold text-primary hover:text-primary-dark pt-2 border-t border-slate-100 bg-transparent border-0 cursor-pointer"
+                          className="mt-4 flex items-center justify-between w-full text-xs font-semibold text-primary hover:text-primary-dark pt-2.5 border-t border-slate-100 bg-transparent border-0 cursor-pointer"
                         >
                           <span>Open Tool</span>
-                          <ArrowRight size={12} className="group-hover:translate-x-0.5 transition-transform" />
+                          <ArrowRight size={13} className="group-hover:translate-x-1.5 transition-transform duration-300" />
                         </button>
                       </div>
                     );

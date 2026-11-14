@@ -180,7 +180,7 @@ export const UploadPage: React.FC = () => {
   const pendingCount = uploads.filter((u) => u.status !== 'completed' && u.status !== 'error').length;
 
   return (
-    <div className="container-fluid px-lg-4 px-3 py-2 py-lg-3 upload-onepage-wrapper">
+    <div className="container-fluid px-lg-4 px-3 py-2 py-lg-3 upload-onepage-wrapper animate-fade-in">
       {/* Sleek Command Header Bar */}
       <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2 pb-1">
         <div className="d-flex align-items-center gap-2">
@@ -191,9 +191,14 @@ export const UploadPage: React.FC = () => {
             <i className="bi bi-cloud-arrow-up"></i>
           </div>
           <div>
-            <h5 className="fw-bold mb-0 text-slate-900" style={{ letterSpacing: '-0.01em' }}>
-              Intelligent Document Ingestion
-            </h5>
+            <div className="d-flex align-items-center gap-2">
+              <h5 className="fw-bold mb-0 text-slate-900" style={{ letterSpacing: '-0.01em' }}>
+                Intelligent Document Ingestion
+              </h5>
+              <span className="badge bg-success-subtle text-success border border-success-subtle font-monospace d-none d-sm-inline" style={{ fontSize: '0.66rem' }}>
+                Tess4J 5.13 • Active
+              </span>
+            </div>
             <div className="text-muted small d-none d-md-block" style={{ fontSize: '0.74rem' }}>
               Select classification, choose language, and drop files for immediate OCR extraction.
             </div>
@@ -322,17 +327,17 @@ export const UploadPage: React.FC = () => {
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <div
-                    className="mb-2 d-flex align-items-center justify-content-center shadow-xs"
+                    className="mb-2 d-flex align-items-center justify-content-center shadow-xs dropzone-icon-anim"
                     style={{
-                      width: '50px',
-                      height: '50px',
-                      borderRadius: '12px',
-                      background: isDragging ? '#dbeafe' : '#eff6ff',
+                      width: '54px',
+                      height: '54px',
+                      borderRadius: '14px',
+                      background: isDragging ? '#dbeafe' : 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
                       color: '#2563eb',
-                      fontSize: '1.5rem',
+                      fontSize: '1.6rem',
                       border: '1px solid #bfdbfe',
                       transition: 'transform 0.2s ease',
-                      transform: isDragging ? 'scale(1.1)' : 'scale(1)',
+                      transform: isDragging ? 'scale(1.15)' : 'scale(1)',
                     }}
                   >
                     <i className="bi bi-cloud-arrow-up-fill"></i>
@@ -480,27 +485,32 @@ export const UploadPage: React.FC = () => {
 
                     <div className="d-flex gap-2">
                       <button
-                        className="btn btn-sm btn-outline-secondary bg-white py-1 px-2 shadow-xs"
-                        style={{ fontSize: '0.75rem' }}
+                        className="btn btn-sm btn-outline-secondary bg-white py-1 px-2.5 shadow-xs transition-all"
+                        style={{ fontSize: '0.75rem', borderRadius: '8px' }}
                         onClick={() => setUploads([])}
                         disabled={uploadingAll}
                       >
                         <i className="bi bi-trash3 me-1"></i> Clear
                       </button>
                       <button
-                        className="btn btn-sm btn-primary py-1 px-3 shadow-xs fw-semibold"
-                        style={{ fontSize: '0.78rem' }}
+                        className="btn btn-sm btn-primary py-1.5 px-3.5 shadow-sm fw-bold d-inline-flex align-items-center gap-1.5 transition-all"
+                        style={{
+                          fontSize: '0.8rem',
+                          borderRadius: '8px',
+                          background: pendingCount > 0 ? 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)' : undefined,
+                          boxShadow: pendingCount > 0 ? '0 2px 10px rgba(37, 99, 235, 0.35)' : undefined,
+                        }}
                         onClick={startUpload}
                         disabled={uploadingAll || pendingCount === 0}
                       >
                         {uploadingAll ? (
                           <>
                             <span className="spinner-border spinner-border-sm me-1"></span>
-                            <span>Processing...</span>
+                            <span>Extracting Text & KYC...</span>
                           </>
                         ) : (
                           <>
-                            <i className="bi bi-play-circle-fill me-1"></i>
+                            <i className="bi bi-lightning-charge-fill text-warning"></i>
                             <span>Start Extraction ({pendingCount})</span>
                           </>
                         )}

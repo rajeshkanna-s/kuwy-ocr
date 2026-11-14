@@ -5,7 +5,6 @@ import com.kuwy.ocr.auth.model.User;
 import com.kuwy.ocr.auth.model.UserToken;
 import com.kuwy.ocr.auth.repository.UserRepository;
 import com.kuwy.ocr.auth.repository.UserTokenRepository;
-import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -29,44 +28,6 @@ public class AuthService {
         this.userRepository = userRepository;
         this.tokenRepository = tokenRepository;
         this.jwtTokenService = jwtTokenService;
-    }
-
-    /**
-     * Pre-seed default demo accounts on startup.
-     */
-    @PostConstruct
-    public void initDefaultUsers() {
-        try {
-            // Seed Demo User
-            if (!userRepository.existsByEmail("demo@kuwy.com")) {
-                User demoUser = User.builder()
-                        .name("Kuwy Demo User")
-                        .email("demo@kuwy.com")
-                        .mobile("+91 9876543210")
-                        .passwordHash(passwordEncoder.encode("Password@123"))
-                        .role("ROLE_USER")
-                        .isActive(true)
-                        .build();
-                userRepository.save(demoUser);
-                log.info("Initialized default user: demo@kuwy.com / Password@123");
-            }
-
-            // Seed Admin User
-            if (!userRepository.existsByEmail("admin@kuwy.com")) {
-                User adminUser = User.builder()
-                        .name("Kuwy Administrator")
-                        .email("admin@kuwy.com")
-                        .mobile("+91 9000000000")
-                        .passwordHash(passwordEncoder.encode("Password@123"))
-                        .role("ROLE_ADMIN")
-                        .isActive(true)
-                        .build();
-                userRepository.save(adminUser);
-                log.info("Initialized default admin: admin@kuwy.com / Password@123");
-            }
-        } catch (Exception e) {
-            log.warn("Could not pre-seed default users: {}", e.getMessage());
-        }
     }
 
     /**

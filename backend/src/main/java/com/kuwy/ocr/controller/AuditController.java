@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.List;
 
@@ -23,15 +24,27 @@ public class AuditController {
     @GetMapping
     @Operation(summary = "Get global audit log history across API and frontend")
     public ResponseEntity<List<AuditLogResponse>> getAuditLogs(
-            @RequestParam(value = "limit", defaultValue = "50") int limit) {
+            @RequestParam(value = "limit", defaultValue = "50") int limit,
+            HttpServletRequest request) {
+        requireAdmin(request);
         return ResponseEntity.ok(auditService.getAllAuditLogs(limit));
     }
 
     @GetMapping("/document/{documentId}")
     @Operation(summary = "Get audit logs and extraction attempts for a specific document")
     public ResponseEntity<List<AuditLogResponse>> getDocumentAuditLogs(
-            @PathVariable("documentId") Long documentId) {
+            @PathVariable("documentId") Long documentId,
+            HttpServletRequest request) {
+        Object email = request.getAttribute("AUTHENTICATED_USER_EMAIL");
+        boolean admin = "ROLE_ADMIN".equals(request.getAttribute("AUTHENTICATED_USER_ROLE"));
+        auditService.requireDocumentAccess(documentId, email != null ? email.toString() : null, admin);
         return ResponseEntity.ok(auditService.getAuditLogsForDocument(documentId));
+    }
+
+    private void requireAdmin(HttpServletRequest request) {
+        if (!"ROLE_ADMIN".equals(request.getAttribute("AUTHENTICATED_USER_ROLE"))) {
+            throw new IllegalStateException("Administrator access is required");
+        }
     }
 }
 

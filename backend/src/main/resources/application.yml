@@ -61,3 +61,8 @@ logging:
     root: INFO
     com.kuwy.ocr: DEBUG
     org.flywaydb: INFO
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:kuwy-enterprise-ocr-local-dev-jwt-secret-key-32chars}
+    expiration-seconds: ${JWT_EXPIRATION_SECONDS:86400}

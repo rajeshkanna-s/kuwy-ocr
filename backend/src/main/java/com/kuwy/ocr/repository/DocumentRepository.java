@@ -35,6 +35,7 @@ public class DocumentRepository {
         doc.setStoragePath(rs.getString("storage_path"));
         doc.setStatus(DocumentStatus.valueOf(rs.getString("status")));
         doc.setLanguage(rs.getString("language"));
+        doc.setOwnerEmail(rs.getString("owner_email"));
         doc.setErrorMessage(rs.getString("error_message"));
         doc.setExtractionCount(rs.getInt("extraction_count"));
         doc.setApiAccessCount(rs.getInt("api_access_count"));
@@ -54,9 +55,9 @@ public class DocumentRepository {
     public Document save(Document doc) {
         String sql = """
             INSERT INTO documents (original_file_name, stored_file_name, file_type, document_type, file_size,
-                                   storage_path, status, language, error_message, extraction_count,
+                                   storage_path, status, language, owner_email, error_message, extraction_count,
                                    api_access_count, frontend_access_count)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """;
         KeyHolder keyHolder = new GeneratedKeyHolder();
 
@@ -70,10 +71,11 @@ public class DocumentRepository {
             ps.setString(6, doc.getStoragePath());
             ps.setString(7, doc.getStatus() != null ? doc.getStatus().name() : DocumentStatus.UPLOADED.name());
             ps.setString(8, doc.getLanguage() != null ? doc.getLanguage() : "eng");
-            ps.setString(9, doc.getErrorMessage());
-            ps.setInt(10, doc.getExtractionCount() != null ? doc.getExtractionCount() : 0);
-            ps.setInt(11, doc.getApiAccessCount() != null ? doc.getApiAccessCount() : 0);
-            ps.setInt(12, doc.getFrontendAccessCount() != null ? doc.getFrontendAccessCount() : 0);
+            ps.setString(9, doc.getOwnerEmail());
+            ps.setString(10, doc.getErrorMessage());
+            ps.setInt(11, doc.getExtractionCount() != null ? doc.getExtractionCount() : 0);
+            ps.setInt(12, doc.getApiAccessCount() != null ? doc.getApiAccessCount() : 0);
+            ps.setInt(13, doc.getFrontendAccessCount() != null ? doc.getFrontendAccessCount() : 0);
             return ps;
         }, keyHolder);
 
@@ -115,6 +117,13 @@ public class DocumentRepository {
         return list.isEmpty() ? Optional.empty() : Optional.of(list.get(0));
     }
 
+    public Optional<Document> findByIdForOwner(Long id, String ownerEmail, boolean admin) {
+        if (admin) return findById(id);
+        String sql = "SELECT * FROM documents WHERE id = ? AND owner_email = ?";
+        List<Document> list = jdbcTemplate.query(sql, rowMapper, id, ownerEmail);
+        return list.isEmpty() ? Optional.empty() : Optional.of(list.get(0));
+    }
+
     public List<Document> findAll() {
         String sql = "SELECT * FROM documents ORDER BY created_at DESC";
         return jdbcTemplate.query(sql, rowMapper);
@@ -135,6 +144,7 @@ public class DocumentRepository {
             params.add(q);
             params.add(q);
         }
+
         if (documentType != null && !documentType.isBlank() && !"ALL".equalsIgnoreCase(documentType)) {
             sql.append(" AND d.document_type = ?");
             params.add(documentType.toUpperCase());
@@ -148,9 +158,42 @@ public class DocumentRepository {
         return jdbcTemplate.query(sql.toString(), rowMapper, params.toArray());
     }
 
+    public List<Document> searchForOwner(String query, String documentType, String status, String ownerEmail, boolean admin) {
+        if (admin) return search(query, documentType, status);
+        StringBuilder sql = new StringBuilder("""
+            SELECT DISTINCT d.* FROM documents d
+            LEFT JOIN ocr_results r ON d.id = r.document_id
+            WHERE d.owner_email = ?
+        """);
+        java.util.List<Object> params = new java.util.ArrayList<>();
+        params.add(ownerEmail);
+        if (query != null && !query.isBlank()) {
+            sql.append(" AND (d.original_file_name LIKE ? OR r.full_text LIKE ? OR r.extracted_fields_json LIKE ?)");
+            String q = "%" + query.trim() + "%";
+            params.add(q);
+            params.add(q);
+            params.add(q);
+        }
+        if (documentType != null && !documentType.isBlank() && !"ALL".equalsIgnoreCase(documentType)) {
+            sql.append(" AND d.document_type = ?");
+            params.add(documentType.toUpperCase());
+        }
+        if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status)) {
+            sql.append(" AND d.status = ?");
+            params.add(status.toUpperCase());
+        }
+        sql.append(" ORDER BY d.created_at DESC");
+        return jdbcTemplate.query(sql.toString(), rowMapper, params.toArray());
+    }
+
     public boolean deleteById(Long id) {
         String sql = "DELETE FROM documents WHERE id = ?";
         return jdbcTemplate.update(sql, id) > 0;
+    }
+
+    public boolean deleteByIdForOwner(Long id, String ownerEmail, boolean admin) {
+        if (admin) return deleteById(id);
+        return jdbcTemplate.update("DELETE FROM documents WHERE id = ? AND owner_email = ?", id, ownerEmail) > 0;
     }
 }
 
