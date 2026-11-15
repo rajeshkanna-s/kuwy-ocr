@@ -11,6 +11,14 @@ export const Base64Tool: React.FC = () => {
     const [output, setOutput] = useState('');
     const [outputType, setOutputType] = useState<'text' | 'binary'>('text');
     const [binaryUrl, setBinaryUrl] = useState('');
+
+    useEffect(() => {
+        return () => {
+            if (binaryUrl) {
+                URL.revokeObjectURL(binaryUrl);
+            }
+        };
+    }, [binaryUrl]);
     const [urlSafe, setUrlSafe] = useState(false);
     const [error, setError] = useState('');
     const [copied, setCopied] = useState(false);

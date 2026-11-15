@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { api, getStoredToken } from '../services/api';
+import { sanitizeRedirectPath, isValidKuwyInEmail, KUWY_IN_EMAIL_ERROR } from '../utils/security';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
   const queryParams = new URLSearchParams(location.search);
-  const redirectTarget = queryParams.get('redirect') || '/pdf-tools';
+  const redirectTarget = sanitizeRedirectPath(queryParams.get('redirect'), '/pdf-tools');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -28,11 +29,15 @@ export const LoginPage: React.FC = () => {
       setErrorMsg('Please enter both email and password.');
       return;
     }
+    if (!isValidKuwyInEmail(email)) {
+      setErrorMsg(KUWY_IN_EMAIL_ERROR);
+      return;
+    }
 
     try {
       setLoading(true);
       setErrorMsg(null);
-      await api.login({ email: email.trim(), password });
+      await api.login({ email: email.trim().toLowerCase(), password });
       navigate(redirectTarget, { replace: true });
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || 'Invalid email or password. Please try again.';
@@ -69,7 +74,7 @@ export const LoginPage: React.FC = () => {
               <form onSubmit={handleSubmit} noValidate>
                 <div className="mb-3">
                   <label className="form-label small fw-bold text-dark mb-1">
-                    Work Email <span className="text-danger">*</span>
+                    Kuwy Email ID (@kuwy.in) <span className="text-danger">*</span>
                   </label>
                   <div className="input-group">
                     <span className="input-group-text bg-light border-end-0 text-muted">
@@ -78,7 +83,7 @@ export const LoginPage: React.FC = () => {
                     <input
                       type="email"
                       className="form-control bg-light border-start-0"
-                      placeholder="name@company.com"
+                      placeholder="name@kuwy.in"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
@@ -136,25 +141,19 @@ export const LoginPage: React.FC = () => {
               </form>
 
               <div className="mt-4 p-3 bg-light rounded-3 border">
-                <div className="text-muted mt-2" style={{ fontSize: '0.72rem' }}>
-                  Use the email and password associated with your account.
+                <div className="text-muted mt-1" style={{ fontSize: '0.72rem' }}>
+                  Only official <strong>@kuwy.in</strong> email addresses are permitted to sign in.
                 </div>
               </div>
 
               {/* Footer Links */}
               <div className="text-center mt-4 pt-2 border-top">
-                <p className="text-muted small mb-1">
+                <p className="text-muted small mb-0">
                   Don't have an account yet?{' '}
                   <Link to="/signup" className="text-danger fw-bold text-decoration-none">
                     Create account
                   </Link>
                 </p>
-                <div className="mt-2">
-                  <Link to="/api-docs" className="text-muted small text-decoration-none">
-                    <i className="bi bi-code-slash me-1"></i>
-                    View API Documentation &amp; cURL guide
-                  </Link>
-                </div>
               </div>
             </div>
           </div>

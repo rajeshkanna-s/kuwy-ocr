@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback, useRef } from "react";
 import { LineNumberedTextarea } from "./LineNumberedTextarea";
+import { isUnsafeObjectKey } from "../../utils/security";
 
 
 function detectDelimiter(firstLine: string): string {
@@ -71,7 +72,9 @@ function parseCsv(
     const fields = parseCsvLine(lines[i], delimiter);
     const row: Record<string, string | number | boolean | null> = {};
     for (let j = 0; j < headers.length; j++) {
-      row[headers[j]] = smartCast(fields[j] ?? "");
+      const hdr = headers[j];
+      if (!hdr || isUnsafeObjectKey(hdr)) continue;
+      row[hdr] = smartCast(fields[j] ?? "");
     }
     rows.push(row);
   }

@@ -14,6 +14,7 @@ import com.kuwy.ocr.model.OcrResult;
 import com.kuwy.ocr.repository.DocumentRepository;
 import com.kuwy.ocr.repository.OcrPageRepository;
 import com.kuwy.ocr.repository.OcrResultRepository;
+import com.kuwy.ocr.security.SecuritySanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
@@ -174,9 +175,10 @@ public class DocumentProcessingService {
             }
         } catch (Exception e) {
             log.error("Failed to process document ID {}: {}", documentId, e.getMessage(), e);
-            documentRepository.updateStatus(documentId, DocumentStatus.FAILED, e.getMessage());
+            String safeErr = SecuritySanitizer.sanitizeErrorMessage(e.getMessage(), "Document OCR processing failed.");
+            documentRepository.updateStatus(documentId, DocumentStatus.FAILED, safeErr);
             auditService.logEvent(documentId, "OCR_PROCESSING_FAILED", source, "FAILED",
-                    "Processing error: " + e.getMessage(), null);
+                    "Processing error: " + safeErr, null);
         }
     }
 }

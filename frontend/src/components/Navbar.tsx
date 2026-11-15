@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { getStoredUser, clearStoredToken } from '../services/api';
+import { api, getStoredUser, clearStoredToken } from '../services/api';
 import type { UserProfile } from '../types';
 
 export const Navbar: React.FC = () => {
@@ -12,10 +12,22 @@ export const Navbar: React.FC = () => {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const navRef = useRef<HTMLDivElement>(null);
 
-  // Sync stored user
+  // Sync stored user across route changes and 401/storage events
   useEffect(() => {
     setCurrentUser(getStoredUser());
   }, [location.pathname]);
+
+  useEffect(() => {
+    const handleAuthSync = () => {
+      setCurrentUser(getStoredUser());
+    };
+    window.addEventListener('kuwy-auth-unauthorized', handleAuthSync);
+    window.addEventListener('storage', handleAuthSync);
+    return () => {
+      window.removeEventListener('kuwy-auth-unauthorized', handleAuthSync);
+      window.removeEventListener('storage', handleAuthSync);
+    };
+  }, []);
 
   // Close menus on route change or click outside
   useEffect(() => {
@@ -90,16 +102,30 @@ export const Navbar: React.FC = () => {
           <div className={`navbar-collapse ${mobileNavOpen ? 'show d-block mt-2 mt-lg-0' : 'd-none d-lg-flex'}`} id="navbarContent">
             {/* Main Primary Navigation */}
             <ul className="navbar-nav me-auto mb-2 mb-lg-0 gap-1 align-items-lg-center">
-              {/* Document OCR & KYC (Primary Workspace) */}
+              {/* Home Link */}
               <li className="nav-item">
                 <NavLink
                   className={({ isActive }) =>
-                    `kuwy-nav-link d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-pill ${
-                      isActive ? 'active fw-bold text-danger' : 'text-slate-700'
+                    `kuwy-nav-link d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-pill ${isActive ? 'active fw-bold text-dark bg-slate-100' : 'text-slate-700'
                     }`
                   }
                   to="/"
                   end
+                  onClick={() => setMobileNavOpen(false)}
+                >
+                  <i className="bi bi-house-door-fill text-slate-600"></i>
+                  <span>Home</span>
+                </NavLink>
+              </li>
+
+              {/* Document OCR & KYC (Primary Workspace) */}
+              <li className="nav-item">
+                <NavLink
+                  className={({ isActive }) =>
+                    `kuwy-nav-link d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-pill ${isActive ? 'active fw-bold text-danger bg-red-50' : 'text-slate-700'
+                    }`
+                  }
+                  to="/ocr"
                   onClick={() => setMobileNavOpen(false)}
                 >
                   <i className="bi bi-file-earmark-person-fill text-danger"></i>
@@ -111,9 +137,8 @@ export const Navbar: React.FC = () => {
               <li className="nav-item position-relative">
                 <button
                   type="button"
-                  className={`kuwy-nav-link d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-pill ${
-                    showAllTools || location.pathname.startsWith('/pdf-tools') ? 'active fw-bold text-danger' : 'text-slate-700'
-                  }`}
+                  className={`kuwy-nav-link d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-pill ${showAllTools || location.pathname.startsWith('/pdf-tools') ? 'active fw-bold text-danger' : 'text-slate-700'
+                    }`}
                   onClick={() => {
                     setShowAllTools(!showAllTools);
                     setMobileNavOpen(false);
@@ -132,8 +157,7 @@ export const Navbar: React.FC = () => {
               <li className="nav-item">
                 <NavLink
                   className={({ isActive }) =>
-                    `kuwy-nav-link d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-pill ${
-                      isActive ? 'active fw-bold text-primary' : 'text-slate-700'
+                    `kuwy-nav-link d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-pill ${isActive ? 'active fw-bold text-primary' : 'text-slate-700'
                     }`
                   }
                   to="/tools"
@@ -144,41 +168,60 @@ export const Navbar: React.FC = () => {
                 </NavLink>
               </li>
 
-              {/* Document Repository */}
-              <li className="nav-item">
-                <NavLink
-                  className={({ isActive }) =>
-                    `kuwy-nav-link d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-pill ${
-                      isActive ? 'active fw-bold text-emerald' : 'text-slate-700'
-                    }`
-                  }
-                  to="/documents"
-                  onClick={() => setMobileNavOpen(false)}
-                >
-                  <i className="bi bi-folder2-open text-primary"></i>
-                  <span>Repository</span>
-                </NavLink>
-              </li>
+              {/* Document Repository & Audit Track (Admin Only) */}
+              {currentUser?.role === 'ROLE_ADMIN' && (
+                <>
+                  <li className="nav-item">
+                    <NavLink
+                      className={({ isActive }) =>
+                        `kuwy-nav-link d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-pill ${isActive ? 'active fw-bold text-emerald' : 'text-slate-700'
+                        }`
+                      }
+                      to="/documents"
+                      onClick={() => setMobileNavOpen(false)}
+                    >
+                      <i className="bi bi-folder2-open text-primary"></i>
+                      <span>Repository</span>
+                    </NavLink>
+                  </li>
+                  <li className="nav-item">
+                    <NavLink
+                      className={({ isActive }) =>
+                        `kuwy-nav-link d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-pill ${isActive ? 'active fw-bold text-primary' : 'text-slate-700'
+                        }`
+                      }
+                      to="/audit"
+                      onClick={() => setMobileNavOpen(false)}
+                    >
+                      <i className="bi bi-activity text-warning"></i>
+                      <span>Audit Track</span>
+                    </NavLink>
+                  </li>
+                </>
+              )}
             </ul>
 
             {/* Right Side Utilities & User Actions */}
             <div className="d-flex align-items-center gap-2 flex-wrap pt-2 pt-lg-0 border-top border-top-lg-0">
-              {/* API Documentation Page Link */}
-              <NavLink
-                to="/api-docs"
-                className={({ isActive }) =>
-                  `btn btn-sm ${
-                    isActive ? 'btn-danger text-white shadow-xs' : 'btn-outline-danger'
-                  } d-inline-flex align-items-center gap-1.5 fw-bold px-3 py-1 rounded-pill transition-all`
-                }
-                style={{ fontSize: '0.78rem' }}
-                onClick={() => setMobileNavOpen(false)}
-              >
-                <i className="bi bi-terminal-fill"></i>
-                <span>API Docs</span>
-              </NavLink>
+              {/* API Documentation Page Link (Admin Only) */}
+              {currentUser?.role === 'ROLE_ADMIN' && (
+                <>
+                  <NavLink
+                    to="/api-docs"
+                    className={({ isActive }) =>
+                      `btn btn-sm ${isActive ? 'btn-danger text-white shadow-xs' : 'btn-outline-danger'
+                      } d-inline-flex align-items-center gap-1.5 fw-bold px-3 py-1 rounded-pill transition-all`
+                    }
+                    style={{ fontSize: '0.78rem' }}
+                    onClick={() => setMobileNavOpen(false)}
+                  >
+                    <i className="bi bi-terminal-fill"></i>
+                    <span>API Docs</span>
+                  </NavLink>
 
-              <span className="text-muted d-none d-lg-inline px-1">|</span>
+                  <span className="text-muted d-none d-lg-inline px-1">|</span>
+                </>
+              )}
 
               {/* Auth Buttons or User Profile Dropdown */}
               {currentUser ? (
@@ -200,7 +243,7 @@ export const Navbar: React.FC = () => {
 
                   {userDropdownOpen && (
                     <div
-                      className="dropdown-menu show shadow-md border p-2 position-absolute end-0 mt-1 animate-fade-in"
+                      className="dropdown-menu show shadow-md border p-2 position-static position-lg-absolute end-0 mt-2 mt-lg-1 w-100 animate-fade-in"
                       style={{ minWidth: '230px', borderRadius: '12px', zIndex: 1055 }}
                     >
                       <div className="px-2 py-1 mb-1 border-bottom">
@@ -215,26 +258,39 @@ export const Navbar: React.FC = () => {
                           {currentUser.role}
                         </span>
                       </div>
-                      <NavLink
-                        to="/api-docs"
-                        className="dropdown-item small py-1.5 rounded-2 d-flex align-items-center gap-2"
-                        onClick={() => setUserDropdownOpen(false)}
-                      >
-                        <i className="bi bi-code-slash text-danger"></i>
-                        <span>Developer API Docs</span>
-                      </NavLink>
-                      <NavLink
-                        to="/documents"
-                        className="dropdown-item small py-1.5 rounded-2 d-flex align-items-center gap-2"
-                        onClick={() => setUserDropdownOpen(false)}
-                      >
-                        <i className="bi bi-folder2-open text-primary"></i>
-                        <span>Document Repository</span>
-                      </NavLink>
-                      <div className="dropdown-divider my-1"></div>
+                      {currentUser.role === 'ROLE_ADMIN' && (
+                        <>
+                          <NavLink
+                            to="/api-docs"
+                            className="dropdown-item small py-1.5 rounded-2 d-flex align-items-center gap-2"
+                            onClick={() => setUserDropdownOpen(false)}
+                          >
+                            <i className="bi bi-code-slash text-danger"></i>
+                            <span>Developer API Docs</span>
+                          </NavLink>
+                          <NavLink
+                            to="/documents"
+                            className="dropdown-item small py-1.5 rounded-2 d-flex align-items-center gap-2"
+                            onClick={() => setUserDropdownOpen(false)}
+                          >
+                            <i className="bi bi-folder2-open text-primary"></i>
+                            <span>Document Repository</span>
+                          </NavLink>
+                          <NavLink
+                            to="/audit"
+                            className="dropdown-item small py-1.5 rounded-2 d-flex align-items-center gap-2"
+                            onClick={() => setUserDropdownOpen(false)}
+                          >
+                            <i className="bi bi-activity text-warning"></i>
+                            <span>Audit & Activity Track</span>
+                          </NavLink>
+                          <div className="dropdown-divider my-1"></div>
+                        </>
+                      )}
                       <button
                         className="dropdown-item small py-1.5 rounded-2 text-danger d-flex align-items-center gap-2"
-                        onClick={() => {
+                        onClick={async () => {
+                          await api.logout();
                           clearStoredToken();
                           setCurrentUser(null);
                           setUserDropdownOpen(false);
@@ -283,6 +339,21 @@ export const Navbar: React.FC = () => {
           ====================================================================== */}
       {showAllTools && (
         <div className="kuwy-mega-menu">
+          <div className="d-flex d-lg-none align-items-center justify-content-between pb-2 mb-3 border-bottom">
+            <span className="fw-bold small text-dark d-flex align-items-center gap-1.5">
+              <i className="bi bi-file-earmark-pdf-fill text-danger"></i>
+              <span>All PDF Tools</span>
+            </span>
+            <button
+              type="button"
+              className="btn btn-sm btn-light border rounded-pill px-2.5 py-1 d-inline-flex align-items-center gap-1 fw-semibold text-secondary"
+              onClick={() => setShowAllTools(false)}
+              aria-label="Close PDF Tools menu"
+            >
+              <i className="bi bi-x-lg" style={{ fontSize: '0.72rem' }}></i>
+              <span style={{ fontSize: '0.75rem' }}>Close</span>
+            </button>
+          </div>
           <div className="row g-3 row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-6">
             {/* Col 1: Organize PDF */}
             <div className="col">

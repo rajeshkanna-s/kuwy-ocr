@@ -1,6 +1,8 @@
 package com.kuwy.ocr.pdf.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kuwy.ocr.exception.InvalidFileException;
+import com.kuwy.ocr.exception.ResourceNotFoundException;
 import com.kuwy.ocr.pdf.dto.PdfJobResponse;
 import com.kuwy.ocr.pdf.dto.PdfToolParams;
 import com.kuwy.ocr.pdf.model.PdfJob;
@@ -8,6 +10,7 @@ import com.kuwy.ocr.pdf.model.PdfJobFile;
 import com.kuwy.ocr.pdf.model.PdfToolType;
 import com.kuwy.ocr.pdf.repository.PdfJobFileRepository;
 import com.kuwy.ocr.pdf.repository.PdfJobRepository;
+import com.kuwy.ocr.security.SecuritySanitizer;
 import com.kuwy.ocr.service.AuditService;
 import org.apache.tika.Tika;
 import org.slf4j.Logger;
@@ -41,7 +44,7 @@ public class PdfJobService {
     private final ObjectMapper objectMapper;
     private final Tika tika = new Tika();
 
-    @Value("${app.upload.dir:./uploads}")
+    @Value("${kuwy.ocr.upload-dir:${user.home}/.kuwy-ocr/uploads}")
     private String baseUploadDir;
 
     public PdfJobService(PdfJobRepository jobRepository,
@@ -66,20 +69,57 @@ public class PdfJobService {
         if (!hasFiles && !hasHtmlSnippet) {
             throw new IllegalArgumentException("At least one document file or input text is required for processing.");
         }
+        if (hasFiles && files.size() > PdfFileValidationHelper.MAX_INPUT_FILES_PER_JOB) {
+            throw new InvalidFileException("Too many input files uploaded (maximum " + PdfFileValidationHelper.MAX_INPUT_FILES_PER_JOB + " per job).");
+        }
+        if (hasHtmlSnippet && params.getHtmlContent().getBytes(StandardCharsets.UTF_8).length > PdfFileValidationHelper.MAX_HTML_CONTENT_BYTES) {
+            throw new InvalidFileException("HTML content exceeds maximum allowed size of 2MB.");
+        }
 
         String jobUuid = UUID.randomUUID().toString();
         int inputCount = hasFiles ? files.size() : 1;
         log.info("Creating PDF job [{} - {}] with {} input files", jobUuid, toolType.name(), inputCount);
 
         Path jobDir = Paths.get(baseUploadDir, "pdf-jobs", jobUuid).toAbsolutePath().normalize();
-        Path inputDir = jobDir.resolve("inputs");
-        Path outputDir = jobDir.resolve("output");
+        Path inputDir = jobDir.resolve("inputs").normalize();
+        Path outputDir = jobDir.resolve("output").normalize();
 
         try {
             Files.createDirectories(inputDir);
             Files.createDirectories(outputDir);
         } catch (IOException e) {
-            throw new RuntimeException("Could not initialize storage directory for PDF job: " + e.getMessage(), e);
+            throw new RuntimeException("Could not initialize storage directory for PDF job.", e);
+        }
+
+        List<PdfFileValidationHelper.ValidatedStoredFile> validatedInputs = new ArrayList<>();
+        List<File> storedFiles = new ArrayList<>();
+
+        try {
+            if (hasFiles) {
+                int order = 0;
+                for (MultipartFile mf : files) {
+                    PdfFileValidationHelper.ExpectedKind expectedKind =
+                            (toolType == PdfToolType.EDIT_PDF && order > 0)
+                                    ? PdfFileValidationHelper.ExpectedKind.IMAGE
+                                    : PdfFileValidationHelper.expectedKindFor(toolType);
+                    PdfFileValidationHelper.ValidatedStoredFile stored =
+                            PdfFileValidationHelper.saveAndValidate(mf, inputDir, order++, null, expectedKind, tika);
+                    validatedInputs.add(stored);
+                    storedFiles.add(stored.path().toFile());
+                }
+            } else if (hasHtmlSnippet) {
+                Path targetPath = inputDir.resolve("00_direct_input.html");
+                Files.writeString(targetPath, params.getHtmlContent(), StandardCharsets.UTF_8);
+                validatedInputs.add(new PdfFileValidationHelper.ValidatedStoredFile(
+                        targetPath, "direct_input.html", "text/html", Files.size(targetPath)));
+                storedFiles.add(targetPath.toFile());
+            }
+        } catch (InvalidFileException | SecurityException e) {
+            PdfFileValidationHelper.deleteRecursivelyQuietly(jobDir);
+            throw e;
+        } catch (IOException e) {
+            PdfFileValidationHelper.deleteRecursivelyQuietly(jobDir);
+            throw new RuntimeException("Failed to store job input files.", e);
         }
 
         String paramsJson = null;
@@ -94,7 +134,7 @@ public class PdfJobService {
                 .toolName(toolType.name())
                 .status("QUEUED")
                 .progress(10)
-                .source(source != null ? source : "WEB")
+                .source(SecuritySanitizer.sanitizeClientSource(source, "WEB"))
                 .ownerEmail(ownerEmail)
                 .inputFileCount(inputCount)
                 .parametersJson(paramsJson)
@@ -103,58 +143,19 @@ public class PdfJobService {
 
         job = jobRepository.save(job);
 
-        // Store each uploaded input file
-        List<File> storedFiles = new ArrayList<>();
-        int order = 0;
-
-        if (hasFiles) {
-            for (MultipartFile mf : files) {
-                String originalName = mf.getOriginalFilename() != null ? mf.getOriginalFilename() : "file_" + order;
-                String cleanName = originalName.replaceAll("[^a-zA-Z0-9._-]", "_");
-                Path targetPath = inputDir.resolve(String.format("%02d_%s", order, cleanName));
-
-                try {
-                    Files.copy(mf.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
-                    String detectedMime = tika.detect(targetPath.toFile());
-
-                    PdfJobFile jobFile = PdfJobFile.builder()
-                            .jobId(job.getId())
-                            .fileRole("INPUT")
-                            .originalName(originalName)
-                            .storedPath(targetPath.toAbsolutePath().toString())
-                            .fileSize(mf.getSize())
-                            .mimeType(detectedMime)
-                            .sortOrder(order++)
-                            .createdAt(LocalDateTime.now())
-                            .build();
-
-                    jobFileRepository.save(jobFile);
-                    storedFiles.add(targetPath.toFile());
-                } catch (IOException e) {
-                    throw new RuntimeException("Failed to save input file " + originalName + ": " + e.getMessage(), e);
-                }
-            }
-        } else if (hasHtmlSnippet) {
-            // Write direct HTML content into input file
-            Path targetPath = inputDir.resolve("00_direct_input.html");
-            try {
-                Files.writeString(targetPath, params.getHtmlContent(), StandardCharsets.UTF_8);
-                PdfJobFile jobFile = PdfJobFile.builder()
-                        .jobId(job.getId())
-                        .fileRole("INPUT")
-                        .originalName("direct_input.html")
-                        .storedPath(targetPath.toAbsolutePath().toString())
-                        .fileSize(Files.size(targetPath))
-                        .mimeType("text/html")
-                        .sortOrder(0)
-                        .createdAt(LocalDateTime.now())
-                        .build();
-
-                jobFileRepository.save(jobFile);
-                storedFiles.add(targetPath.toFile());
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to save HTML snippet: " + e.getMessage(), e);
-            }
+        for (int i = 0; i < validatedInputs.size(); i++) {
+            PdfFileValidationHelper.ValidatedStoredFile vf = validatedInputs.get(i);
+            PdfJobFile jobFile = PdfJobFile.builder()
+                    .jobId(job.getId())
+                    .fileRole("INPUT")
+                    .originalName(vf.originalName())
+                    .storedPath(vf.path().toAbsolutePath().toString())
+                    .fileSize(vf.size())
+                    .mimeType(vf.detectedMime())
+                    .sortOrder(i)
+                    .createdAt(LocalDateTime.now())
+                    .build();
+            jobFileRepository.save(jobFile);
         }
 
         // Trigger asynchronous processing
@@ -199,8 +200,10 @@ public class PdfJobService {
                     processingEngine.extractPages(inputFiles.get(0), pages, resultFile);
                 }
                 case COMPRESS -> {
+                    String level = (params != null && params.getCompressionLevel() != null) ? params.getCompressionLevel() : "MEDIUM";
+                    Integer pct = (params != null) ? params.getCompressionPercent() : null;
                     resultFile = new File(outputDir, "compressed_document.pdf");
-                    processingEngine.compress(inputFiles.get(0), resultFile);
+                    processingEngine.compress(inputFiles.get(0), level, pct, resultFile);
                 }
                 case WORD_TO_PDF -> {
                     resultFile = new File(outputDir, "word_converted.pdf");
@@ -231,8 +234,9 @@ public class PdfJobService {
                 case PROTECT -> {
                     String pwd = (params != null && params.getPassword() != null) ? params.getPassword() : "1234";
                     String ownerPwd = (params != null && params.getOwnerPassword() != null) ? params.getOwnerPassword() : pwd;
+                    int bits = (params != null && params.getEncryptionBits() != null) ? params.getEncryptionBits() : 128;
                     resultFile = new File(outputDir, "protected_document.pdf");
-                    processingEngine.protectPdf(inputFiles.get(0), pwd, ownerPwd, resultFile);
+                    processingEngine.protectPdf(inputFiles.get(0), pwd, ownerPwd, bits, resultFile);
                 }
                 case UNLOCK -> {
                     String pwd = (params != null && params.getPassword() != null) ? params.getPassword() : "";
@@ -241,8 +245,9 @@ public class PdfJobService {
                 }
                 case OCR -> {
                     String lang = (params != null && params.getOcrLanguage() != null) ? params.getOcrLanguage() : "eng";
+                    int dpi = (params != null && params.getDpi() != null) ? params.getDpi() : 200;
                     resultFile = new File(outputDir, "ocr_extracted_text.txt");
-                    processingEngine.ocrPdf(inputFiles.get(0), lang, resultFile);
+                    processingEngine.ocrPdf(inputFiles.get(0), lang, dpi, resultFile);
                 }
                 case CROP_PDF -> {
                     Float top = (params != null) ? params.getCropMarginTop() : null;
@@ -295,7 +300,14 @@ public class PdfJobService {
         } catch (Exception e) {
             long duration = System.currentTimeMillis() - startTime;
             log.error("Failed to execute PDF job {}: {}", jobUuid, e.getMessage(), e);
-            jobRepository.markFailed(jobUuid, e.getMessage(), duration);
+            jobRepository.markFailed(jobUuid, SecuritySanitizer.sanitizeErrorMessage(e.getMessage(), "PDF processing failed."), duration);
+        } finally {
+            if (!inputFiles.isEmpty()) {
+                Path inputDir = inputFiles.get(0).toPath().toAbsolutePath().getParent();
+                if (inputDir != null && "inputs".equals(inputDir.getFileName().toString())) {
+                    PdfFileValidationHelper.deleteRecursivelyQuietly(inputDir);
+                }
+            }
         }
 
         return CompletableFuture.completedFuture(null);
@@ -303,13 +315,13 @@ public class PdfJobService {
 
     public PdfJobResponse getJobStatus(String jobUuid, String ownerEmail, boolean admin) {
         PdfJob job = jobRepository.findByUuidForOwner(jobUuid, ownerEmail, admin)
-                .orElseThrow(() -> new RuntimeException("PDF job not found with UUID: " + jobUuid));
+                .orElseThrow(() -> new ResourceNotFoundException("PDF job not found with UUID: " + jobUuid));
         return mapToResponse(job);
     }
 
     public File getJobOutputFile(String jobUuid, String ownerEmail, boolean admin) {
         PdfJob job = jobRepository.findByUuidForOwner(jobUuid, ownerEmail, admin)
-                .orElseThrow(() -> new RuntimeException("PDF job not found with UUID: " + jobUuid));
+                .orElseThrow(() -> new ResourceNotFoundException("PDF job not found with UUID: " + jobUuid));
 
         if (!"COMPLETED".equalsIgnoreCase(job.getStatus())) {
             throw new IllegalStateException("Job is currently in state '" + job.getStatus() + "' and output is not ready.");
@@ -321,13 +333,14 @@ public class PdfJobService {
 
         File file = new File(job.getOutputFilePath());
         if (!file.exists()) {
-            throw new RuntimeException("Output file no longer exists on disk.");
+            throw new ResourceNotFoundException("Output file no longer exists on disk.");
         }
         return file;
     }
 
     public List<PdfJobResponse> listRecentJobs(int limit, String ownerEmail, boolean admin) {
-        return jobRepository.findRecentJobsForOwner(Math.max(1, limit), ownerEmail, admin).stream()
+        int clamped = SecuritySanitizer.clampLimit(limit, 1, 200);
+        return jobRepository.findRecentJobsForOwner(clamped, ownerEmail, admin).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
@@ -341,6 +354,8 @@ public class PdfJobService {
                 ? "/api/v1/jobs/" + job.getJobUuid() + "/download"
                 : null;
 
+        long inSize = jobFileRepository.sumInputSizeByJobId(job.getId());
+
         return PdfJobResponse.builder()
                 .jobId(job.getJobUuid())
                 .toolName(job.getToolName())
@@ -349,6 +364,8 @@ public class PdfJobService {
                 .status(job.getStatus())
                 .progress(job.getProgress())
                 .inputFileCount(job.getInputFileCount())
+                .inputFileSize(inSize)
+                .inputFileFormattedSize(PdfJobResponse.formatFileSize(inSize))
                 .outputFileName(job.getOutputFileName())
                 .outputFileSize(job.getOutputFileSize())
                 .outputFileFormattedSize(PdfJobResponse.formatFileSize(job.getOutputFileSize()))

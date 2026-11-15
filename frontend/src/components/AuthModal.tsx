@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { api, setStoredToken } from '../services/api';
+import { isValidKuwyInEmail, KUWY_IN_EMAIL_ERROR } from '../utils/security';
 import type { UserProfile } from '../types';
 
 interface AuthModalProps {
@@ -36,10 +37,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!isValidKuwyInEmail(loginEmail)) {
+      setError(KUWY_IN_EMAIL_ERROR);
+      return;
+    }
     setLoading(true);
 
     try {
-      const res = await api.login({ email: loginEmail, password: loginPassword });
+      const res = await api.login({ email: loginEmail.trim().toLowerCase(), password: loginPassword });
       setStoredToken(res.token, res.user);
       onSuccess(res.user);
       onClose();
@@ -53,6 +58,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (!isValidKuwyInEmail(signupEmail)) {
+      setError(KUWY_IN_EMAIL_ERROR);
+      return;
+    }
 
     if (signupPassword !== confirmPassword) {
       setError('Passwords do not match. Please re-enter.');
@@ -149,12 +159,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             {mode === 'login' && (
               <form onSubmit={handleLogin}>
                 <div className="mb-3">
-                  <label className="form-label small fw-bold text-dark mb-1">Email ID</label>
+                  <label className="form-label small fw-bold text-dark mb-1">Kuwy Email ID (@kuwy.in)</label>
                   <input
                     type="email"
                     required
                     className="form-control"
-                    placeholder="name@example.com"
+                    placeholder="name@kuwy.in"
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
                   />
@@ -207,12 +217,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
 
                 <div className="mb-2">
-                  <label className="form-label small fw-bold text-dark mb-1">Email ID</label>
+                  <label className="form-label small fw-bold text-dark mb-1">Kuwy Email ID (@kuwy.in)</label>
                   <input
                     type="email"
                     required
                     className="form-control form-control-sm"
-                    placeholder="name@example.com"
+                    placeholder="name@kuwy.in"
                     value={signupEmail}
                     onChange={(e) => setSignupEmail(e.target.value)}
                   />

@@ -24,6 +24,7 @@ public class PdfToolParams {
     private String pageNumberFormat; // PAGE_X_OF_Y, PAGE_X
     private String password;
     private String ownerPassword;
+    private Integer encryptionBits; // 40, 128, 256
     private String imageFormat; // JPG, PNG
     private Integer dpi; // 150, 300
     private String ocrLanguage; // eng, tam, hin
@@ -36,6 +37,10 @@ public class PdfToolParams {
 
     // Compress Image
     private Float imageQuality; // 0.1 to 1.0 (default 0.7)
+
+    // Compress PDF
+    private String compressionLevel; // LOW, MEDIUM, HIGH
+    private Integer compressionPercent; // 10 to 90
 
     // Edit PDF
     private String customText;

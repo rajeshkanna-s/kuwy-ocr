@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, Suspense, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Menu, Wrench } from 'lucide-react';
+import { ArrowLeft, Menu, Wrench, Home } from 'lucide-react';
+import { getToolMetadata } from '@/services/toolMetadata';
 import { ToolsSidebar, MENU_SECTIONS } from './ToolsSidebar';
 import { SectionDashboard } from './SectionDashboard';
 import { ToolsHome } from './ToolsHome';
@@ -50,6 +51,9 @@ const UnitConverterPage = React.lazy(() => import('./unit-converter/UnitConverte
 const StartupNameCheckerPage = React.lazy(() => import('./startup-name-checker/StartupNameCheckerPage').then(m => ({ default: m.StartupNameCheckerPage })));
 const SubscriptionOptimizerPage = React.lazy(() => import('./subscription-optimizer/SubscriptionOptimizerPage').then(m => ({ default: m.SubscriptionOptimizerPage })));
 const DecisionMatrixPage = React.lazy(() => import('./decision-matrix/DecisionMatrixPage').then(m => ({ default: m.DecisionMatrixPage })));
+const FestivalGiftPlannerPage = React.lazy(() => import('./festival-gift-planner/FestivalGiftPlannerPage').then(m => ({ default: m.FestivalGiftPlannerPage })));
+const RentVsBuyCalculatorPage = React.lazy(() => import('./rent-vs-buy-calculator/RentVsBuyCalculatorPage').then(m => ({ default: m.RentVsBuyCalculatorPage })));
+const MarriageBudgetPlannerPage = React.lazy(() => import('./marriage-budget-planner/MarriageBudgetPlannerPage').then(m => ({ default: m.MarriageBudgetPlannerPage })));
 const TimeBoxerPage = React.lazy(() => import('./time-boxer/TimeBoxerPage').then(m => ({ default: m.TimeBoxerPage })));
 const FireCalculatorPage = React.lazy(() => import('./fire-calculator/FireCalculatorPage').then(m => ({ default: m.FireCalculatorPage })));
 const FitnessPlannerPage = React.lazy(() => import('./fitness-planner/FitnessPlannerPage').then(m => ({ default: m.FitnessPlannerPage })));
@@ -125,6 +129,9 @@ const TOOL_COMPONENTS: Record<string, React.ComponentType<any>> = {
   'startup-name-checker': StartupNameCheckerPage,
   'subscription-optimizer': SubscriptionOptimizerPage,
   'decision-matrix': DecisionMatrixPage,
+  'festival-gift-planner': FestivalGiftPlannerPage,
+  'rent-vs-buy-calculator': RentVsBuyCalculatorPage,
+  'marriage-budget-planner': MarriageBudgetPlannerPage,
   'time-boxer': TimeBoxerPage,
   'fire-calculator': FireCalculatorPage,
   'fitness-nutrition-planner': FitnessPlannerPage,
@@ -201,12 +208,19 @@ export const KuwyToolsPortal: React.FC = () => {
 
   // Sync state with URL params
   useEffect(() => {
-    if (urlToolId) {
+    if (urlToolId && urlToolId !== 'home') {
       setActiveTool(urlToolId);
       const parent = TOOL_TO_SECTION[urlToolId];
-      if (parent) setActiveSection(parent.sectionId);
-    } else if (urlSection) {
+      if (parent) {
+        setActiveSection(parent.sectionId);
+      } else if (urlSection) {
+        setActiveSection(urlSection);
+      }
+    } else if (urlSection && urlSection !== 'home') {
       setActiveSection(urlSection);
+      setActiveTool(null);
+    } else {
+      setActiveSection('home');
       setActiveTool(null);
     }
   }, [urlSection, urlToolId]);
@@ -219,6 +233,11 @@ export const KuwyToolsPortal: React.FC = () => {
   }, [activeTool, activeSection]);
 
   const handleSelectTool = (toolId: string) => {
+    if (!toolId || toolId === 'home') {
+      handleSelectSection('home');
+      return;
+    }
+
     // Check if it's a convertor/PDF tool
     if (activeSection === 'convertors' || CONVERTORS_TOOLS.some(t => t.id === toolId)) {
       navigate(`/pdf-tools/${toolId}`);
@@ -232,11 +251,12 @@ export const KuwyToolsPortal: React.FC = () => {
   };
 
   const handleSelectSection = (sectionId: string) => {
-    setActiveSection(sectionId);
     setActiveTool(null);
-    if (sectionId === 'home') {
+    if (!sectionId || sectionId === 'home') {
+      setActiveSection('home');
       navigate('/tools');
     } else {
+      setActiveSection(sectionId);
       navigate(`/tools/${sectionId}`);
     }
   };
@@ -246,16 +266,54 @@ export const KuwyToolsPortal: React.FC = () => {
     if (activeTool && TOOL_COMPONENTS[activeTool]) {
       const ToolComponent = TOOL_COMPONENTS[activeTool];
       const sectionInfo = TOOL_TO_SECTION[activeTool];
+      const currentSectionId = sectionInfo?.sectionId || (activeSection !== 'home' ? activeSection : 'dev-toolkit');
+      const sectionLabel = sectionInfo?.sectionLabel || (MENU_SECTIONS.find(s => s.id === currentSectionId)?.label || 'Section');
+      const toolMeta = getToolMetadata(activeTool);
+      const toolTitle = toolMeta?.title || activeTool.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+
       return (
         <div key={activeTool} className="flex flex-col h-full bg-slate-50">
-          <div className="flex-1 overflow-y-auto py-4 px-3 sm:px-6">
+          {/* Top Breadcrumb Navigation Bar (Desktop/Tablet; Mobile uses the sticky Mobile Top Header) */}
+          <div className="hidden md:flex bg-white border-b border-slate-200/80 px-4 sm:px-6 py-2.5 items-center justify-between gap-3 shrink-0 shadow-2xs">
+            <nav className="flex items-center gap-2 text-xs text-slate-500 overflow-x-auto min-w-0" aria-label="Breadcrumb">
+              <button
+                type="button"
+                onClick={() => handleSelectSection('home')}
+                className="hover:text-primary font-medium flex items-center gap-1.5 transition-colors cursor-pointer text-slate-600 hover:underline shrink-0"
+              >
+                <Home size={13} />
+                <span>Suite Home</span>
+              </button>
+              <span className="text-slate-300 shrink-0">/</span>
+              <button
+                type="button"
+                onClick={() => handleSelectSection(currentSectionId)}
+                className="hover:text-primary font-medium transition-colors cursor-pointer text-slate-600 hover:underline shrink-0"
+              >
+                {sectionLabel}
+              </button>
+              <span className="text-slate-300 shrink-0">/</span>
+              <span className="font-semibold text-slate-900 truncate">{toolTitle}</span>
+            </nav>
+
+            <button
+              type="button"
+              onClick={() => handleSelectSection(currentSectionId)}
+              className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition-colors shadow-2xs shrink-0"
+            >
+              <ArrowLeft size={13} />
+              <span>Back to {sectionLabel}</span>
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto py-4 px-3 sm:px-6 tool-container-wrap">
             <Suspense fallback={
               <div className="flex items-center justify-center py-20 text-slate-400">
                 <div className="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
                 <span className="text-sm">Loading tool...</span>
               </div>
             }>
-              <ToolComponent onBack={() => handleSelectSection(sectionInfo?.sectionId || activeSection)} />
+              <ToolComponent onBack={() => handleSelectSection(currentSectionId)} />
             </Suspense>
           </div>
         </div>
@@ -267,15 +325,8 @@ export const KuwyToolsPortal: React.FC = () => {
       case 'home':
         return <ToolsHome onSelectTool={handleSelectTool} onSelectSection={handleSelectSection} />;
       case 'convertors':
-        return (
-          <SectionDashboard
-            sectionId="convertors"
-            title="Convertors & PDF Tools"
-            subtitle="Fast, secure, browser-based document utilities"
-            tools={CONVERTORS_TOOLS}
-            onSelectTool={handleSelectTool}
-          />
-        );
+        navigate('/pdf-tools', { replace: true });
+        return null;
       case 'business-tax':
         return (
           <SectionDashboard

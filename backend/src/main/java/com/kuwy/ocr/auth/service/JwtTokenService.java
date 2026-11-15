@@ -87,6 +87,13 @@ public class JwtTokenService {
         String[] parts = token.split("\\.");
         if (parts.length != 3) return false;
 
+        Map<String, Object> header = parseJsonMap(parts[0]);
+        if (header == null
+                || !"HS256".equals(header.get("alg"))
+                || !"JWT".equals(header.get("typ"))) {
+            return false;
+        }
+
         String contentToSign = parts[0] + "." + parts[1];
         String expectedSignature = sign(contentToSign);
 
@@ -95,9 +102,11 @@ public class JwtTokenService {
             return false;
         }
 
-        // Check expiration
-        Map<String, Object> claims = parsePayload(parts[1]);
-        if (claims == null || !claims.containsKey("exp")) return false;
+        // Check expiration and subject presence
+        Map<String, Object> claims = parseJsonMap(parts[1]);
+        if (claims == null || !claims.containsKey("exp") || !(claims.get("sub") instanceof String sub) || sub.isBlank()) {
+            return false;
+        }
 
         try {
             long exp = ((Number) claims.get("exp")).longValue();
@@ -111,11 +120,10 @@ public class JwtTokenService {
      * Extract email (sub) claim from JWT token.
      */
     public String extractEmail(String token) {
-        if (token == null || token.isBlank()) return null;
-        String[] parts = token.split("\\.");
-        if (parts.length != 3) return null;
-        Map<String, Object> claims = parsePayload(parts[1]);
-        return claims != null ? (String) claims.get("sub") : null;
+        Map<String, Object> claims = extractClaims(token);
+        if (claims == null) return null;
+        Object sub = claims.get("sub");
+        return sub instanceof String s ? s : null;
     }
 
     /**
@@ -125,7 +133,7 @@ public class JwtTokenService {
         if (token == null || token.isBlank()) return null;
         String[] parts = token.split("\\.");
         if (parts.length != 3) return null;
-        return parsePayload(parts[1]);
+        return parseJsonMap(parts[1]);
     }
 
     private String sign(String content) {
@@ -139,12 +147,12 @@ public class JwtTokenService {
         }
     }
 
-    private Map<String, Object> parsePayload(String base64Payload) {
+    private Map<String, Object> parseJsonMap(String base64Part) {
         try {
-            byte[] decoded = Base64.getUrlDecoder().decode(base64Payload);
+            byte[] decoded = Base64.getUrlDecoder().decode(base64Part);
             return objectMapper.readValue(decoded, new TypeReference<Map<String, Object>>() {});
         } catch (Exception e) {
-            log.warn("Failed to parse JWT payload: {}", e.getMessage());
+            log.warn("Failed to parse JWT segment: {}", e.getMessage());
             return null;
         }
     }

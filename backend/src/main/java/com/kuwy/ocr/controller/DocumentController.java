@@ -5,6 +5,7 @@ import com.kuwy.ocr.dto.DocumentResponse;
 import com.kuwy.ocr.dto.DocumentStatusResponse;
 import com.kuwy.ocr.dto.DocumentUploadResponse;
 import com.kuwy.ocr.dto.OcrResultDto;
+import com.kuwy.ocr.security.SecuritySanitizer;
 import com.kuwy.ocr.service.DocumentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -46,13 +47,9 @@ public class DocumentController {
 
     private String resolveSource(HttpServletRequest request, String explicitSource) {
         if (explicitSource != null && !explicitSource.isBlank()) {
-            return explicitSource.toUpperCase();
+            return SecuritySanitizer.sanitizeClientSource(explicitSource, "API");
         }
-        String clientHeader = request.getHeader("X-Client-Source");
-        if (clientHeader != null && !clientHeader.isBlank()) {
-            return clientHeader.toUpperCase();
-        }
-        return "API";
+        return SecuritySanitizer.sanitizeClientSource(request.getHeader("X-Client-Source"), "API");
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -73,7 +70,7 @@ public class DocumentController {
     }
 
     @GetMapping
-    @Operation(summary = "List and search documents with multi-criteria filters")
+    @Operation(summary = "List and search documents with multi-criteria filters (Administrator only)")
     public ResponseEntity<List<DocumentResponse>> listDocuments(
             @Parameter(description = "Full-text search query across file name, extracted text, and fields")
             @RequestParam(value = "query", required = false) String query,
@@ -84,6 +81,9 @@ public class DocumentController {
             @RequestHeader(value = "X-Client-Source", required = false) String sourceHeader,
             HttpServletRequest request) {
 
+        if (!"ROLE_ADMIN".equals(request.getAttribute("AUTHENTICATED_USER_ROLE"))) {
+            throw new SecurityException("Administrator access is required to view the document repository");
+        }
         String source = resolveSource(request, sourceHeader);
         return ResponseEntity.ok(documentService.listDocuments(query, documentType, status, source, request));
     }
@@ -178,9 +178,10 @@ public class DocumentController {
         auditService.logEvent(id, "DOCUMENT_DOWNLOADED", source, "SUCCESS",
                 "Downloaded extraction result (" + format.toUpperCase() + ") for " + doc.getOriginalFileName(), request);
 
+        String safeFilename = SecuritySanitizer.sanitizeFilenameForHeader(filename, "ocr_result.txt");
         ByteArrayResource resource = new ByteArrayResource(data);
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeFilename + "\"")
                 .contentType(MediaType.parseMediaType(contentType))
                 .contentLength(data.length)
                 .body(resource);

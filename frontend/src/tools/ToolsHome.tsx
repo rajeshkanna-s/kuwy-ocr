@@ -71,7 +71,7 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
     { id: 'new-regime-tax', sectionId: 'business-tax', label: 'New Regime Tax', icon: FileSpreadsheet, color: 'text-cyan-600 bg-cyan-50' },
     { id: 'tax-compare', sectionId: 'business-tax', label: 'Tax Compare', icon: BarChart3, color: 'text-purple-600 bg-purple-50' },
     { id: 'tds-calculator', sectionId: 'business-tax', label: 'TDS Calculator', icon: Receipt, color: 'text-teal-600 bg-teal-50' },
-    { id: 'image-to-pdf', sectionId: 'convertors', label: 'Image to PDF', icon: Image, color: 'text-violet-600 bg-violet-50' }
+    { id: 'dev-jwt-decoder', sectionId: 'dev-toolkit', label: 'JWT Decoder', icon: Sparkles, color: 'text-violet-600 bg-violet-50' }
   ], []);
 
   const handleNavigate = (sectionId: string, toolId: string) => {
@@ -272,13 +272,13 @@ export const ToolsHome: React.FC<ToolsHomeProps> = ({ onSelectTool, onSelectSect
       )}
 
       {/* Brand Footer */}
-      <footer className="mt-16 pt-8 pb-6 border-t border-slate-200 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <footer className="mt-16 pt-8 pb-6 border-t border-slate-200 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
         <p className="m-0">© {new Date().getFullYear()} Kuwy Technology. All rights reserved.</p>
-        <div className="flex items-center gap-4 text-xs font-medium text-slate-500">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-medium text-slate-500">
           <span>Client-Side Privacy First</span>
-          <span>•</span>
+          <span className="hidden xs:inline">•</span>
           <span>Zero Server Data Storage</span>
-          <span>•</span>
+          <span className="hidden xs:inline">•</span>
           <span className="text-primary font-semibold">Kuwy Tools</span>
         </div>
       </footer>

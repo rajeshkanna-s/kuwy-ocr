@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { Table, Copy, Download } from 'lucide-react';
 import { LineNumberedTextarea } from './LineNumberedTextarea';
+import { formatCsvCell } from '../../utils/security';
 
 export const JsonToCsv: React.FC = () => {
     const [input, setInput] = useState('');
@@ -51,10 +52,7 @@ export const JsonToCsv: React.FC = () => {
     }, []);
 
     const escapeCsvField = useCallback((field: string, delim: string) => {
-        if (field.includes(delim) || field.includes('"') || field.includes('\n')) {
-            return `"${field.replace(/"/g, '""')}"`;
-        }
-        return field;
+        return formatCsvCell(field, delim);
     }, []);
 
     const convert = useCallback((value: string, delim: ',' | ';' | '\t') => {

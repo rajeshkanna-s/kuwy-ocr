@@ -350,10 +350,12 @@ export const TimeBoxerPage: React.FC = () => {
                 slots.map(s => `- ${s.timeLabel}: ${s.task || 'Unassigned'} [Category: ${s.category}]`).join('\n') +
                 `\n\nGenerated via ZezhaTools.com`;
               const blob = new Blob([textContent], { type: 'text/plain' });
+              const blobUrl = URL.createObjectURL(blob);
               const link = document.createElement('a');
-              link.href = URL.createObjectURL(blob);
+              link.href = blobUrl;
               link.download = 'daily_timebox_routine.txt';
               link.click();
+              setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
             }}
             className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all flex items-center gap-1.5 shrink-0"
           >

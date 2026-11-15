@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { api } from '../services/api';
+import { api, isAdminUser } from '../services/api';
 import type { DocumentItem, OcrResult, AuditLog, ExtractedFields, TextBlock } from '../types';
 import { DOCUMENT_TYPE_LABELS } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
@@ -60,8 +60,10 @@ export const DocumentResultPage: React.FC = () => {
         }
       }
 
-      const logs = await api.getDocumentAuditLogs(docId);
-      setAuditLogs(logs);
+      if (isAdminUser()) {
+        const logs = await api.getDocumentAuditLogs(docId);
+        setAuditLogs(logs);
+      }
       setError(null);
     } catch (err: any) {
       setError(err.response?.data?.message || err.message || 'Failed to fetch document');
@@ -218,8 +220,11 @@ export const DocumentResultPage: React.FC = () => {
         <div className="card-enterprise p-4 text-center">
           <h5 className="fw-bold text-danger">Document Not Found</h5>
           <p className="text-muted small mb-3">{error}</p>
-          <button className="btn btn-sm btn-outline-secondary" onClick={() => navigate('/documents')}>
-            Back to Repository
+          <button
+            className="btn btn-sm btn-outline-secondary"
+            onClick={() => navigate(isAdminUser() ? '/documents' : '/ocr')}
+          >
+            {isAdminUser() ? 'Back to Repository' : 'Back to Document OCR'}
           </button>
         </div>
       </div>
@@ -233,10 +238,10 @@ export const DocumentResultPage: React.FC = () => {
         <div className="d-flex align-items-center gap-2 flex-wrap">
           <button
             className="btn btn-outline-secondary btn-toolbar-action bg-white shadow-xs"
-            onClick={() => navigate('/documents')}
+            onClick={() => navigate(isAdminUser() ? '/documents' : '/ocr')}
           >
             <i className="bi bi-arrow-left"></i>
-            <span>Repository</span>
+            <span>{isAdminUser() ? 'Repository' : 'Back to OCR'}</span>
           </button>
           <span className="badge bg-dark font-monospace">#{document.id}</span>
           <h5 className="fw-bold mb-0 text-slate-900 text-truncate" style={{ maxWidth: '340px' }}>
@@ -676,9 +681,11 @@ export const DocumentResultPage: React.FC = () => {
           <button className={`nav-link ${activeTab === 'json' ? 'active' : ''}`} onClick={() => setActiveTab('json')}>
             <i className="bi bi-braces me-1"></i> JSON
           </button>
-          <button className={`nav-link ${activeTab === 'audit' ? 'active' : ''}`} onClick={() => setActiveTab('audit')}>
-            <i className="bi bi-activity me-1"></i> Audit Trail ({auditLogs.length})
-          </button>
+          {isAdminUser() && (
+            <button className={`nav-link ${activeTab === 'audit' ? 'active' : ''}`} onClick={() => setActiveTab('audit')}>
+              <i className="bi bi-activity me-1"></i> Audit Trail ({auditLogs.length})
+            </button>
+          )}
         </div>
 
         {activeTab === 'fields' && (
@@ -1217,8 +1224,8 @@ export const DocumentResultPage: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 5: Audit Trail & Milestones */}
-      {activeTab === 'audit' && (
+      {/* TAB 5: Audit Trail & Milestones (Admin Only) */}
+      {isAdminUser() && activeTab === 'audit' && (
         <div className="card-enterprise p-4">
           <div className="d-flex justify-content-between align-items-center mb-3">
             <h6 className="fw-bold mb-0 text-slate-900">Document Processing Lifecycle & Audit History</h6>

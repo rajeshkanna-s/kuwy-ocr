@@ -2,9 +2,120 @@ import React, { useState, useRef, useEffect } from 'react';
 import type { DragEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { PDF_TOOLS } from './PdfToolsHubPage';
-import { api, getStoredToken } from '../services/api';
+import { api, getStoredToken, isAdminUser } from '../services/api';
 import { AuthModal } from '../components/AuthModal';
 import type { PdfJobResponse } from '../types';
+
+type LevelTier = 'LOW' | 'MEDIUM' | 'HIGH';
+
+interface LevelPresetItem {
+  id: LevelTier;
+  title: string;
+  range: string;
+  presetValue: number;
+  desc: string;
+  tag: string;
+}
+
+interface LevelPresetRangeControlProps {
+  levelLabel: string;
+  rangeLabel: string;
+  valueLabel: string;
+  activeTier: LevelTier;
+  levels: LevelPresetItem[];
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  rangeId: string;
+  scaleLabels: [string, string, string];
+  onChange: (val: number) => void;
+}
+
+const getTierFromBounds = (val: number, lowMax: number, medMax: number): LevelTier => {
+  if (val <= lowMax) return 'LOW';
+  if (val <= medMax) return 'MEDIUM';
+  return 'HIGH';
+};
+
+const LevelPresetRangeControl: React.FC<LevelPresetRangeControlProps> = ({
+  levelLabel,
+  rangeLabel,
+  valueLabel,
+  activeTier,
+  levels,
+  value,
+  min,
+  max,
+  step,
+  rangeId,
+  scaleLabels,
+  onChange,
+}) => (
+  <>
+    <div>
+      <label className="form-label small fw-bold text-dark mb-2">{levelLabel}</label>
+      <div className="d-flex flex-column gap-2">
+        {levels.map((lvl) => {
+          const isSelected = activeTier === lvl.id;
+          return (
+            <button
+              key={lvl.id}
+              type="button"
+              onClick={() => onChange(lvl.presetValue)}
+              className={`text-start p-2.5 rounded-3 border transition-all ${isSelected
+                ? 'bg-danger-subtle border-danger shadow-sm'
+                : 'bg-white border-secondary-subtle'
+                }`}
+            >
+              <div className="d-flex align-items-center justify-content-between gap-2">
+                <span className={`fw-bold small ${isSelected ? 'text-danger' : 'text-dark'}`}>
+                  {lvl.title}
+                </span>
+                <span
+                  className={`badge rounded-pill ${isSelected ? 'bg-danger text-white' : 'bg-white text-secondary border'
+                    }`}
+                  style={{ fontSize: '0.68rem' }}
+                >
+                  {lvl.range} • {lvl.tag}
+                </span>
+              </div>
+              <div className="text-muted mt-1" style={{ fontSize: '0.73rem' }}>
+                {lvl.desc}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+
+    <div className="p-3 bg-light rounded-3 border">
+      <div className="d-flex align-items-center justify-content-between mb-1">
+        <label htmlFor={rangeId} className="small fw-bold text-dark mb-0">
+          {rangeLabel}
+        </label>
+        <span className="badge bg-dark text-white">
+          {activeTier} • {valueLabel}
+        </span>
+      </div>
+      <input
+        id={rangeId}
+        type="range"
+        className="form-range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(parseInt(e.target.value, 10))}
+      />
+      <div className="d-flex justify-content-between text-muted" style={{ fontSize: '0.68rem' }}>
+        <span>{scaleLabels[0]}</span>
+        <span>{scaleLabels[1]}</span>
+        <span>{scaleLabels[2]}</span>
+      </div>
+    </div>
+  </>
+);
 
 export const PdfToolWorkspacePage: React.FC = () => {
   const { toolId } = useParams<{ toolId: string }>();
@@ -52,7 +163,21 @@ export const PdfToolWorkspacePage: React.FC = () => {
   const [cropBottom, setCropBottom] = useState<number>(36);
   const [cropLeft, setCropLeft] = useState<number>(36);
   const [cropRight, setCropRight] = useState<number>(36);
-  const [imageQuality, setImageQuality] = useState<number>(0.7);
+  const [imageCompressPercent, setImageCompressPercent] = useState<number>(50);
+  const [compressionPercent, setCompressionPercent] = useState<number>(55);
+  const [ocrDpi, setOcrDpi] = useState<number>(200);
+  const [encryptionBits, setEncryptionBits] = useState<number>(128);
+  const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [compressionRuns, setCompressionRuns] = useState<
+    Array<{
+      jobId: string;
+      level: LevelTier;
+      compressionPercent: number;
+      inputSize: number;
+      outputSize: number;
+      outputFileName: string | null;
+    }>
+  >([]);
   const [customText, setCustomText] = useState<string>('Approved & Verified');
   const [xPos, setXPos] = useState<number>(50);
   const [yPos, setYPos] = useState<number>(700);
@@ -60,6 +185,57 @@ export const PdfToolWorkspacePage: React.FC = () => {
   const [textColor, setTextColor] = useState<string>('#000000');
   const [pageOrder, setPageOrder] = useState<string>('1');
   const [htmlContent, setHtmlContent] = useState<string>('');
+
+  const getCompressionTier = (pct: number): LevelTier => getTierFromBounds(pct, 35, 65);
+  const computedImageQuality = Number((0.95 - (imageCompressPercent / 100) * 0.8).toFixed(2));
+
+  const formatFileSize = (bytes: number): string => {
+    if (!bytes || bytes <= 0) return '0 B';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(2)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  };
+
+  // Reset workspace cleanly when switching tools via navigation
+  useEffect(() => {
+    setFiles([]);
+    setJobResponse(null);
+    setProcessing(false);
+    setError(null);
+    setUploadProgress(0);
+    setCopiedLink(false);
+    setCompressionRuns([]);
+    setPassword('');
+    setOwnerPassword('');
+    setShowPassword(false);
+    setHtmlContent('');
+  }, [toolId]);
+
+  // Record completed PDF / image compression runs for side-by-side comparison
+  useEffect(() => {
+    if ((tool.id !== 'compress' && tool.id !== 'compress-image') || !jobResponse || jobResponse.status !== 'COMPLETED') {
+      return;
+    }
+    const activePct = tool.id === 'compress' ? compressionPercent : imageCompressPercent;
+    const tier = getCompressionTier(activePct);
+    const totalLocalBytes = files.reduce((sum, f) => sum + f.size, 0);
+    const inSize = jobResponse.inputFileSize || totalLocalBytes;
+    const outSize = jobResponse.outputFileSize || 0;
+    setCompressionRuns((prev) => {
+      if (prev.some((r) => r.jobId === jobResponse.jobId)) return prev;
+      return [
+        ...prev,
+        {
+          jobId: jobResponse.jobId,
+          level: tier,
+          compressionPercent: activePct,
+          inputSize: inSize,
+          outputSize: outSize,
+          outputFileName: jobResponse.outputFileName,
+        },
+      ];
+    });
+  }, [jobResponse?.status, jobResponse?.jobId, tool.id]);
 
   // Poll for job completion when status is QUEUED or PROCESSING
   useEffect(() => {
@@ -88,11 +264,24 @@ export const PdfToolWorkspacePage: React.FC = () => {
     } else {
       setFiles([newFiles[0]]);
     }
+    setCompressionRuns([]);
     setError(null);
   };
 
   const removeFile = (idx: number) => {
     setFiles((prev) => prev.filter((_, i) => i !== idx));
+    setCompressionRuns([]);
+  };
+
+  const moveFile = (idx: number, delta: -1 | 1) => {
+    setFiles((prev) => {
+      const target = idx + delta;
+      if (target < 0 || target >= prev.length) return prev;
+      const copy = [...prev];
+      const [moved] = copy.splice(idx, 1);
+      copy.splice(target, 0, moved);
+      return copy;
+    });
   };
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
@@ -136,13 +325,13 @@ export const PdfToolWorkspacePage: React.FC = () => {
           format: pageNumberFormat,
         };
       case 'protect':
-        return { password, ownerPassword };
+        return { password, ownerPassword, encryptionBits };
       case 'unlock':
         return { password };
       case 'pdf-to-images':
         return { format: imageFormat, dpi };
       case 'ocr':
-        return { language: ocrLanguage };
+        return { language: ocrLanguage, dpi: ocrDpi };
       case 'image-to-text':
         return { language: ocrLanguage };
       case 'crop-pdf':
@@ -153,8 +342,13 @@ export const PdfToolWorkspacePage: React.FC = () => {
           left: cropLeft,
           right: cropRight,
         };
+      case 'compress':
+        return {
+          level: getCompressionTier(compressionPercent),
+          compressionPercent,
+        };
       case 'compress-image':
-        return { quality: imageQuality };
+        return { quality: computedImageQuality };
       case 'edit-pdf':
         return {
           text: customText,
@@ -173,7 +367,16 @@ export const PdfToolWorkspacePage: React.FC = () => {
   };
 
   const handleExecute = async () => {
-    if (files.length === 0) return;
+    if (files.length === 0 && !(tool.id === 'html-to-pdf' && htmlContent.trim().length > 0)) return;
+
+    if ((tool.id === 'protect' || tool.id === 'unlock') && !password.trim()) {
+      setError(
+        tool.id === 'protect'
+          ? 'Please enter a password to encrypt this PDF.'
+          : 'Please enter the current password to unlock this PDF.'
+      );
+      return;
+    }
 
     // Check token upfront
     const token = getStoredToken();
@@ -189,7 +392,13 @@ export const PdfToolWorkspacePage: React.FC = () => {
 
     try {
       const params = buildParams();
-      const res = await api.submitPdfToolJob(tool.endpoint, files, params, (progress) => {
+      let submitFiles = files;
+      if (tool.id === 'html-to-pdf' && htmlContent.trim().length > 0) {
+        submitFiles = [
+          new File([htmlContent], files[0]?.name || 'document.html', { type: 'text/html' }),
+        ];
+      }
+      const res = await api.submitPdfToolJob(tool.endpoint, submitFiles, params, (progress) => {
         setUploadProgress(progress);
       });
       setJobResponse(res);
@@ -211,11 +420,19 @@ export const PdfToolWorkspacePage: React.FC = () => {
     setError(null);
     setUploadProgress(0);
     setCopiedLink(false);
+    setCompressionRuns([]);
+    setPassword('');
+    setOwnerPassword('');
+    setShowPassword(false);
   };
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if (jobResponse) {
-      api.downloadPdfJobOutput(jobResponse.jobId, jobResponse.outputFileName || undefined);
+      try {
+        await api.downloadPdfJobOutput(jobResponse.jobId, jobResponse.outputFileName || undefined);
+      } catch (err: any) {
+        setError(err?.response?.data?.message || err?.message || 'Failed to download output file.');
+      }
     }
   };
 
@@ -251,7 +468,10 @@ export const PdfToolWorkspacePage: React.FC = () => {
       className="d-none"
       multiple={tool.multiple}
       accept={tool.acceptedFormats}
-      onChange={(e) => handleFiles(e.target.files)}
+      onChange={(e) => {
+        handleFiles(e.target.files);
+        e.currentTarget.value = '';
+      }}
     />
   );
 
@@ -297,24 +517,26 @@ export const PdfToolWorkspacePage: React.FC = () => {
               <span className="small fw-bold text-dark d-none d-sm-inline">{tool.title}</span>
             </div>
 
-            <div className="d-flex align-items-center gap-2">
-              <button
-                className="btn btn-sm btn-outline-secondary d-none d-md-inline-flex align-items-center gap-1.5 py-1 px-3 rounded-pill fw-semibold"
-                onClick={() => navigate('/api-docs')}
-                title="View REST API documentation"
-              >
-                <i className="bi bi-terminal-fill text-danger"></i>
-                <span>API Docs</span>
-              </button>
-              <button
-                className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1.5 py-1 px-3 rounded-pill fw-semibold"
-                onClick={() => navigate('/documents')}
-                title="View document repository"
-              >
-                <i className="bi bi-folder2-open"></i>
-                <span>Repository</span>
-              </button>
-            </div>
+            {isAdminUser() && (
+              <div className="d-flex align-items-center gap-2">
+                <button
+                  className="btn btn-sm btn-outline-secondary d-none d-md-inline-flex align-items-center gap-1.5 py-1 px-3 rounded-pill fw-semibold"
+                  onClick={() => navigate('/api-docs')}
+                  title="View REST API documentation"
+                >
+                  <i className="bi bi-terminal-fill text-danger"></i>
+                  <span>API Docs</span>
+                </button>
+                <button
+                  className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1.5 py-1 px-3 rounded-pill fw-semibold"
+                  onClick={() => navigate('/documents')}
+                  title="View document repository"
+                >
+                  <i className="bi bi-folder2-open"></i>
+                  <span>Repository</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Hero Section & Interactive Elevated Dropzone Box */}
@@ -378,17 +600,52 @@ export const PdfToolWorkspacePage: React.FC = () => {
                   >
                     <i className="bi bi-cloud-arrow-up-fill fs-5"></i>
                     <span>
-                      Select {tool.id === 'word-to-pdf' ? 'WORD' : tool.id === 'images-to-pdf' ? 'IMAGE' : 'PDF'} Files
+                      Select{' '}
+                      {tool.id === 'word-to-pdf'
+                        ? 'WORD'
+                        : tool.id === 'images-to-pdf' || tool.id === 'compress-image' || tool.id === 'image-to-text'
+                          ? 'IMAGE'
+                          : tool.id === 'html-to-pdf'
+                            ? 'HTML'
+                            : 'PDF'}{' '}
+                      {tool.multiple ? 'Files' : 'File'}
                     </span>
                   </button>
+                  {tool.id === 'html-to-pdf' && (
+                    <div className="mt-2">
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-link text-decoration-none fw-semibold text-primary"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const sampleHtml =
+                            '<!DOCTYPE html>\n<html>\n<head><title>Kuwy Document</title></head>\n<body>\n  <h1>Sample HTML Report</h1>\n  <p>Edit this HTML snippet in the right sidebar before generating your PDF.</p>\n</body>\n</html>';
+                          setHtmlContent(sampleHtml);
+                          setFiles([new File([sampleHtml], 'custom_snippet.html', { type: 'text/html' })]);
+                        }}
+                      >
+                        <i className="bi bi-code-slash me-1"></i>Or write / paste HTML directly
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Drag Hint */}
                 <p className="text-muted small mb-3 fw-medium">
                   <span className="d-none d-sm-inline">
-                    or drag & drop your {tool.id === 'word-to-pdf' ? 'Word' : 'PDF'} files anywhere inside this card
+                    or drag &amp; drop your{' '}
+                    {tool.id === 'word-to-pdf'
+                      ? 'Word'
+                      : tool.id === 'images-to-pdf' || tool.id === 'compress-image' || tool.id === 'image-to-text'
+                        ? 'image'
+                        : tool.id === 'html-to-pdf'
+                          ? 'HTML'
+                          : 'PDF'}{' '}
+                    {tool.multiple ? 'files' : 'file'} anywhere inside this card
                   </span>
-                  <span className="d-sm-none">Tap button above to select files from your device</span>
+                  <span className="d-sm-none">
+                    Tap button above to select {tool.multiple ? 'files' : 'a file'} from your device
+                  </span>
                 </p>
 
                 {/* Quick Pre-Upload Configuration Widget (for OCR Language, Rotation, etc.) */}
@@ -409,9 +666,8 @@ export const PdfToolWorkspacePage: React.FC = () => {
                         <button
                           key={l.id}
                           type="button"
-                          className={`btn btn-sm fw-semibold ${
-                            ocrLanguage === l.id ? 'btn-primary' : 'btn-outline-secondary bg-white'
-                          }`}
+                          className={`btn btn-sm fw-semibold ${ocrLanguage === l.id ? 'btn-primary' : 'btn-outline-secondary bg-white'
+                            }`}
                           onClick={() => setOcrLanguage(l.id)}
                         >
                           {l.label}
@@ -434,9 +690,8 @@ export const PdfToolWorkspacePage: React.FC = () => {
                         <button
                           key={deg}
                           type="button"
-                          className={`btn btn-sm fw-semibold ${
-                            degrees === deg ? 'btn-primary' : 'btn-outline-secondary bg-white'
-                          }`}
+                          className={`btn btn-sm fw-semibold ${degrees === deg ? 'btn-primary' : 'btn-outline-secondary bg-white'
+                            }`}
                           onClick={() => setDegrees(deg)}
                         >
                           {deg}° CW
@@ -460,10 +715,15 @@ export const PdfToolWorkspacePage: React.FC = () => {
                     <i className="bi bi-shield-lock-fill text-muted"></i>
                     256-Bit SSL • Auto-Purged in 2h
                   </span>
-                  {tool.multiple && (
+                  {tool.multiple ? (
                     <span className="workspace-specs-pill">
                       <i className="bi bi-collection text-info"></i>
                       Multi-File Batch Supported
+                    </span>
+                  ) : (
+                    <span className="workspace-specs-pill">
+                      <i className="bi bi-file-earmark text-primary"></i>
+                      1 File at a Time
                     </span>
                   )}
                 </div>
@@ -622,17 +882,32 @@ export const PdfToolWorkspacePage: React.FC = () => {
             className="col-lg-9 col-12 p-4 d-flex flex-column position-relative justify-content-center align-items-center"
             style={{ backgroundColor: '#f4f5f7' }}
           >
-            {/* Floating Top-Right "Add More Files" Button with Badge */}
+            {/* Top-Right File Action: "Add file" ONLY for multi-file tools (e.g. Merge PDF); "Change file" for single-file tools */}
             <div className="kuwy-fab-add">
-              <span className="kuwy-fab-label d-none d-sm-inline">Add more files</span>
-              <button
-                className="kuwy-fab-btn"
-                title="Add more files"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <i className="bi bi-plus-lg"></i>
-                <span className="kuwy-fab-count-badge">{files.length}</span>
-              </button>
+              {tool.multiple ? (
+                <>
+                  <span className="kuwy-fab-label d-none d-sm-inline">Add file</span>
+                  <button
+                    type="button"
+                    className="kuwy-fab-btn"
+                    title="Add more files"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <i className="bi bi-plus-lg"></i>
+                    <span className="kuwy-fab-count-badge">{files.length}</span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-sm bg-white border shadow-sm rounded-pill px-3 py-2 d-inline-flex align-items-center gap-2 fw-bold text-slate-700"
+                  title="Change file (1 file at a time)"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <i className="bi bi-arrow-left-right text-danger"></i>
+                  <span>Change file</span>
+                </button>
+              )}
             </div>
 
             {/* Document Thumbnail Cards Container */}
@@ -645,17 +920,25 @@ export const PdfToolWorkspacePage: React.FC = () => {
                   <div key={idx} className="kuwy-doc-card">
                     {/* Top hover action buttons */}
                     <div className="w-100 d-flex justify-content-between align-items-center mb-2">
+                      {(tool.id === 'rotate' || tool.id === 'organize-pdf') ? (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-link text-muted p-0"
+                          title="Rotate Preview"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDegrees((d) => (d + 90) % 360);
+                          }}
+                        >
+                          <i className="bi bi-arrow-repeat fs-6"></i>
+                        </button>
+                      ) : (
+                        <span className="badge bg-light text-secondary border" style={{ fontSize: '0.68rem' }}>
+                          {formatFileSize(file.size)}
+                        </span>
+                      )}
                       <button
-                        className="btn btn-sm btn-link text-muted p-0"
-                        title="Rotate Preview"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDegrees((d) => (d + 90) % 360);
-                        }}
-                      >
-                        <i className="bi bi-arrow-repeat fs-6"></i>
-                      </button>
-                      <button
+                        type="button"
                         className="btn btn-sm btn-link text-danger p-0"
                         title="Remove Document"
                         onClick={(e) => {
@@ -694,6 +977,38 @@ export const PdfToolWorkspacePage: React.FC = () => {
                     >
                       {file.name}
                     </div>
+
+                    {tool.multiple && files.length > 1 && (
+                      <div className="d-flex justify-content-center gap-1 mt-1">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-light border py-0 px-1.5"
+                          title="Move earlier"
+                          disabled={idx === 0}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            moveFile(idx, -1);
+                          }}
+                        >
+                          <i className="bi bi-arrow-left" style={{ fontSize: '0.7rem' }}></i>
+                        </button>
+                        <span className="text-muted small fw-semibold px-1" style={{ fontSize: '0.7rem' }}>
+                          #{idx + 1}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-light border py-0 px-1.5"
+                          title="Move later"
+                          disabled={idx === files.length - 1}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            moveFile(idx, 1);
+                          }}
+                        >
+                          <i className="bi bi-arrow-right" style={{ fontSize: '0.7rem' }}></i>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -712,14 +1027,14 @@ export const PdfToolWorkspacePage: React.FC = () => {
                   error.toLowerCase().includes('auth') ||
                   error.toLowerCase().includes('session') ||
                   error.toLowerCase().includes('network')) && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-danger py-1 px-3 rounded-pill fw-semibold shadow-xs text-nowrap"
-                    onClick={() => setShowAuthModal(true)}
-                  >
-                    <i className="bi bi-box-arrow-in-right me-1"></i>Sign In
-                  </button>
-                )}
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-danger py-1 px-3 rounded-pill fw-semibold shadow-xs text-nowrap"
+                      onClick={() => setShowAuthModal(true)}
+                    >
+                      <i className="bi bi-box-arrow-in-right me-1"></i>Sign In
+                    </button>
+                  )}
               </div>
             )}
           </div>
@@ -735,6 +1050,23 @@ export const PdfToolWorkspacePage: React.FC = () => {
               </h3>
 
               {/* Tool Specific Configs */}
+              {(tool.id === 'merge' || tool.id === 'images-to-pdf') && (
+                <div className="text-secondary small mb-4" style={{ lineHeight: '1.6' }}>
+                  <div className="p-3 bg-light rounded-3 border">
+                    <div className="fw-semibold text-dark mb-1">
+                      <i className="bi bi-layers text-danger me-1"></i>
+                      {tool.id === 'merge' ? 'PDF Merge Order' : 'Image Sequence to PDF'}
+                    </div>
+                    <div className="text-muted" style={{ fontSize: '0.75rem' }}>
+                      {files.length}{' '}
+                      {files.length === 1 ? 'file queued' : 'files queued'}. Use{' '}
+                      <strong className="text-dark">Add file</strong> to append more or{' '}
+                      <strong className="text-dark">← / →</strong> arrows on cards to reorder.
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {tool.id === 'word-to-pdf' && (
                 <div className="text-secondary small mb-4" style={{ lineHeight: '1.6' }}>
                   <p className="mb-2">
@@ -796,44 +1128,74 @@ export const PdfToolWorkspacePage: React.FC = () => {
                 </div>
               )}
 
-              {tool.id === 'watermark' && (
-                <div className="d-flex flex-column gap-3 mb-4">
-                  <div>
-                    <label className="form-label small fw-bold text-dark mb-1">Watermark Text:</label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      value={watermarkText}
-                      onChange={(e) => setWatermarkText(e.target.value)}
+              {tool.id === 'watermark' && (() => {
+                const opacityPct = Math.round(watermarkOpacity * 100);
+                const activeTier = getTierFromBounds(opacityPct, 30, 60);
+                const opacityLevels: LevelPresetItem[] = [
+                  {
+                    id: 'LOW',
+                    title: 'Subtle Watermark',
+                    range: '10% – 30%',
+                    presetValue: 20,
+                    desc: 'Faint background stamp that keeps body text effortless to read.',
+                    tag: 'Light',
+                  },
+                  {
+                    id: 'MEDIUM',
+                    title: 'Balanced Watermark',
+                    range: '35% – 60%',
+                    presetValue: 40,
+                    desc: 'Clear translucent overlay ideal for confidential drafts.',
+                    tag: 'Recommended',
+                  },
+                  {
+                    id: 'HIGH',
+                    title: 'Bold Watermark',
+                    range: '65% – 90%',
+                    presetValue: 75,
+                    desc: 'High-contrast ownership stamp impossible to overlook.',
+                    tag: 'Strong',
+                  },
+                ];
+                return (
+                  <div className="d-flex flex-column gap-3 mb-4">
+                    <div>
+                      <label className="form-label small fw-bold text-dark mb-1">Watermark Text:</label>
+                      <input
+                        type="text"
+                        className="form-control form-control-sm"
+                        value={watermarkText}
+                        onChange={(e) => setWatermarkText(e.target.value)}
+                      />
+                    </div>
+                    <LevelPresetRangeControl
+                      levelLabel="Visibility Intensity:"
+                      rangeLabel="Opacity Range:"
+                      valueLabel={`${opacityPct}%`}
+                      activeTier={activeTier}
+                      levels={opacityLevels}
+                      value={opacityPct}
+                      min={10}
+                      max={90}
+                      step={5}
+                      rangeId="pdf-watermark-opacity-range"
+                      scaleLabels={['Subtle (10%)', 'Balanced (40%)', 'Bold (90%)']}
+                      onChange={(val) => setWatermarkOpacity(Number((val / 100).toFixed(2)))}
                     />
+                    <div>
+                      <label className="form-label small fw-bold text-dark mb-1">Font Size: {watermarkFontSize}px</label>
+                      <input
+                        type="range"
+                        className="form-range"
+                        min="24"
+                        max="72"
+                        value={watermarkFontSize}
+                        onChange={(e) => setWatermarkFontSize(parseInt(e.target.value, 10))}
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label className="form-label small fw-bold text-dark mb-1">Font Size: {watermarkFontSize}px</label>
-                    <input
-                      type="range"
-                      className="form-range"
-                      min="24"
-                      max="72"
-                      value={watermarkFontSize}
-                      onChange={(e) => setWatermarkFontSize(parseInt(e.target.value, 10))}
-                    />
-                  </div>
-                  <div>
-                    <label className="form-label small fw-bold text-dark mb-1">
-                      Opacity: {Math.round(watermarkOpacity * 100)}%
-                    </label>
-                    <input
-                      type="range"
-                      className="form-range"
-                      min="0.1"
-                      max="0.9"
-                      step="0.05"
-                      value={watermarkOpacity}
-                      onChange={(e) => setWatermarkOpacity(parseFloat(e.target.value))}
-                    />
-                  </div>
-                </div>
-              )}
+                );
+              })()}
 
               {tool.id === 'page-numbers' && (
                 <div className="d-flex flex-column gap-3 mb-4">
@@ -867,147 +1229,461 @@ export const PdfToolWorkspacePage: React.FC = () => {
                 <div className="d-flex flex-column gap-3 mb-4">
                   <div>
                     <label className="form-label small fw-bold text-dark mb-1">Set Password:</label>
-                    <input
-                      type="password"
-                      className="form-control form-control-sm"
-                      value={password}
-                      placeholder="Enter secure password"
-                      onChange={(e) => setPassword(e.target.value)}
-                    />
+                    <div className="input-group input-group-sm">
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        className="form-control"
+                        value={password}
+                        placeholder="Enter secure password"
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          setError(null);
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary"
+                        title={showPassword ? 'Hide password' : 'Show password'}
+                        onClick={() => setShowPassword((v) => !v)}
+                      >
+                        <i className={`bi ${showPassword ? 'bi-eye-slash' : 'bi-eye'}`}></i>
+                      </button>
+                    </div>
+                    {password && (
+                      <div className="text-muted mt-1" style={{ fontSize: '0.72rem' }}>
+                        Strength:{' '}
+                        <strong className={password.length >= 8 ? 'text-success' : 'text-warning'}>
+                          {password.length >= 10 ? 'Strong' : password.length >= 6 ? 'Medium' : 'Weak'}
+                        </strong>
+                      </div>
+                    )}
                   </div>
                   <div>
                     <label className="form-label small fw-bold text-dark mb-1">Owner Password (optional):</label>
                     <input
-                      type="password"
+                      type={showPassword ? 'text' : 'password'}
                       className="form-control form-control-sm"
                       value={ownerPassword}
                       placeholder="Optional"
                       onChange={(e) => setOwnerPassword(e.target.value)}
                     />
                   </div>
+                  <div>
+                    <label className="form-label small fw-bold text-dark mb-2">Encryption Level:</label>
+                    <div className="d-flex flex-column gap-2">
+                      {[
+                        {
+                          bits: 128,
+                          title: 'Standard Security (128-bit AES)',
+                          desc: 'Universal compatibility with all PDF viewers.',
+                        },
+                        {
+                          bits: 256,
+                          title: 'Maximum Security (256-bit AES)',
+                          desc: 'Enterprise-grade SHA-256 + AES encryption.',
+                        },
+                      ].map((lvl) => {
+                        const active = encryptionBits === lvl.bits;
+                        return (
+                          <button
+                            key={lvl.bits}
+                            type="button"
+                            onClick={() => setEncryptionBits(lvl.bits)}
+                            className={`text-start p-2.5 rounded-3 border ${active ? 'bg-danger-subtle border-danger shadow-sm' : 'bg-white border-secondary-subtle'
+                              }`}
+                          >
+                            <div className={`fw-bold small ${active ? 'text-danger' : 'text-dark'}`}>
+                              {lvl.title}
+                            </div>
+                            <div className="text-muted" style={{ fontSize: '0.72rem' }}>
+                              {lvl.desc}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               )}
 
-              {tool.id === 'pdf-to-images' && (
+              {tool.id === 'unlock' && (
                 <div className="d-flex flex-column gap-3 mb-4">
                   <div>
-                    <label className="form-label small fw-bold text-dark mb-1">Format:</label>
-                    <select
-                      className="form-select form-select-sm"
-                      value={imageFormat}
-                      onChange={(e) => setImageFormat(e.target.value)}
-                    >
-                      <option value="jpg">JPG</option>
-                      <option value="png">PNG</option>
-                    </select>
+                    <label className="form-label small fw-bold text-dark mb-1">PDF Password:</label>
+                    <div className="input-group input-group-sm">
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        className="form-control"
+                        value={password}
+                        placeholder="Enter password to unlock PDF"
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          setError(null);
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary"
+                        title={showPassword ? 'Hide password' : 'Show password'}
+                        onClick={() => setShowPassword((v) => !v)}
+                      >
+                        <i className={`bi ${showPassword ? 'bi-eye-slash' : 'bi-eye'}`}></i>
+                      </button>
+                    </div>
+                    <div className="text-muted mt-1" style={{ fontSize: '0.73rem' }}>
+                      Requires the current open/user or owner password to remove restrictions permanently.
+                    </div>
                   </div>
-                  <div>
-                    <label className="form-label small fw-bold text-dark mb-1">Resolution: {dpi} DPI</label>
-                    <select
-                      className="form-select form-select-sm"
+                </div>
+              )}
+
+              {tool.id === 'pdf-to-images' && (() => {
+                const activeTier = getTierFromBounds(dpi, 120, 220);
+                const dpiLevels: LevelPresetItem[] = [
+                  {
+                    id: 'LOW',
+                    title: 'Low Resolution',
+                    range: '72 – 120 DPI',
+                    presetValue: 96,
+                    desc: 'Lightweight web thumbnails & fast previews.',
+                    tag: 'Web Fast',
+                  },
+                  {
+                    id: 'MEDIUM',
+                    title: 'Medium Resolution',
+                    range: '121 – 220 DPI',
+                    presetValue: 150,
+                    desc: 'Balanced crisp rendering for screen & docs.',
+                    tag: 'Standard',
+                  },
+                  {
+                    id: 'HIGH',
+                    title: 'High Resolution',
+                    range: '221 – 300 DPI',
+                    presetValue: 300,
+                    desc: 'Print-grade sharp images for zooms & archives.',
+                    tag: 'Print HD',
+                  },
+                ];
+                return (
+                  <div className="d-flex flex-column gap-3 mb-4">
+                    <div>
+                      <label className="form-label small fw-bold text-dark mb-1">Output Format:</label>
+                      <select
+                        className="form-select form-select-sm"
+                        value={imageFormat}
+                        onChange={(e) => setImageFormat(e.target.value)}
+                      >
+                        <option value="jpg">JPG (Compact)</option>
+                        <option value="png">PNG (Lossless)</option>
+                      </select>
+                    </div>
+                    <LevelPresetRangeControl
+                      levelLabel="Quality & Resolution Level:"
+                      rangeLabel="Output DPI Range:"
+                      valueLabel={`${dpi} DPI`}
+                      activeTier={activeTier}
+                      levels={dpiLevels}
                       value={dpi}
-                      onChange={(e) => setDpi(parseInt(e.target.value, 10))}
-                    >
-                      <option value="150">Standard (150 DPI)</option>
-                      <option value="300">High Quality (300 DPI)</option>
-                    </select>
-                  </div>
-                </div>
-              )}
-
-              {tool.id === 'ocr' && (
-                <div className="mb-4">
-                  <label className="form-label small fw-bold text-dark mb-1">OCR Recognition Language:</label>
-                  <select
-                    className="form-select form-select-sm"
-                    value={ocrLanguage}
-                    onChange={(e) => setOcrLanguage(e.target.value)}
-                  >
-                    <option value="eng">English (eng)</option>
-                    <option value="tam">Tamil (தமிழ்)</option>
-                    <option value="hin">Hindi (हिन्दी)</option>
-                  </select>
-                </div>
-              )}
-
-              {tool.id === 'compress' && (
-                <div className="p-3 bg-light rounded-3 border mb-4 small text-muted">
-                  <div className="fw-semibold text-dark mb-1">
-                    <i className="bi bi-shield-check text-success me-1"></i> Extreme Compression
-                  </div>
-                  Stream objects and fonts will be compressed while retaining high reading clarity.
-                </div>
-              )}
-
-              {tool.id === 'compress-image' && (
-                <div className="d-flex flex-column gap-3 mb-4">
-                  <div>
-                    <label className="form-label small fw-bold text-dark mb-1">
-                      Compression Quality: {Math.round(imageQuality * 100)}%
-                    </label>
-                    <input
-                      type="range"
-                      className="form-range"
-                      min="0.2"
-                      max="0.9"
-                      step="0.05"
-                      value={imageQuality}
-                      onChange={(e) => setImageQuality(parseFloat(e.target.value))}
+                      min={72}
+                      max={300}
+                      step={12}
+                      rangeId="pdf-to-images-dpi-range"
+                      scaleLabels={['Web (72 DPI)', 'Standard (150)', 'Print (300 DPI)']}
+                      onChange={setDpi}
                     />
-                    <div className="d-flex justify-content-between text-muted small" style={{ fontSize: '0.72rem' }}>
-                      <span>Smallest File (30%)</span>
-                      <span>Balanced (60%)</span>
-                      <span>High Fidelity (85%)</span>
-                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
-              {(tool.id === 'crop-pdf' || tool.id === 'crop') && (
-                <div className="d-flex flex-column gap-3 mb-4">
-                  <div className="row g-2">
-                    <div className="col-6">
-                      <label className="form-label small fw-bold text-dark mb-1">Top Margin (pt):</label>
-                      <input
-                        type="number"
-                        className="form-control form-control-sm"
-                        value={cropTop}
-                        onChange={(e) => setCropTop(parseFloat(e.target.value) || 0)}
-                      />
+              {tool.id === 'ocr' && (() => {
+                const activeTier = getTierFromBounds(ocrDpi, 160, 240);
+                const ocrLevels: LevelPresetItem[] = [
+                  {
+                    id: 'LOW',
+                    title: 'Fast Scan',
+                    range: '100 – 160 DPI',
+                    presetValue: 150,
+                    desc: 'Quick extraction on clean high-contrast PDFs.',
+                    tag: 'Fast',
+                  },
+                  {
+                    id: 'MEDIUM',
+                    title: 'Balanced Scan',
+                    range: '161 – 240 DPI',
+                    presetValue: 200,
+                    desc: 'Recommended speed and accuracy for daily docs.',
+                    tag: 'Recommended',
+                  },
+                  {
+                    id: 'HIGH',
+                    title: 'High Accuracy',
+                    range: '241 – 350 DPI',
+                    presetValue: 300,
+                    desc: 'Maximum detail for dense tables & small scans.',
+                    tag: 'Detailed',
+                  },
+                ];
+                return (
+                  <div className="d-flex flex-column gap-3 mb-4">
+                    <div>
+                      <label className="form-label small fw-bold text-dark mb-1">OCR Recognition Language:</label>
+                      <select
+                        className="form-select form-select-sm"
+                        value={ocrLanguage}
+                        onChange={(e) => setOcrLanguage(e.target.value)}
+                      >
+                        <option value="eng">English (eng)</option>
+                        <option value="tam">Tamil (தமிழ்)</option>
+                        <option value="hin">Hindi (हिन्दी)</option>
+                      </select>
                     </div>
-                    <div className="col-6">
-                      <label className="form-label small fw-bold text-dark mb-1">Bottom Margin (pt):</label>
-                      <input
-                        type="number"
-                        className="form-control form-control-sm"
-                        value={cropBottom}
-                        onChange={(e) => setCropBottom(parseFloat(e.target.value) || 0)}
-                      />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small fw-bold text-dark mb-1">Left Margin (pt):</label>
-                      <input
-                        type="number"
-                        className="form-control form-control-sm"
-                        value={cropLeft}
-                        onChange={(e) => setCropLeft(parseFloat(e.target.value) || 0)}
-                      />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small fw-bold text-dark mb-1">Right Margin (pt):</label>
-                      <input
-                        type="number"
-                        className="form-control form-control-sm"
-                        value={cropRight}
-                        onChange={(e) => setCropRight(parseFloat(e.target.value) || 0)}
-                      />
+                    <LevelPresetRangeControl
+                      levelLabel="OCR Accuracy Level:"
+                      rangeLabel="Scan Render DPI:"
+                      valueLabel={`${ocrDpi} DPI`}
+                      activeTier={activeTier}
+                      levels={ocrLevels}
+                      value={ocrDpi}
+                      min={100}
+                      max={350}
+                      step={25}
+                      rangeId="pdf-ocr-dpi-range"
+                      scaleLabels={['Fast (100 DPI)', 'Balanced (200)', 'High (350 DPI)']}
+                      onChange={setOcrDpi}
+                    />
+                  </div>
+                );
+              })()}
+
+              {tool.id === 'compress' && (() => {
+                const activeTier = getCompressionTier(compressionPercent);
+                const originalBytes = files[0]?.size || 0;
+                const estCompressedBytes = Math.round(originalBytes * (1 - (compressionPercent * 0.72) / 100));
+                const levels: LevelPresetItem[] = [
+                  {
+                    id: 'LOW',
+                    title: 'Low Compression',
+                    range: '10% – 35%',
+                    presetValue: 25,
+                    desc: 'Minimal compression, maximum visual & print clarity.',
+                    tag: 'Best Quality',
+                  },
+                  {
+                    id: 'MEDIUM',
+                    title: 'Medium Compression',
+                    range: '40% – 65%',
+                    presetValue: 55,
+                    desc: 'Balanced size reduction with crisp readability.',
+                    tag: 'Recommended',
+                  },
+                  {
+                    id: 'HIGH',
+                    title: 'High Compression',
+                    range: '70% – 90%',
+                    presetValue: 80,
+                    desc: 'Maximum compression for smallest shareable PDF.',
+                    tag: 'Smallest File',
+                  },
+                ];
+
+                return (
+                  <div className="d-flex flex-column gap-3 mb-4">
+                    <LevelPresetRangeControl
+                      levelLabel="Compression Level:"
+                      rangeLabel="Compression Range:"
+                      valueLabel={`${compressionPercent}%`}
+                      activeTier={activeTier}
+                      levels={levels}
+                      value={compressionPercent}
+                      min={10}
+                      max={90}
+                      step={5}
+                      rangeId="pdf-compress-range"
+                      scaleLabels={['Low (10–35%)', 'Medium (40–65%)', 'High (70–90%)']}
+                      onChange={setCompressionPercent}
+                    />
+
+                    {/* Original vs Estimated Target Comparison */}
+                    <div className="p-3 bg-white rounded-3 border small">
+                      <div className="fw-bold text-dark mb-2 d-flex align-items-center gap-1.5">
+                        <i className="bi bi-bar-chart-line text-success"></i>
+                        <span>Size Comparison Preview (1 File)</span>
+                      </div>
+                      <div className="d-flex justify-content-between text-muted mb-1">
+                        <span>Original File:</span>
+                        <strong className="text-dark">{formatFileSize(originalBytes)}</strong>
+                      </div>
+                      <div className="d-flex justify-content-between text-muted">
+                        <span>Estimated Output:</span>
+                        <strong className="text-success">~{formatFileSize(estCompressedBytes)}</strong>
+                      </div>
                     </div>
                   </div>
-                  <div className="text-muted small" style={{ fontSize: '0.75rem' }}>
-                    Tip: 72 points equals 1 inch (2.54 cm).
+                );
+              })()}
+
+              {tool.id === 'compress-image' && (() => {
+                const activeTier = getCompressionTier(imageCompressPercent);
+                const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
+                const estBytes = Math.round(totalBytes * (1 - (imageCompressPercent * 0.68) / 100));
+                const levels: LevelPresetItem[] = [
+                  {
+                    id: 'LOW',
+                    title: 'Low Compression',
+                    range: '10% – 35%',
+                    presetValue: 25,
+                    desc: 'Preserves sharp photo textures (75% JPEG fidelity).',
+                    tag: 'Best Quality',
+                  },
+                  {
+                    id: 'MEDIUM',
+                    title: 'Medium Compression',
+                    range: '40% – 65%',
+                    presetValue: 55,
+                    desc: 'Optimal web size & crisp clarity (51% JPEG fidelity).',
+                    tag: 'Recommended',
+                  },
+                  {
+                    id: 'HIGH',
+                    title: 'High Compression',
+                    range: '70% – 90%',
+                    presetValue: 80,
+                    desc: 'Smallest upload size (31% JPEG fidelity).',
+                    tag: 'Smallest File',
+                  },
+                ];
+
+                return (
+                  <div className="d-flex flex-column gap-3 mb-4">
+                    <LevelPresetRangeControl
+                      levelLabel="Compression Level:"
+                      rangeLabel="Compression Range:"
+                      valueLabel={`${imageCompressPercent}% (${Math.round(computedImageQuality * 100)}% Q)`}
+                      activeTier={activeTier}
+                      levels={levels}
+                      value={imageCompressPercent}
+                      min={10}
+                      max={90}
+                      step={5}
+                      rangeId="image-compress-range"
+                      scaleLabels={['Low (10–35%)', 'Medium (40–65%)', 'High (70–90%)']}
+                      onChange={setImageCompressPercent}
+                    />
+                    <div className="p-3 bg-white rounded-3 border small">
+                      <div className="fw-bold text-dark mb-2 d-flex align-items-center gap-1.5">
+                        <i className="bi bi-bar-chart-line text-success"></i>
+                        <span>Size Preview ({files.length} {files.length === 1 ? 'Image' : 'Images'})</span>
+                      </div>
+                      <div className="d-flex justify-content-between text-muted mb-1">
+                        <span>Original Input:</span>
+                        <strong className="text-dark">{formatFileSize(totalBytes)}</strong>
+                      </div>
+                      <div className="d-flex justify-content-between text-muted">
+                        <span>Estimated Output:</span>
+                        <strong className="text-success">~{formatFileSize(estBytes)}</strong>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
+
+              {(tool.id === 'crop-pdf' || tool.id === 'crop') && (() => {
+                const avgMargin = Math.min(120, Math.max(0, Math.round((cropTop + cropBottom + cropLeft + cropRight) / 4)));
+                const activeTier = getTierFromBounds(avgMargin, 24, 54);
+                const applyUniformMargin = (pt: number) => {
+                  setCropTop(pt);
+                  setCropBottom(pt);
+                  setCropLeft(pt);
+                  setCropRight(pt);
+                };
+                const cropLevels: LevelPresetItem[] = [
+                  {
+                    id: 'LOW',
+                    title: 'Light Trim',
+                    range: '6 – 24 pt',
+                    presetValue: 18,
+                    desc: 'Gently cleans tight scanner edges (0.25 in).',
+                    tag: 'Subtle',
+                  },
+                  {
+                    id: 'MEDIUM',
+                    title: 'Standard Trim',
+                    range: '25 – 54 pt',
+                    presetValue: 36,
+                    desc: 'Balanced half-inch margin crop for documents.',
+                    tag: 'Standard',
+                  },
+                  {
+                    id: 'HIGH',
+                    title: 'Tight Crop',
+                    range: '55 – 120 pt',
+                    presetValue: 72,
+                    desc: 'Removes generous 1-inch headers, footers & borders.',
+                    tag: 'Aggressive',
+                  },
+                ];
+
+                return (
+                  <div className="d-flex flex-column gap-3 mb-4">
+                    <LevelPresetRangeControl
+                      levelLabel="Margin Trim Level:"
+                      rangeLabel="Uniform Margin:"
+                      valueLabel={`${avgMargin} pt`}
+                      activeTier={activeTier}
+                      levels={cropLevels}
+                      value={avgMargin}
+                      min={0}
+                      max={120}
+                      step={6}
+                      rangeId="crop-uniform-range"
+                      scaleLabels={['Light (18pt)', 'Standard (36pt)', 'Tight (72+pt)']}
+                      onChange={applyUniformMargin}
+                    />
+                    <div className="row g-2">
+                      <div className="col-6">
+                        <label className="form-label small fw-bold text-dark mb-1">Top (pt):</label>
+                        <input
+                          type="number"
+                          className="form-control form-control-sm"
+                          value={cropTop}
+                          onChange={(e) => setCropTop(parseFloat(e.target.value) || 0)}
+                        />
+                      </div>
+                      <div className="col-6">
+                        <label className="form-label small fw-bold text-dark mb-1">Bottom (pt):</label>
+                        <input
+                          type="number"
+                          className="form-control form-control-sm"
+                          value={cropBottom}
+                          onChange={(e) => setCropBottom(parseFloat(e.target.value) || 0)}
+                        />
+                      </div>
+                      <div className="col-6">
+                        <label className="form-label small fw-bold text-dark mb-1">Left (pt):</label>
+                        <input
+                          type="number"
+                          className="form-control form-control-sm"
+                          value={cropLeft}
+                          onChange={(e) => setCropLeft(parseFloat(e.target.value) || 0)}
+                        />
+                      </div>
+                      <div className="col-6">
+                        <label className="form-label small fw-bold text-dark mb-1">Right (pt):</label>
+                        <input
+                          type="number"
+                          className="form-control form-control-sm"
+                          value={cropRight}
+                          onChange={(e) => setCropRight(parseFloat(e.target.value) || 0)}
+                        />
+                      </div>
+                    </div>
+                    <div className="text-muted small" style={{ fontSize: '0.75rem' }}>
+                      Tip: 72 points equals 1 inch (2.54 cm).
+                    </div>
+                  </div>
+                );
+              })()}
 
               {tool.id === 'edit-pdf' && (
                 <div className="d-flex flex-column gap-3 mb-4">
@@ -1019,6 +1695,39 @@ export const PdfToolWorkspacePage: React.FC = () => {
                       value={customText}
                       placeholder="e.g. APPROVED & VERIFIED"
                       onChange={(e) => setCustomText(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <div className="d-flex align-items-center justify-content-between mb-1">
+                      <label className="form-label small fw-bold text-dark mb-0">
+                        Font Size: {customFontSize}pt
+                      </label>
+                      <div className="btn-group btn-group-sm">
+                        {[
+                          { label: 'S', size: 12 },
+                          { label: 'M', size: 16 },
+                          { label: 'L', size: 24 },
+                        ].map((p) => (
+                          <button
+                            key={p.size}
+                            type="button"
+                            className={`btn btn-sm py-0 px-2 ${customFontSize === p.size ? 'btn-danger' : 'btn-outline-secondary'
+                              }`}
+                            onClick={() => setCustomFontSize(p.size)}
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      className="form-range"
+                      min={10}
+                      max={48}
+                      step={2}
+                      value={customFontSize}
+                      onChange={(e) => setCustomFontSize(parseInt(e.target.value, 10))}
                     />
                   </div>
                   <div className="row g-2">
@@ -1040,16 +1749,7 @@ export const PdfToolWorkspacePage: React.FC = () => {
                         onChange={(e) => setYPos(parseFloat(e.target.value) || 0)}
                       />
                     </div>
-                    <div className="col-6">
-                      <label className="form-label small fw-bold text-dark mb-1">Font Size:</label>
-                      <input
-                        type="number"
-                        className="form-control form-control-sm"
-                        value={customFontSize}
-                        onChange={(e) => setCustomFontSize(parseInt(e.target.value, 10) || 12)}
-                      />
-                    </div>
-                    <div className="col-6">
+                    <div className="col-12">
                       <label className="form-label small fw-bold text-dark mb-1">Text Color:</label>
                       <input
                         type="color"
@@ -1250,6 +1950,159 @@ export const PdfToolWorkspacePage: React.FC = () => {
                 <i className="bi bi-arrow-repeat"></i>
               </button>
             </div>
+
+            {/* Before vs. After Compression Comparison Card (Compress PDF & Compress Image) */}
+            {(tool.id === 'compress' || tool.id === 'compress-image') && (() => {
+              const totalLocalBytes = files.reduce((sum, f) => sum + f.size, 0);
+              const originalBytes = jobResponse.inputFileSize || totalLocalBytes;
+              const compressedBytes = jobResponse.outputFileSize || 0;
+              const savedBytes = Math.max(0, originalBytes - compressedBytes);
+              const savedPct = originalBytes > 0 ? ((savedBytes / originalBytes) * 100) : 0;
+              const afterWidthPct = originalBytes > 0
+                ? Math.max(6, Math.min(100, Math.round((compressedBytes / originalBytes) * 100)))
+                : 100;
+              const activePct = tool.id === 'compress' ? compressionPercent : imageCompressPercent;
+              const activeTier = getCompressionTier(activePct);
+              const isImageTool = tool.id === 'compress-image';
+
+              return (
+                <div className="card border shadow-sm rounded-4 p-4 mb-4 text-start bg-white">
+                  <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div>
+                      <h5 className="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+                        <i className="bi bi-columns-gap text-danger"></i>
+                        <span>Before vs. After Size Comparison</span>
+                      </h5>
+                      <div className="text-muted small">
+                        Profile: <strong>{activeTier}</strong> ({activePct}% strength)
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-danger rounded-pill fw-semibold px-3"
+                      onClick={() => {
+                        setJobResponse(null);
+                        setProcessing(false);
+                        setError(null);
+                      }}
+                    >
+                      <i className="bi bi-sliders me-1"></i>Compare Another Range
+                    </button>
+                  </div>
+
+                  <div className="row g-3 mb-3">
+                    <div className="col-sm-4">
+                      <div className="p-3 rounded-3 bg-light border h-100">
+                        <div className="text-muted text-uppercase fw-bold" style={{ fontSize: '0.68rem' }}>
+                          {isImageTool ? 'Original Image(s)' : 'Original PDF'}
+                        </div>
+                        <div className="fs-5 fw-bolder text-dark mt-1">{formatFileSize(originalBytes)}</div>
+                        <div className="text-muted text-truncate" style={{ fontSize: '0.72rem' }}>
+                          {files.length > 1 ? `${files.length} image files` : (files[0]?.name || 'Input file')}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="col-sm-4">
+                      <div className="p-3 rounded-3 bg-success-subtle border border-success-subtle h-100">
+                        <div className="text-success text-uppercase fw-bold" style={{ fontSize: '0.68rem' }}>
+                          {isImageTool ? 'Compressed Output' : 'Compressed PDF'}
+                        </div>
+                        <div className="fs-5 fw-bolder text-success mt-1">{formatFileSize(compressedBytes)}</div>
+                        <div className="text-success text-truncate" style={{ fontSize: '0.72rem' }}>
+                          {jobResponse.outputFileName || (isImageTool ? 'compressed_output' : 'compressed_document.pdf')}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="col-sm-4">
+                      <div className="p-3 rounded-3 bg-primary-subtle border border-primary-subtle h-100">
+                        <div className="text-primary text-uppercase fw-bold" style={{ fontSize: '0.68rem' }}>Space Saved</div>
+                        <div className="fs-5 fw-bolder text-primary mt-1">
+                          {savedBytes > 0 ? `${savedPct.toFixed(1)}%` : '0%'}
+                        </div>
+                        <div className="text-primary" style={{ fontSize: '0.72rem' }}>
+                          {savedBytes > 0 ? `${formatFileSize(savedBytes)} smaller` : 'Already optimized'}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Visual Size Bars */}
+                  <div className="space-y-2 mb-3">
+                    <div className="mb-2">
+                      <div className="d-flex justify-content-between small mb-1">
+                        <span className="text-muted fw-semibold">Original (100%)</span>
+                        <span className="fw-bold text-dark">{formatFileSize(originalBytes)}</span>
+                      </div>
+                      <div className="progress" style={{ height: '8px' }}>
+                        <div className="progress-bar bg-secondary" style={{ width: '100%' }}></div>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="d-flex justify-content-between small mb-1">
+                        <span className="text-success fw-semibold">Compressed ({afterWidthPct}%)</span>
+                        <span className="fw-bold text-success">{formatFileSize(compressedBytes)}</span>
+                      </div>
+                      <div className="progress" style={{ height: '8px' }}>
+                        <div className="progress-bar bg-success" style={{ width: `${afterWidthPct}%` }}></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Multi-Run Side-by-Side Comparison History */}
+                  {compressionRuns.length > 0 && (
+                    <div className="pt-3 border-top">
+                      <div className="small fw-bold text-dark mb-2">
+                        Tested Ranges Comparison ({compressionRuns.length} {compressionRuns.length === 1 ? 'run' : 'runs'}):
+                      </div>
+                      <div className="table-responsive">
+                        <table className="table table-sm align-middle mb-0 small">
+                          <thead className="table-light">
+                            <tr>
+                              <th>Level</th>
+                              <th>Range</th>
+                              <th>Original</th>
+                              <th>Compressed</th>
+                              <th>Saved</th>
+                              <th className="text-end">Action</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {compressionRuns.map((run) => {
+                              const diff = Math.max(0, run.inputSize - run.outputSize);
+                              const pct = run.inputSize > 0 ? ((diff / run.inputSize) * 100).toFixed(1) : '0.0';
+                              return (
+                                <tr key={run.jobId} className={run.jobId === jobResponse.jobId ? 'table-success' : ''}>
+                                  <td className="fw-bold">{run.level}</td>
+                                  <td>{run.compressionPercent}%</td>
+                                  <td>{formatFileSize(run.inputSize)}</td>
+                                  <td className="fw-bold text-success">{formatFileSize(run.outputSize)}</td>
+                                  <td>-{pct}%</td>
+                                  <td className="text-end">
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm btn-link text-danger p-0 fw-semibold text-decoration-none"
+                                      onClick={() =>
+                                        api.downloadPdfJobOutput(
+                                          run.jobId,
+                                          run.outputFileName ||
+                                          `compressed_${run.level.toLowerCase()}.${isImageTool ? 'jpg' : 'pdf'}`
+                                        )
+                                      }
+                                    >
+                                      Download
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Output File Summary Pill */}
             {jobResponse.outputFileName && (

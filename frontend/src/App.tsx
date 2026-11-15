@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Navbar } from './components/Navbar';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { HomePage } from './pages/HomePage';
 import { UploadPage } from './pages/UploadPage';
 import { DocumentListPage } from './pages/DocumentListPage';
 import { DocumentResultPage } from './pages/DocumentResultPage';
@@ -21,10 +22,19 @@ export const App: React.FC = () => {
         <Navbar />
         <main className="flex-grow-1">
           <Routes>
-            {/* Public Authentication & Documentation Routes */}
+            {/* Public Authentication Routes */}
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignUpPage />} />
-            <Route path="/api-docs" element={<ApiDocsPage />} />
+
+            {/* Admin-Only Documentation Route */}
+            <Route
+              path="/api-docs"
+              element={
+                <ProtectedRoute requireAdmin>
+                  <ApiDocsPage />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/developer-docs" element={<Navigate to="/api-docs" replace />} />
 
             {/* Legacy & Short URL Redirects */}
@@ -36,15 +46,19 @@ export const App: React.FC = () => {
             <Route path="/investments" element={<Navigate to="/tools/investments" replace />} />
             <Route path="/utilities" element={<Navigate to="/tools/utilities" replace />} />
 
-            {/* Protected Routes — Require Authentication & Valid JWT */}
+            {/* Public Portal Homepage */}
+            <Route path="/" element={<HomePage />} />
+
+            {/* Document OCR & KYC Workspace */}
             <Route
-              path="/"
+              path="/ocr"
               element={
                 <ProtectedRoute>
                   <UploadPage />
                 </ProtectedRoute>
               }
             />
+            <Route path="/upload" element={<Navigate to="/ocr" replace />} />
             <Route
               path="/tools"
               element={
@@ -88,7 +102,7 @@ export const App: React.FC = () => {
             <Route
               path="/documents"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute requireAdmin>
                   <DocumentListPage />
                 </ProtectedRoute>
               }
@@ -104,7 +118,7 @@ export const App: React.FC = () => {
             <Route
               path="/audit"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute requireAdmin>
                   <AuditPage />
                 </ProtectedRoute>
               }

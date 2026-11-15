@@ -138,8 +138,8 @@ public class DocumentRepository {
         java.util.List<Object> params = new java.util.ArrayList<>();
 
         if (query != null && !query.isBlank()) {
-            sql.append(" AND (d.original_file_name LIKE ? OR r.full_text LIKE ? OR r.extracted_fields_json LIKE ?)");
-            String q = "%" + query.trim() + "%";
+            sql.append(" AND (d.original_file_name LIKE ? ESCAPE '!' OR r.full_text LIKE ? ESCAPE '!' OR r.extracted_fields_json LIKE ? ESCAPE '!')");
+            String q = toLikePattern(query);
             params.add(q);
             params.add(q);
             params.add(q);
@@ -168,8 +168,8 @@ public class DocumentRepository {
         java.util.List<Object> params = new java.util.ArrayList<>();
         params.add(ownerEmail);
         if (query != null && !query.isBlank()) {
-            sql.append(" AND (d.original_file_name LIKE ? OR r.full_text LIKE ? OR r.extracted_fields_json LIKE ?)");
-            String q = "%" + query.trim() + "%";
+            sql.append(" AND (d.original_file_name LIKE ? ESCAPE '!' OR r.full_text LIKE ? ESCAPE '!' OR r.extracted_fields_json LIKE ? ESCAPE '!')");
+            String q = toLikePattern(query);
             params.add(q);
             params.add(q);
             params.add(q);
@@ -194,6 +194,14 @@ public class DocumentRepository {
     public boolean deleteByIdForOwner(Long id, String ownerEmail, boolean admin) {
         if (admin) return deleteById(id);
         return jdbcTemplate.update("DELETE FROM documents WHERE id = ? AND owner_email = ?", id, ownerEmail) > 0;
+    }
+
+    private static String toLikePattern(String rawQuery) {
+        String escaped = rawQuery.trim()
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
+        return "%" + escaped + "%";
     }
 }
 

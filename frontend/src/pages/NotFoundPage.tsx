@@ -1,5 +1,6 @@
 import React from 'react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
+import { isAdminUser } from '../services/api';
 
 export const NotFoundPage: React.FC = () => {
   const location = useLocation();
@@ -62,13 +63,15 @@ export const NotFoundPage: React.FC = () => {
               <span>Document OCR</span>
             </Link>
 
-            <Link
-              to="/api-docs"
-              className="btn btn-light border px-4 py-2 rounded-3 d-inline-flex align-items-center gap-2 fw-semibold text-muted"
-            >
-              <i className="bi bi-code-slash"></i>
-              <span>API Docs</span>
-            </Link>
+            {isAdminUser() && (
+              <Link
+                to="/api-docs"
+                className="btn btn-light border px-4 py-2 rounded-3 d-inline-flex align-items-center gap-2 fw-semibold text-muted"
+              >
+                <i className="bi bi-code-slash"></i>
+                <span>API Docs</span>
+              </Link>
+            )}
           </div>
 
           {/* Helpful Quick Links Card */}

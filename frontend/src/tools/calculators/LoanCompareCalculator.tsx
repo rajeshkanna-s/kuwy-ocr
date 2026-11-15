@@ -129,7 +129,7 @@ export const LoanCompareCalculator: React.FC = () => {
       </div>
 
       {/* Dual Inputs Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16, marginBottom: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 16, marginBottom: 16 }}>
         {/* Option A */}
         <div style={{ background: 'white', borderRadius: 14, border: '1px solid #e2e8f0', padding: 18 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, borderBottom: '2px solid #3b82f6', paddingBottom: 6 }}>
@@ -405,7 +405,7 @@ export const LoanCompareCalculator: React.FC = () => {
           </div>
 
           {/* Visual Progress Breakdown */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 16 }}>
             {/* Option 1 Bar Chart */}
             <div style={{ background: 'white', borderRadius: 14, border: '1px solid #e2e8f0', padding: 18 }}>
               <h4 style={{ margin: '0 0 10px 0', fontSize: 12, fontWeight: 700, color: '#334155' }}>Option 1 Payment Breakdown</h4>

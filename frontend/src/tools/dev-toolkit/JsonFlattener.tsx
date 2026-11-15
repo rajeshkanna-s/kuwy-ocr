@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { Layers, Copy, Download, ArrowRightLeft } from 'lucide-react';
 import { LineNumberedTextarea } from './LineNumberedTextarea';
+import { isUnsafeObjectKey } from '../../utils/security';
 
 type Separator = '.' | '_' | '__' | string;
 
@@ -61,6 +62,9 @@ function unflattenJSON(flat: Record<string, unknown>, sep: string): unknown {
                 parts.push(seg);
             }
         }
+        if (parts.length === 0 || parts.some(p => isUnsafeObjectKey(String(p)))) {
+            continue;
+        }
 
         let current: Record<string, unknown> = result;
         for (let i = 0; i < parts.length - 1; i++) {
@@ -68,7 +72,7 @@ function unflattenJSON(flat: Record<string, unknown>, sep: string): unknown {
             const nextPart = parts[i + 1];
             const keyStr = String(part);
 
-            if (current[keyStr] === undefined) {
+            if (!Object.prototype.hasOwnProperty.call(current, keyStr) || current[keyStr] === undefined) {
                 current[keyStr] = typeof nextPart === 'number' ? [] : {};
             }
             current = current[keyStr] as Record<string, unknown>;

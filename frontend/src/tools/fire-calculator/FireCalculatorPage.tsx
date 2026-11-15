@@ -617,21 +617,22 @@ export const FireCalculatorPage: React.FC = () => {
 
       {/* Expandable Yearly Projection Table */}
       <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-        <button
-          onClick={() => setShowYearlyTable(!showYearlyTable)}
-          className="w-full p-6 text-left flex items-center justify-between border-b border-slate-100 focus:outline-none"
-        >
-          <div className="space-y-1">
+        <div className="w-full p-6 flex items-center justify-between gap-4 border-b border-slate-100">
+          <button
+            type="button"
+            onClick={() => setShowYearlyTable(!showYearlyTable)}
+            className="flex-1 text-left space-y-1 focus:outline-none"
+          >
             <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
               <BarChart3 size={18} className="text-rose-500" />
               <span>Detailed Year-by-Year Financial Ledger</span>
             </h3>
             <p className="text-[11px] text-slate-400">Click to expand detailed ledger of starting balances, contributions, gains, and withdrawals.</p>
-          </div>
-          <div className="flex items-center gap-3">
+          </button>
+          <div className="flex items-center gap-3 shrink-0">
             <button
-              onClick={(e) => {
-                e.stopPropagation();
+              type="button"
+              onClick={() => {
                 // Export CSV
                 const csvHeader = 'Year,Age,Starting Balance,Contributions,compounding Interest,Withdrawals,Ending Balance\n';
                 const csvRows = fireResults.yearlyProjections.map(row => 
@@ -639,21 +640,27 @@ export const FireCalculatorPage: React.FC = () => {
                 ).join('\n');
                 
                 const blob = new Blob([csvHeader + csvRows], { type: 'text/csv' });
+                const blobUrl = URL.createObjectURL(blob);
                 const link = document.createElement('a');
-                link.href = URL.createObjectURL(blob);
+                link.href = blobUrl;
                 link.download = 'fire_yearly_projections.csv';
                 link.click();
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
               }}
               className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 transition-colors flex items-center gap-1"
             >
               <Download size={12} />
               CSV
             </button>
-            <span className="text-xs font-extrabold text-indigo-600">
+            <button
+              type="button"
+              onClick={() => setShowYearlyTable(!showYearlyTable)}
+              className="text-xs font-extrabold text-indigo-600 hover:text-indigo-700 focus:outline-none"
+            >
               {showYearlyTable ? 'Collapse [-]' : 'Expand [+]'}
-            </span>
+            </button>
           </div>
-        </button>
+        </div>
 
         {showYearlyTable && (
           <div className="overflow-x-auto max-h-96">

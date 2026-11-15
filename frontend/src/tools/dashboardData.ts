@@ -119,6 +119,9 @@ export const DEV_TOOLKIT_TOOLS: DashboardTool[] = [
     { id: 'dev-token-generator', icon: Shuffle, title: 'Token Generator', desc: 'Generate random tokens & API keys', color: 'bg-teal-600' },
     { id: 'dev-ssl-checker', icon: Globe, title: 'SSL Certificate Checker', desc: 'Check SSL cert details for any domain', color: 'bg-green-700' },
     { id: 'dev-color-converter', icon: Palette, title: 'Color Converter', desc: 'Convert between HEX, RGB, HSL color codes', color: 'bg-fuchsia-500' },
+    { id: 'dev-regex-tester', icon: Search, title: 'Regex Tester', desc: 'Test & debug regular expressions with live matches', color: 'bg-indigo-600' },
+    { id: 'dev-cron-builder', icon: Clock, title: 'Cron Expression Builder', desc: 'Build & explain Unix cron schedules visually', color: 'bg-amber-600' },
+    { id: 'dev-code-checker', icon: CheckCircle2, title: 'Code Syntax Checker', desc: 'Validate JSON, JS, HTML, CSS, YAML & XML syntax', color: 'bg-teal-600' },
 ];
 
 export const RAW_DATA_TOOLS: DashboardTool[] = [

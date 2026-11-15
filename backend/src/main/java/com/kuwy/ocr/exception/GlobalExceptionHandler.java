@@ -1,6 +1,7 @@
 package com.kuwy.ocr.exception;
 
 import com.kuwy.ocr.dto.ErrorResponse;
+import com.kuwy.ocr.security.SecuritySanitizer;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,10 +51,23 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(err);
     }
 
-    @ExceptionHandler({IllegalStateException.class, SecurityException.class})
-    public ResponseEntity<ErrorResponse> handleForbidden(Exception ex, HttpServletRequest request) {
+    @ExceptionHandler(SecurityException.class)
+    public ResponseEntity<ErrorResponse> handleForbidden(SecurityException ex, HttpServletRequest request) {
         ErrorResponse err = new ErrorResponse(HttpStatus.FORBIDDEN.value(), "Forbidden", ex.getMessage(), request.getRequestURI());
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(err);
+    }
+
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ErrorResponse> handleTooManyRequests(TooManyRequestsException ex, HttpServletRequest request) {
+        ErrorResponse err = new ErrorResponse(HttpStatus.TOO_MANY_REQUESTS.value(), "Too Many Requests", ex.getMessage(), request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(err);
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ErrorResponse> handleConflict(IllegalStateException ex, HttpServletRequest request) {
+        String safeMessage = SecuritySanitizer.sanitizeErrorMessage(ex.getMessage(), "Request conflicts with the current resource state.");
+        ErrorResponse err = new ErrorResponse(HttpStatus.CONFLICT.value(), "Conflict", safeMessage, request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(err);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
@@ -99,14 +113,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(StorageException.class)
     public ResponseEntity<ErrorResponse> handleStorage(StorageException ex, HttpServletRequest request) {
         log.error("Storage error: {}", ex.getMessage(), ex);
-        ErrorResponse err = new ErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR.value(), "Storage Error", ex.getMessage(), request.getRequestURI());
+        ErrorResponse err = new ErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR.value(), "Storage Error",
+                "Failed to store or retrieve file on server storage.", request.getRequestURI());
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(err);
     }
 
     @ExceptionHandler(OcrProcessingException.class)
     public ResponseEntity<ErrorResponse> handleOcr(OcrProcessingException ex, HttpServletRequest request) {
         log.error("OCR Processing error: {}", ex.getMessage(), ex);
-        ErrorResponse err = new ErrorResponse(HttpStatus.UNPROCESSABLE_ENTITY.value(), "OCR Error", ex.getMessage(), request.getRequestURI());
+        String safeMessage = SecuritySanitizer.sanitizeErrorMessage(ex.getMessage(), "Document OCR processing failed.");
+        ErrorResponse err = new ErrorResponse(HttpStatus.UNPROCESSABLE_ENTITY.value(), "OCR Error", safeMessage, request.getRequestURI());
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(err);
     }
 
@@ -124,7 +140,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex, HttpServletRequest request) {
         log.error("Unhandled exception: {}", ex.getMessage(), ex);
         ErrorResponse err = new ErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR.value(), "Internal Server Error",
-                ex.getMessage() != null ? ex.getMessage() : "An unexpected error occurred.", request.getRequestURI());
+                "An unexpected error occurred while processing your request.", request.getRequestURI());
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(err);
     }
 }

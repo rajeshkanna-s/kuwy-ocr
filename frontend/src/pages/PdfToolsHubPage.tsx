@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { isAdminUser } from '../services/api';
 import type { PdfToolItem } from '../types';
 
 export const PDF_TOOLS: PdfToolItem[] = [
@@ -321,18 +322,20 @@ export const PdfToolsHubPage: React.FC = () => {
             <div className="d-flex justify-content-lg-end gap-2 flex-wrap">
               <button
                 className="btn btn-primary d-inline-flex align-items-center gap-2 px-3 py-2 fw-semibold shadow-xs"
-                onClick={() => navigate('/')}
+                onClick={() => navigate('/ocr')}
               >
                 <i className="bi bi-file-earmark-person"></i>
                 <span>Document OCR & KYC</span>
               </button>
-              <button
-                className="btn btn-outline-light d-inline-flex align-items-center gap-2 px-3 py-2 fw-semibold"
-                onClick={() => navigate('/documents')}
-              >
-                <i className="bi bi-folder2-open"></i>
-                <span>Repository</span>
-              </button>
+              {isAdminUser() && (
+                <button
+                  className="btn btn-outline-light d-inline-flex align-items-center gap-2 px-3 py-2 fw-semibold"
+                  onClick={() => navigate('/documents')}
+                >
+                  <i className="bi bi-folder2-open"></i>
+                  <span>Repository</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

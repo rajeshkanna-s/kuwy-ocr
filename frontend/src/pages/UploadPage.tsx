@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import type { DragEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api } from '../services/api';
+import { api, isAdminUser } from '../services/api';
 import { DOCUMENT_TYPE_LABELS } from '../types';
 import type { DocumentType } from '../types';
 
@@ -222,14 +222,16 @@ export const UploadPage: React.FC = () => {
             </select>
           </div>
 
-          <button
-            className="btn btn-outline-secondary btn-toolbar-action bg-white shadow-xs py-1 px-2"
-            style={{ fontSize: '0.78rem' }}
-            onClick={() => navigate('/documents')}
-          >
-            <i className="bi bi-folder2-open text-primary"></i>
-            <span>Repository</span>
-          </button>
+          {isAdminUser() && (
+            <button
+              className="btn btn-outline-secondary btn-toolbar-action bg-white shadow-xs py-1 px-2"
+              style={{ fontSize: '0.78rem' }}
+              onClick={() => navigate('/documents')}
+            >
+              <i className="bi bi-folder2-open text-primary"></i>
+              <span>Repository</span>
+            </button>
+          )}
         </div>
       </div>
 

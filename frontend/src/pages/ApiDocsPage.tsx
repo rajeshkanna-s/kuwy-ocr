@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { api, getStoredToken } from '../services/api';
+import React, { useState } from 'react';
+import { API_BASE, api, getStoredToken } from '../services/api';
+import { isValidKuwyInEmail, KUWY_IN_EMAIL_ERROR } from '../utils/security';
 
 export const ApiDocsPage: React.FC = () => {
   // Active Primary Tab: Separating Converter Tools APIs from Document OCR & KYC APIs
@@ -14,9 +15,9 @@ export const ApiDocsPage: React.FC = () => {
   // Selected sub-category for converters
   const [converterCategory, setConverterCategory] = useState<'all' | 'documents' | 'optimization' | 'pages' | 'security' | 'data'>('all');
 
-  // Live Token Generator State
-  const [authEmail, setAuthEmail] = useState('demo@kuwy.com');
-  const [authPassword, setAuthPassword] = useState('Password@123');
+  // Live Token Generator State (never prefill or auto-login with hardcoded credentials)
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
   const [liveToken, setLiveToken] = useState<string>(getStoredToken() || '');
   const [tokenLoading, setTokenLoading] = useState(false);
   const [tokenError, setTokenError] = useState<string | null>(null);
@@ -25,13 +26,6 @@ export const ApiDocsPage: React.FC = () => {
   const [catalogData, setCatalogData] = useState<any>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
-
-  // Auto-fetch demo token if none stored
-  useEffect(() => {
-    if (!liveToken) {
-      handleGenerateLiveToken();
-    }
-  }, []);
 
   // Copy feedback state
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -43,10 +37,18 @@ export const ApiDocsPage: React.FC = () => {
   };
 
   const handleGenerateLiveToken = async () => {
+    if (!authEmail.trim() || !authPassword) {
+      setTokenError('Enter your registered @kuwy.in email and password to generate a Bearer token.');
+      return;
+    }
+    if (!isValidKuwyInEmail(authEmail)) {
+      setTokenError(KUWY_IN_EMAIL_ERROR);
+      return;
+    }
     setTokenLoading(true);
     setTokenError(null);
     try {
-      const res = await api.login({ email: authEmail, password: authPassword });
+      const res = await api.login({ email: authEmail.trim().toLowerCase(), password: authPassword });
       setLiveToken(res.token);
     } catch (err: any) {
       setTokenError(err.response?.data?.message || err.message || 'Authentication failed. Check credentials.');
@@ -56,10 +58,15 @@ export const ApiDocsPage: React.FC = () => {
   };
 
   const fetchLiveCatalog = async () => {
+    if (!activeToken) {
+      setCatalogError('Sign in or generate a Bearer token first.');
+      return;
+    }
     setCatalogLoading(true);
     setCatalogError(null);
     try {
-      const res = await fetch('http://localhost:8085/api/v1/converters', {
+      const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+      const res = await fetch(`${rootUrl}/api/v1/converters`, {
         headers: {
           'Authorization': `Bearer ${activeToken}`,
         },
@@ -991,8 +998,7 @@ Page 2 Text Content...`}
                   </div>
 
                   <div className="d-flex gap-3 text-secondary small flex-wrap" style={{ fontSize: '0.78rem' }}>
-                    <div><strong className="text-dark">Default User:</strong> demo@kuwy.com / Password@123</div>
-                    <div><strong className="text-dark">Default Admin:</strong> admin@kuwy.com / Password@123</div>
+                    <div><strong className="text-dark">Auth Note:</strong> Sign in with your registered Kuwy account email and password to mint a scoped JWT Bearer token.</div>
                   </div>
                 </div>
 
@@ -1048,7 +1054,7 @@ Page 2 Text Content...`}
                   <div className="col-6">
                     <span className="small fw-bold text-muted text-uppercase d-block" style={{ fontSize: '0.68rem' }}>Success (200 OK)</span>
                     <pre className="p-2 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.7rem' }}>
-                      {`{"token":"eyJ0e...","user":{"email":"demo@kuwy.com"}}`}
+                      {`{"token":"eyJ0e...","user":{"email":"demo@kuwy.in"}}`}
                     </pre>
                   </div>
                   <div className="col-6">
@@ -1066,7 +1072,7 @@ Page 2 Text Content...`}
                     style={{ fontSize: '0.7rem' }}
                     onClick={() => handleCopy('loginCurl', `curl -X POST "http://localhost:8085/api/v1/auth/login" \\
   -H "Content-Type: application/json" \\
-  -d '{"email":"demo@kuwy.com","password":"Password@123"}'`)}
+  -d '{"email":"<YOUR_EMAIL>","password":"<YOUR_PASSWORD>"}'`)}
                   >
                     <i className="bi bi-clipboard me-1"></i> Copy
                   </button>
@@ -1074,7 +1080,7 @@ Page 2 Text Content...`}
                 <pre className="p-2 bg-dark text-white rounded font-monospace small mb-0" style={{ fontSize: '0.74rem' }}>
                   {`curl -X POST "http://localhost:8085/api/v1/auth/login" \\
   -H "Content-Type: application/json" \\
-  -d '{"email":"demo@kuwy.com","password":"Password@123"}'`}
+  -d '{"email":"<YOUR_EMAIL>","password":"<YOUR_PASSWORD>"}'`}
                 </pre>
               </div>
             </div>
@@ -1091,7 +1097,7 @@ Page 2 Text Content...`}
                   <div className="col-6">
                     <span className="small fw-bold text-muted text-uppercase d-block" style={{ fontSize: '0.68rem' }}>Success (200 OK)</span>
                     <pre className="p-2 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.7rem' }}>
-                      {`{"id":1,"name":"Kuwy User","email":"demo@kuwy.com"}`}
+                      {`{"id":1,"name":"Kuwy User","email":"demo@kuwy.in"}`}
                     </pre>
                   </div>
                   <div className="col-6">

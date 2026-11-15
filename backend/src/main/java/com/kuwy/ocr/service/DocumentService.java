@@ -381,7 +381,7 @@ public class DocumentService {
     private String authenticatedEmail(HttpServletRequest request) {
         Object email = request.getAttribute("AUTHENTICATED_USER_EMAIL");
         if (email == null || email.toString().isBlank()) {
-            throw new IllegalStateException("Authenticated user is required");
+            throw new SecurityException("Authenticated user is required");
         }
         return email.toString();
     }

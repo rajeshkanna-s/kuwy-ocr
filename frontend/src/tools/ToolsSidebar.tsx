@@ -43,24 +43,6 @@ export const MENU_SECTIONS: MenuSection[] = [
         items: [],
     },
     {
-        id: 'convertors', label: 'Convertors', icon: Wrench,
-        items: [
-            { id: 'image-to-pdf', label: 'Image to PDF', icon: Image },
-            { id: 'compress-pdf', label: 'Compress PDF', icon: FileDown },
-            { id: 'edit-pdf', label: 'Edit PDF', icon: FileSignature },
-            { id: 'compress-image', label: 'Compress Image', icon: Minimize2 },
-            { id: 'merge-pdf', label: 'Merge PDF', icon: Merge },
-            { id: 'pdf-to-image', label: 'PDF to Image', icon: FileImage },
-            { id: 'word-to-pdf', label: 'Word to PDF', icon: FileText },
-            { id: 'image-to-text', label: 'Image to Text', icon: ScanText },
-            { id: 'split-pdf', label: 'Split PDF', icon: Scissors },
-            { id: 'organize-pdf', label: 'Organize PDF', icon: ArrowUpDown },
-            { id: 'html-to-pdf', label: 'HTML to PDF', icon: Code2 },
-            { id: 'crop-pdf', label: 'Crop PDF', icon: Crop },
-            { id: 'delete-pdf-pages', label: 'Delete PDF Pages', icon: Trash2 },
-        ],
-    },
-    {
         id: 'business-tax', label: 'Business & Tax', icon: Building2,
         items: [
             { id: 'profit-loss-calculator', label: 'Profit & Loss', icon: TrendingUp },
@@ -155,32 +137,32 @@ export const MENU_SECTIONS: MenuSection[] = [
 
 /* ── Per-section icon colors (bg + text) ── */
 const SECTION_COLORS: Record<string, { bg: string; text: string }> = {
-    'home':                   { bg: 'bg-indigo-50',  text: 'text-indigo-600' },
-    'learn-ai':               { bg: 'bg-violet-50',  text: 'text-violet-600' },
-    'get-img-video':          { bg: 'bg-pink-50',    text: 'text-pink-600' },
-    'products':               { bg: 'bg-emerald-50', text: 'text-emerald-600' },
-    'convertors':             { bg: 'bg-blue-50',    text: 'text-blue-600' },
-    'business-tax':           { bg: 'bg-amber-50',   text: 'text-amber-600' },
-    'loans-emi':              { bg: 'bg-cyan-50',    text: 'text-cyan-600' },
-    'investments':            { bg: 'bg-indigo-50',  text: 'text-indigo-600' },
-    'utilities':              { bg: 'bg-slate-100',  text: 'text-slate-600' },
-    'govt-scheme-finder':     { bg: 'bg-emerald-50', text: 'text-emerald-600' },
-    'hr-compliance':          { bg: 'bg-violet-50',  text: 'text-violet-500' },
-    'dev-toolkit':            { bg: 'bg-cyan-50',    text: 'text-cyan-600' },
-    'invitation-creator':     { bg: 'bg-pink-50',    text: 'text-pink-500' },
-    'event-page-creator':     { bg: 'bg-purple-50',  text: 'text-purple-500' },
-    'logo-creator':           { bg: 'bg-fuchsia-50', text: 'text-fuchsia-500' },
-    'create-invoice':         { bg: 'bg-emerald-50', text: 'text-emerald-600' },
-    'life-decision-simulator':{ bg: 'bg-rose-50',    text: 'text-rose-500' },
-    'financial-profiler':     { bg: 'bg-teal-50',    text: 'text-teal-500' },
-    'compliance-engine':      { bg: 'bg-red-50',     text: 'text-red-500' },
-    'biziq':                  { bg: 'bg-green-50',   text: 'text-green-600' },
-    'receivables-payables':   { bg: 'bg-sky-50',     text: 'text-sky-500' },
-    'sales-revenue':          { bg: 'bg-emerald-50', text: 'text-emerald-500' },
-    'seo-analyser':           { bg: 'bg-lime-50',    text: 'text-lime-600' },
-    'raw-data':               { bg: 'bg-slate-100',  text: 'text-slate-500' },
-    'trading-tools-suite':    { bg: 'bg-violet-50',  text: 'text-violet-600' },
-    'ceo-dashboard':          { bg: 'bg-indigo-50',  text: 'text-indigo-600' },
+    'home': { bg: 'bg-indigo-50', text: 'text-indigo-600' },
+    'learn-ai': { bg: 'bg-violet-50', text: 'text-violet-600' },
+    'get-img-video': { bg: 'bg-pink-50', text: 'text-pink-600' },
+    'products': { bg: 'bg-emerald-50', text: 'text-emerald-600' },
+    'convertors': { bg: 'bg-blue-50', text: 'text-blue-600' },
+    'business-tax': { bg: 'bg-amber-50', text: 'text-amber-600' },
+    'loans-emi': { bg: 'bg-cyan-50', text: 'text-cyan-600' },
+    'investments': { bg: 'bg-indigo-50', text: 'text-indigo-600' },
+    'utilities': { bg: 'bg-slate-100', text: 'text-slate-600' },
+    'govt-scheme-finder': { bg: 'bg-emerald-50', text: 'text-emerald-600' },
+    'hr-compliance': { bg: 'bg-violet-50', text: 'text-violet-500' },
+    'dev-toolkit': { bg: 'bg-cyan-50', text: 'text-cyan-600' },
+    'invitation-creator': { bg: 'bg-pink-50', text: 'text-pink-500' },
+    'event-page-creator': { bg: 'bg-purple-50', text: 'text-purple-500' },
+    'logo-creator': { bg: 'bg-fuchsia-50', text: 'text-fuchsia-500' },
+    'create-invoice': { bg: 'bg-emerald-50', text: 'text-emerald-600' },
+    'life-decision-simulator': { bg: 'bg-rose-50', text: 'text-rose-500' },
+    'financial-profiler': { bg: 'bg-teal-50', text: 'text-teal-500' },
+    'compliance-engine': { bg: 'bg-red-50', text: 'text-red-500' },
+    'biziq': { bg: 'bg-green-50', text: 'text-green-600' },
+    'receivables-payables': { bg: 'bg-sky-50', text: 'text-sky-500' },
+    'sales-revenue': { bg: 'bg-emerald-50', text: 'text-emerald-500' },
+    'seo-analyser': { bg: 'bg-lime-50', text: 'text-lime-600' },
+    'raw-data': { bg: 'bg-slate-100', text: 'text-slate-500' },
+    'trading-tools-suite': { bg: 'bg-violet-50', text: 'text-violet-600' },
+    'ceo-dashboard': { bg: 'bg-indigo-50', text: 'text-indigo-600' },
 };
 
 
@@ -236,6 +218,10 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
     // ── Auto-expand & scroll to the active tool's parent section ──
     useEffect(() => {
         if (!activeTool && !activeSection) return;
+        if (activeSection === 'home') {
+            setExpandedSections(new Set());
+            return;
+        }
 
         // Find the section that contains the active tool
         const parentSection = MENU_SECTIONS.find(section => {
@@ -362,6 +348,12 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
             onClose();
             return;
         }
+        if (section.id === 'home') {
+            setExpandedSections(new Set());
+            onSelectSection('home');
+            onClose();
+            return;
+        }
         if (collapsed) {
             setCollapsed(false);
             setExpandedSections(new Set([section.id]));
@@ -454,6 +446,12 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                                             onClose();
                                             return;
                                         }
+                                        if (item.id === 'home' || item.sectionId === 'home') {
+                                            onSelectSection('home');
+                                            setSearchQuery('');
+                                            onClose();
+                                            return;
+                                        }
                                         onSelectSection(item.sectionId);
                                         onSelectTool(item.id);
                                         setSearchQuery('');
@@ -495,11 +493,10 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                                     <button
                                         key={`fav-${tool.id}`}
                                         onClick={() => { onSelectSection(tool.sectionId); onSelectTool(tool.id); onClose(); }}
-                                        className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs transition-all rounded-md mb-0.5 ${
-                                            isActive
-                                                ? 'bg-amber-50 text-amber-700 font-semibold border-l-2 border-amber-400'
-                                                : 'text-slate-600 hover:bg-amber-50/50 border-l-2 border-transparent'
-                                        }`}
+                                        className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs transition-all rounded-md mb-0.5 ${isActive
+                                            ? 'bg-amber-50 text-amber-700 font-semibold border-l-2 border-amber-400'
+                                            : 'text-slate-600 hover:bg-amber-50/50 border-l-2 border-transparent'
+                                            }`}
                                     >
                                         <ToolIcon size={13} className={isActive ? 'text-amber-600' : 'text-slate-400'} />
                                         <span className="truncate">{tool.label}</span>
@@ -511,7 +508,9 @@ export const ToolsSidebar: React.FC<ToolsSidebarProps> = ({
                     )}
                     {filteredSections.map(section => {
                         const isExpanded = !collapsed && expandedSections.has(section.id);
-                        const isActiveSection = activeSection === section.id;
+                        const isActiveSection = section.id === 'home'
+                            ? (activeSection === 'home' && !activeTool)
+                            : (activeSection === section.id);
                         const SectionIcon = section.icon;
 
                         return (

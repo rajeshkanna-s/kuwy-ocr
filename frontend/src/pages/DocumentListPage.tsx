@@ -5,6 +5,7 @@ import type { DocumentItem } from '../types';
 import { DOCUMENT_TYPE_LABELS } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
 import { formatDuration } from '../utils/duration';
+import { formatCsvCell } from '../utils/security';
 
 type SortField =
   | 'id'
@@ -381,26 +382,26 @@ export const DocumentListPage: React.FC = () => {
       'Updated At',
     ];
     const rows = filteredDocs.map((d) => [
-      d.id,
-      `"${(d.originalFileName || '').replace(/"/g, '""')}"`,
-      getFileExtension(d.originalFileName),
-      d.fileType,
-      d.documentType,
-      d.fileSize,
-      formatFileSize(d.fileSize),
-      d.language,
-      d.status,
-      d.processingTimeMs ? `"${formatDuration(d.processingTimeMs).fullLabel}"` : '""',
-      d.processingTimeMs || 0,
-      d.extractionCount,
-      d.apiAccessCount,
-      d.frontendAccessCount,
-      (d.apiAccessCount || 0) + (d.frontendAccessCount || 0),
-      d.createdAt,
-      d.updatedAt,
+      formatCsvCell(d.id),
+      formatCsvCell(d.originalFileName || ''),
+      formatCsvCell(getFileExtension(d.originalFileName)),
+      formatCsvCell(d.fileType),
+      formatCsvCell(d.documentType),
+      formatCsvCell(d.fileSize),
+      formatCsvCell(formatFileSize(d.fileSize)),
+      formatCsvCell(d.language),
+      formatCsvCell(d.status),
+      formatCsvCell(d.processingTimeMs ? formatDuration(d.processingTimeMs).fullLabel : ''),
+      formatCsvCell(d.processingTimeMs || 0),
+      formatCsvCell(d.extractionCount),
+      formatCsvCell(d.apiAccessCount),
+      formatCsvCell(d.frontendAccessCount),
+      formatCsvCell((d.apiAccessCount || 0) + (d.frontendAccessCount || 0)),
+      formatCsvCell(d.createdAt),
+      formatCsvCell(d.updatedAt),
     ]);
 
-    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const csvContent = [headers.map((h) => formatCsvCell(h)).join(','), ...rows.map((r) => r.join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

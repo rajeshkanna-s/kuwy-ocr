@@ -2694,15 +2694,27 @@ pre {
     max-width: 100% !important;
   }
 
-  /* PDF Workspace Floating Button on Mobile */
+  /* PDF Workspace Floating Button & Stacked Sidebar on Mobile/Tablet */
   .kuwy-fab-add {
     top: 12px !important;
     right: 12px !important;
+    z-index: 10;
   }
 
   .kuwy-fab-btn {
-    width: 40px !important;
-    height: 40px !important;
+    width: 42px !important;
+    height: 42px !important;
+  }
+
+  /* Ensure PDF workspace canvas has top clearance for floating Change/Add file button on mobile */
+  .row.g-0 > .col-lg-9.position-relative {
+    padding-top: 3.5rem !important;
+    min-height: 280px;
+  }
+
+  .row.g-0 > .col-lg-3[style*="border-left"] {
+    border-left: none !important;
+    border-top: 1px solid #e5e7eb !important;
   }
 
   /* Upload queue scrollable on mobile */
@@ -2712,9 +2724,40 @@ pre {
     max-height: 320px;
   }
 
+  /* Safe pre/code blocks and facet bars on mobile */
+  pre {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .facet-group {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
   /* Container gutters */
   .container-fluid {
     padding-left: 12px !important;
     padding-right: 12px !important;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .workspace-dropzone-box {
+    padding: 1.75rem 1rem !important;
+  }
+
+  .workspace-primary-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 0.85rem 1.25rem !important;
+    font-size: 0.95rem !important;
+  }
+
+  .kuwy-doc-card {
+    width: 155px !important;
+    min-height: 195px !important;
+    padding: 12px !important;
   }
 }

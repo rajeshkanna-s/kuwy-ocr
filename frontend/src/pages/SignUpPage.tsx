@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../services/api';
+import { isValidKuwyInEmail, KUWY_IN_EMAIL_ERROR } from '../utils/security';
 
 export const SignUpPage: React.FC = () => {
   const navigate = useNavigate();
@@ -23,6 +24,10 @@ export const SignUpPage: React.FC = () => {
     }
     if (!email.trim()) {
       setErrorMsg('Email address is required.');
+      return;
+    }
+    if (!isValidKuwyInEmail(email)) {
+      setErrorMsg(KUWY_IN_EMAIL_ERROR);
       return;
     }
     if (password.length < 6) {
@@ -107,7 +112,7 @@ export const SignUpPage: React.FC = () => {
 
                 <div className="mb-3">
                   <label className="form-label small fw-bold text-dark mb-1">
-                    Email Address <span className="text-danger">*</span>
+                    Kuwy Email ID (@kuwy.in) <span className="text-danger">*</span>
                   </label>
                   <div className="input-group">
                     <span className="input-group-text bg-light border-end-0 text-muted">
@@ -116,11 +121,14 @@ export const SignUpPage: React.FC = () => {
                     <input
                       type="email"
                       className="form-control bg-light border-start-0"
-                      placeholder="alex@example.com"
+                      placeholder="name@kuwy.in"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
                     />
+                  </div>
+                  <div className="form-text small" style={{ fontSize: '0.72rem' }}>
+                    Only official <strong>@kuwy.in</strong> email addresses are allowed.
                   </div>
                 </div>
 

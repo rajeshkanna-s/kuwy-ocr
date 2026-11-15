@@ -4,6 +4,7 @@ import { api } from '../services/api';
 import type { AuditLog, DocumentItem } from '../types';
 import { DOCUMENT_TYPE_LABELS } from '../types';
 import { formatDuration } from '../utils/duration';
+import { formatCsvCell } from '../utils/security';
 
 type AuditSortField =
   | 'id'
@@ -41,7 +42,7 @@ export const AuditPage: React.FC = () => {
     setLoading(true);
     try {
       const [fetchedLogs, fetchedDocs] = await Promise.all([
-        api.getAuditLogs(5000),
+        api.getAuditLogs(1000),
         api.listDocuments(),
       ]);
       setLogs(fetchedLogs);
@@ -222,21 +223,21 @@ export const AuditPage: React.FC = () => {
     const rows = filteredLogs.map((l) => {
       const doc = l.documentId ? docMap[l.documentId] : undefined;
       return [
-        l.id,
-        l.createdAt,
-        l.documentId || '',
-        `"${(doc?.originalFileName || '').replace(/"/g, '""')}"`,
-        doc?.documentType || '',
-        l.action,
-        l.source,
-        l.status,
-        `"${(l.details || '').replace(/"/g, '""')}"`,
-        l.ipAddress || '',
-        `"${(l.userAgent || '').replace(/"/g, '""')}"`,
+        formatCsvCell(l.id),
+        formatCsvCell(l.createdAt),
+        formatCsvCell(l.documentId || ''),
+        formatCsvCell(doc?.originalFileName || ''),
+        formatCsvCell(doc?.documentType || ''),
+        formatCsvCell(l.action),
+        formatCsvCell(l.source),
+        formatCsvCell(l.status),
+        formatCsvCell(l.details || ''),
+        formatCsvCell(l.ipAddress || ''),
+        formatCsvCell(l.userAgent || ''),
       ];
     });
 
-    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const csv = [headers.map((h) => formatCsvCell(h)).join(','), ...rows.map((r) => r.join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

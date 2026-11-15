@@ -13,7 +13,7 @@ import type {
   PdfJobResponse
 } from '../types';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8085/api';
+export const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8085/api';
 export const SWAGGER_URL =
   import.meta.env.VITE_SWAGGER_URL ||
   (API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE) + '/swagger-ui.html';
@@ -50,6 +50,11 @@ export const getStoredUser = (): UserProfile | null => {
     }
   }
   return null;
+};
+
+export const isAdminUser = (user?: UserProfile | null): boolean => {
+  const u = user !== undefined ? user : getStoredUser();
+  return u?.role === 'ROLE_ADMIN';
 };
 
 export const apiClient = axios.create({
@@ -125,14 +130,20 @@ export const api = {
     return response.data;
   },
 
-  async getDefaultCredentials(): Promise<any> {
-    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
-    const response = await axios.get(`${rootUrl}/api/v1/auth/default-credentials`);
-    return response.data;
-  },
-
-  logout(): void {
-    clearStoredToken();
+  async logout(): Promise<void> {
+    const token = getStoredToken();
+    try {
+      if (token) {
+        const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+        await axios.post(`${rootUrl}/api/v1/auth/logout`, null, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+      }
+    } catch {
+      // Clear local session cleanly even if server session already expired
+    } finally {
+      clearStoredToken();
+    }
   },
 
   // ============================================================================

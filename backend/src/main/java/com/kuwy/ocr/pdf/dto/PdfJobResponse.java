@@ -19,6 +19,8 @@ public class PdfJobResponse {
     private String status;
     private int progress;
     private int inputFileCount;
+    private long inputFileSize;
+    private String inputFileFormattedSize;
     private String outputFileName;
     private long outputFileSize;
     private String outputFileFormattedSize;

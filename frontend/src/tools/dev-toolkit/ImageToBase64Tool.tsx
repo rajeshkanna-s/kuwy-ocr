@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { LineNumberedTextarea } from './LineNumberedTextarea';
+import { escapeHtmlAttr } from '../../utils/security';
 
 type OutputTab = 'base64' | 'datauri' | 'html' | 'css';
 type ToolMode = 'encode' | 'decode';
@@ -29,11 +30,11 @@ export const ImageToBase64Tool: React.FC = () => {
 
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml'];
+    const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 
     const processFile = (file: File) => {
         if (!ACCEPTED_TYPES.includes(file.type)) {
-            setError('Unsupported file type. Please upload PNG, JPG, GIF, WebP, or SVG.');
+            setError('Unsupported file type. Please upload raster PNG, JPG, GIF, or WebP images.');
             return;
         }
 
@@ -81,7 +82,8 @@ export const ImageToBase64Tool: React.FC = () => {
     }, []);
 
     const getHtmlTag = (): string => {
-        return `<img src="${dataUri}" alt="${imageInfo?.fileName || 'image'}" />`;
+        const safeAlt = escapeHtmlAttr(imageInfo?.fileName || 'image');
+        return `<img src="${escapeHtmlAttr(dataUri)}" alt="${safeAlt}" />`;
     };
 
     const getCssValue = (): string => {
@@ -138,9 +140,13 @@ export const ImageToBase64Tool: React.FC = () => {
 
         const trimmed = val.trim();
 
-        // If it's a data URI
-        if (trimmed.startsWith('data:image/')) {
-            setDecodedPreview(trimmed);
+        // If it's a data URI, allow only raster image MIME types (block svg+xml XSS)
+        if (/^data:image\//i.test(trimmed)) {
+            if (/^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=_-]+$/i.test(trimmed)) {
+                setDecodedPreview(trimmed);
+            } else {
+                setDecodeError('Unsupported or unsafe image data URI. Only PNG, JPEG, GIF, and WebP base64 URIs are allowed.');
+            }
             return;
         }
 

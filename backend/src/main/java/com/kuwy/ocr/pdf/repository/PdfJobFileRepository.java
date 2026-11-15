@@ -61,5 +61,15 @@ public class PdfJobFileRepository {
         String sql = "SELECT * FROM pdf_job_files WHERE job_id = ? ORDER BY sort_order ASC, id ASC";
         return jdbcTemplate.query(sql, rowMapper, jobId);
     }
+
+    public long sumInputSizeByJobId(Long jobId) {
+        if (jobId == null) return 0L;
+        Long total = jdbcTemplate.queryForObject(
+                "SELECT COALESCE(SUM(file_size), 0) FROM pdf_job_files WHERE job_id = ? AND file_role = 'INPUT'",
+                Long.class,
+                jobId
+        );
+        return total != null ? total : 0L;
+    }
 }
 

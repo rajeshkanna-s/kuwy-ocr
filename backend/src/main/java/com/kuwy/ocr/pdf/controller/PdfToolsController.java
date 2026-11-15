@@ -4,6 +4,7 @@ import com.kuwy.ocr.pdf.dto.PdfJobResponse;
 import com.kuwy.ocr.pdf.dto.PdfToolParams;
 import com.kuwy.ocr.pdf.model.PdfToolType;
 import com.kuwy.ocr.pdf.service.PdfJobService;
+import com.kuwy.ocr.security.SecuritySanitizer;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -34,8 +35,7 @@ public class PdfToolsController {
     }
 
     private String resolveSource(HttpServletRequest request) {
-        String h = request.getHeader("X-Client-Source");
-        return (h != null && !h.isBlank()) ? h.toUpperCase() : "API";
+        return SecuritySanitizer.sanitizeClientSource(request.getHeader("X-Client-Source"), "API");
     }
 
     /* -------------------------------------------------------------
@@ -104,8 +104,14 @@ public class PdfToolsController {
     @Operation(summary = "Compress PDF document to reduce file size")
     public ResponseEntity<PdfJobResponse> compressPdf(
             @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "level", defaultValue = "MEDIUM") String level,
+            @RequestParam(value = "compressionPercent", required = false) Integer compressionPercent,
             HttpServletRequest request) {
-        PdfJobResponse res = jobService.submitJob(PdfToolType.COMPRESS, List.of(file), null, resolveSource(request), authenticatedEmail(request));
+        PdfToolParams params = PdfToolParams.builder()
+                .compressionLevel(level)
+                .compressionPercent(compressionPercent)
+                .build();
+        PdfJobResponse res = jobService.submitJob(PdfToolType.COMPRESS, List.of(file), params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
@@ -114,8 +120,9 @@ public class PdfToolsController {
     public ResponseEntity<PdfJobResponse> ocrPdf(
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "language", defaultValue = "eng") String language,
+            @RequestParam(value = "dpi", defaultValue = "200") int dpi,
             HttpServletRequest request) {
-        PdfToolParams params = PdfToolParams.builder().ocrLanguage(language).build();
+        PdfToolParams params = PdfToolParams.builder().ocrLanguage(language).dpi(dpi).build();
         PdfJobResponse res = jobService.submitJob(PdfToolType.OCR, List.of(file), params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
@@ -200,10 +207,12 @@ public class PdfToolsController {
             @RequestParam("file") MultipartFile file,
             @RequestParam("password") String password,
             @RequestParam(value = "ownerPassword", required = false) String ownerPassword,
+            @RequestParam(value = "encryptionBits", defaultValue = "128") int encryptionBits,
             HttpServletRequest request) {
         PdfToolParams params = PdfToolParams.builder()
                 .password(password)
                 .ownerPassword(ownerPassword)
+                .encryptionBits(encryptionBits)
                 .build();
         PdfJobResponse res = jobService.submitJob(PdfToolType.PROTECT, List.of(file), params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
@@ -367,9 +376,10 @@ public class PdfToolsController {
             mediaType = MediaType.APPLICATION_PDF;
         }
 
+        String safeName = SecuritySanitizer.sanitizeFilenameForHeader(file.getName(), "output.pdf");
         return ResponseEntity.ok()
                 .contentType(mediaType)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + file.getName() + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeName + "\"")
                 .body(new FileSystemResource(file));
     }
 
@@ -378,13 +388,16 @@ public class PdfToolsController {
     public ResponseEntity<List<PdfJobResponse>> getHistory(
             @RequestParam(value = "limit", defaultValue = "20") int limit,
             HttpServletRequest request) {
-        return ResponseEntity.ok(jobService.listRecentJobs(limit, authenticatedEmail(request), isAdmin(request)));
+        return ResponseEntity.ok(jobService.listRecentJobs(
+                SecuritySanitizer.clampLimit(limit, 1, 200),
+                authenticatedEmail(request),
+                isAdmin(request)));
     }
 
     private String authenticatedEmail(HttpServletRequest request) {
         Object email = request.getAttribute("AUTHENTICATED_USER_EMAIL");
         if (email == null || email.toString().isBlank()) {
-            throw new IllegalStateException("Authenticated user is required");
+            throw new SecurityException("Authenticated user is required");
         }
         return email.toString();
     }

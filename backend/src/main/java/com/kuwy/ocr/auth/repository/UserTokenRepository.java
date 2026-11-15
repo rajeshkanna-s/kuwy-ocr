@@ -33,5 +33,17 @@ public class UserTokenRepository {
         String sql = "UPDATE user_tokens SET revoked = TRUE WHERE token = ?";
         jdbcTemplate.update(sql, token);
     }
+
+    public boolean isTokenRevoked(String token) {
+        if (token == null || token.isBlank()) {
+            return true;
+        }
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM user_tokens WHERE token = ? AND revoked = TRUE",
+                Integer.class,
+                token
+        );
+        return count != null && count > 0;
+    }
 }
 

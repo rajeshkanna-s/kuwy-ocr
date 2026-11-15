@@ -22,21 +22,24 @@ import java.util.UUID;
 public class DocumentStorageService {
 
     private static final Logger log = LoggerFactory.getLogger(DocumentStorageService.class);
-    private static final Set<String> ALLOWED_MIME_TYPES = Set.of(
+    private static final Set<String> ALLOWED_IMAGE_MIMES = Set.of(
             "image/jpeg",
             "image/png",
             "image/webp",
             "image/tiff",
             "image/bmp",
-            "image/gif",
-            "application/pdf",
-            "application/msword",
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "application/x-tika-msoffice",
-            "application/x-tika-ooxml",
+            "image/gif"
+    );
+    private static final Set<String> ALLOWED_TEXT_MIMES = Set.of(
             "text/plain",
             "text/csv",
             "text/tab-separated-values"
+    );
+    private static final Set<String> ALLOWED_WORD_MIMES = Set.of(
+            "application/msword",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/x-tika-msoffice",
+            "application/x-tika-ooxml"
     );
 
     private final Path rootStorageLocation;
@@ -79,9 +82,16 @@ public class DocumentStorageService {
             originalFilename = "unnamed_document";
         }
 
-        // Path traversal sanitization
-        String cleanName = Paths.get(originalFilename).getFileName().toString();
+        // Path traversal sanitization across Windows and Unix separators
+        String normalizedName = originalFilename.replace('\\', '/');
+        String cleanName = Paths.get(normalizedName).getFileName().toString();
         cleanName = cleanName.replaceAll("[^a-zA-Z0-9._-]", "_");
+        if (cleanName.equals(".") || cleanName.equals("..") || cleanName.isBlank()) {
+            throw new InvalidFileException("Invalid filename provided.");
+        }
+        if (cleanName.length() > 160) {
+            cleanName = cleanName.substring(cleanName.length() - 160);
+        }
 
         String ext = getFileExtension(cleanName);
         if (!ocrProperties.getAllowedExtensions().contains(ext)) {
@@ -99,16 +109,17 @@ public class DocumentStorageService {
         try (InputStream inputStream = file.getInputStream()) {
             Files.copy(inputStream, destinationFile, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
-            throw new StorageException("Failed to store uploaded file " + cleanName, e);
+            throw new StorageException("Failed to store uploaded file.", e);
         }
 
-        // True binary MIME / magic byte inspection using Apache Tika
+        // Strict Tika binary MIME inspection — block SVG/HTML/active script uploads completely
         String detectedMime = detectMimeType(destinationFile);
-        boolean isValidMime = ALLOWED_MIME_TYPES.contains(detectedMime)
-                || detectedMime.startsWith("image/")
-                || detectedMime.startsWith("text/");
+        boolean isAllowedMime = "application/pdf".equals(detectedMime)
+                || ALLOWED_IMAGE_MIMES.contains(detectedMime)
+                || ALLOWED_TEXT_MIMES.contains(detectedMime)
+                || ALLOWED_WORD_MIMES.contains(detectedMime);
 
-        if (!isValidMime) {
+        if (!isAllowedMime) {
             deleteFile(destinationFile);
             throw new InvalidFileException("File content does not match allowed document types. Detected binary MIME: " + detectedMime);
         }
@@ -118,15 +129,18 @@ public class DocumentStorageService {
             deleteFile(destinationFile);
             throw new InvalidFileException("File has .pdf extension but binary header is not valid PDF (detected: " + detectedMime + ").");
         }
-        if (("doc".equals(ext) || "docx".equals(ext))
-                && !detectedMime.contains("word") && !detectedMime.contains("officedocument") && !detectedMime.contains("msoffice")) {
+        if (("doc".equals(ext) || "docx".equals(ext)) && !ALLOWED_WORD_MIMES.contains(detectedMime)) {
             deleteFile(destinationFile);
             throw new InvalidFileException("File has Word extension but binary header is not valid Word document (detected: " + detectedMime + ").");
         }
         if (("jpg".equals(ext) || "jpeg".equals(ext) || "png".equals(ext))
-                && !detectedMime.startsWith("image/")) {
+                && !ALLOWED_IMAGE_MIMES.contains(detectedMime)) {
             deleteFile(destinationFile);
-            throw new InvalidFileException("File has image extension but binary header is not valid image (detected: " + detectedMime + ").");
+            throw new InvalidFileException("File has image extension but binary header is not valid raster image (detected: " + detectedMime + ").");
+        }
+        if ("txt".equals(ext) && !ALLOWED_TEXT_MIMES.contains(detectedMime)) {
+            deleteFile(destinationFile);
+            throw new InvalidFileException("File has .txt extension but binary header is not valid plain text (detected: " + detectedMime + ").");
         }
 
         return destinationFile;

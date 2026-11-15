@@ -160,6 +160,8 @@ export interface PdfJobResponse {
   status: 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
   progress: number;
   inputFileCount: number;
+  inputFileSize?: number;
+  inputFileFormattedSize?: string;
   outputFileName: string | null;
   outputFileSize: number;
   outputFileFormattedSize: string;

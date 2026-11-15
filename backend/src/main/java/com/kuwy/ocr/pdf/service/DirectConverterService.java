@@ -1,5 +1,8 @@
 package com.kuwy.ocr.pdf.service;
 
+import com.kuwy.ocr.exception.InvalidFileException;
+import com.kuwy.ocr.pdf.service.PdfFileValidationHelper.ExpectedKind;
+import org.apache.tika.Tika;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -13,7 +16,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -24,8 +26,9 @@ public class DirectConverterService {
     private static final Logger log = LoggerFactory.getLogger(DirectConverterService.class);
 
     private final PdfProcessingEngine processingEngine;
+    private final Tika tika = new Tika();
 
-    @Value("${app.upload.dir:./uploads}")
+    @Value("${kuwy.ocr.upload-dir:${user.home}/.kuwy-ocr/uploads}")
     private String baseUploadDir;
 
     public record DirectConversionResult(
@@ -47,24 +50,35 @@ public class DirectConverterService {
         return sessionDir;
     }
 
-    private File saveMultipart(MultipartFile mf, Path targetDir, String defaultName) throws IOException {
-        String originalName = (mf.getOriginalFilename() != null && !mf.getOriginalFilename().isBlank())
-                ? mf.getOriginalFilename().replaceAll("[^a-zA-Z0-9._-]", "_")
-                : defaultName;
-        Path targetPath = targetDir.resolve(originalName);
-        Files.copy(mf.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
-        return targetPath.toFile();
+    private File saveValidated(MultipartFile mf, Path targetDir, int index, String defaultExt, ExpectedKind kind) throws IOException {
+        try {
+            return PdfFileValidationHelper.saveAndValidate(mf, targetDir, index, defaultExt, kind, tika).path().toFile();
+        } catch (RuntimeException | IOException ex) {
+            PdfFileValidationHelper.deleteRecursivelyQuietly(targetDir);
+            throw ex;
+        }
     }
 
-    private List<File> saveMultiparts(List<MultipartFile> files, Path targetDir) throws IOException {
+    private List<File> saveValidatedList(List<MultipartFile> files, Path targetDir, String defaultExt, ExpectedKind kind) throws IOException {
+        if (files != null && files.size() > PdfFileValidationHelper.MAX_INPUT_FILES_PER_JOB) {
+            PdfFileValidationHelper.deleteRecursivelyQuietly(targetDir);
+            throw new InvalidFileException("Too many input files uploaded (maximum " + PdfFileValidationHelper.MAX_INPUT_FILES_PER_JOB + ").");
+        }
         List<File> list = new ArrayList<>();
         int count = 0;
-        for (MultipartFile mf : files) {
-            if (mf != null && !mf.isEmpty()) {
-                list.add(saveMultipart(mf, targetDir, "file_" + (count++) + ".tmp"));
+        try {
+            if (files != null) {
+                for (MultipartFile mf : files) {
+                    if (mf != null && !mf.isEmpty()) {
+                        list.add(PdfFileValidationHelper.saveAndValidate(mf, targetDir, count++, defaultExt, kind, tika).path().toFile());
+                    }
+                }
             }
+            return list;
+        } catch (RuntimeException | IOException ex) {
+            PdfFileValidationHelper.deleteRecursivelyQuietly(targetDir);
+            throw ex;
         }
-        return list;
     }
 
     public DirectConversionResult wordToPdf(MultipartFile file) throws IOException {
@@ -77,7 +91,7 @@ public class DirectConverterService {
         }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
-        File input = saveMultipart(file, dir, "input.docx");
+        File input = saveValidated(file, dir, 0, ".docx", ExpectedKind.WORD);
         String baseName = input.getName().replaceFirst("[.][^.]+$", "");
         File output = dir.resolve(baseName + ".pdf").toFile();
 
@@ -91,8 +105,9 @@ public class DirectConverterService {
         }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
-        List<File> inputs = saveMultiparts(files, dir);
+        List<File> inputs = saveValidatedList(files, dir, ".png", ExpectedKind.IMAGE);
         if (inputs.isEmpty()) {
+            PdfFileValidationHelper.deleteRecursivelyQuietly(dir);
             throw new IllegalArgumentException("At least one valid non-empty image file is required.");
         }
         File output = dir.resolve("converted_images.pdf").toFile();
@@ -107,7 +122,7 @@ public class DirectConverterService {
         }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
-        File input = saveMultipart(file, dir, "input.pdf");
+        File input = saveValidated(file, dir, 0, ".pdf", ExpectedKind.PDF);
         String fmt = (format != null && !format.isBlank()) ? format.toLowerCase() : "jpg";
         int resolution = (dpi != null && dpi > 50 && dpi <= 300) ? dpi : 150;
 
@@ -123,11 +138,14 @@ public class DirectConverterService {
         if ((file == null || file.isEmpty()) && (htmlString == null || htmlString.isBlank())) {
             throw new IllegalArgumentException("Either an HTML file or 'html' text parameter must be provided.");
         }
+        if (htmlString != null && htmlString.getBytes(StandardCharsets.UTF_8).length > PdfFileValidationHelper.MAX_HTML_CONTENT_BYTES) {
+            throw new InvalidFileException("HTML content exceeds maximum allowed size of 2MB.");
+        }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
         File input = null;
         if (file != null && !file.isEmpty()) {
-            input = saveMultipart(file, dir, "input.html");
+            input = saveValidated(file, dir, 0, ".html", ExpectedKind.HTML);
         }
         File output = dir.resolve("html_converted.pdf").toFile();
 
@@ -136,15 +154,19 @@ public class DirectConverterService {
     }
 
     public DirectConversionResult compressPdf(MultipartFile file) throws IOException {
+        return compressPdf(file, "MEDIUM", null);
+    }
+
+    public DirectConversionResult compressPdf(MultipartFile file, String level, Integer compressionPercent) throws IOException {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("PDF file is required for compression.");
         }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
-        File input = saveMultipart(file, dir, "input.pdf");
+        File input = saveValidated(file, dir, 0, ".pdf", ExpectedKind.PDF);
         File output = dir.resolve("compressed_" + input.getName()).toFile();
 
-        processingEngine.compress(input, output);
+        processingEngine.compress(input, level, compressionPercent, output);
         return new DirectConversionResult(output, output.getName(), MediaType.APPLICATION_PDF, System.currentTimeMillis() - start, null);
     }
 
@@ -154,8 +176,9 @@ public class DirectConverterService {
         }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
-        List<File> inputs = saveMultiparts(files, dir);
+        List<File> inputs = saveValidatedList(files, dir, ".jpg", ExpectedKind.IMAGE);
         if (inputs.isEmpty()) {
+            PdfFileValidationHelper.deleteRecursivelyQuietly(dir);
             throw new IllegalArgumentException("At least one valid image is required for compression.");
         }
         float q = (quality != null && quality > 0.05f && quality <= 1.0f) ? quality : 0.7f;
@@ -171,8 +194,9 @@ public class DirectConverterService {
     public DirectConversionResult mergePdfs(List<MultipartFile> files) throws IOException {
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
-        List<File> inputs = saveMultiparts(files, dir);
+        List<File> inputs = saveValidatedList(files, dir, ".pdf", ExpectedKind.PDF);
         if (inputs.size() < 2) {
+            PdfFileValidationHelper.deleteRecursivelyQuietly(dir);
             throw new IllegalArgumentException("At least two PDF files are required for merging.");
         }
         File output = dir.resolve("merged_document.pdf").toFile();
@@ -182,9 +206,12 @@ public class DirectConverterService {
     }
 
     public DirectConversionResult splitPdf(MultipartFile file, String pageRanges) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("PDF file is required and cannot be empty.");
+        }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
-        File input = saveMultipart(file, dir, "input.pdf");
+        File input = saveValidated(file, dir, 0, ".pdf", ExpectedKind.PDF);
 
         File output = processingEngine.split(input, pageRanges, dir.toFile());
         MediaType mt = output.getName().toLowerCase().endsWith(".zip")
@@ -195,9 +222,12 @@ public class DirectConverterService {
     }
 
     public DirectConversionResult cropPdf(MultipartFile file, Float top, Float bottom, Float left, Float right) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("PDF file is required and cannot be empty.");
+        }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
-        File input = saveMultipart(file, dir, "input.pdf");
+        File input = saveValidated(file, dir, 0, ".pdf", ExpectedKind.PDF);
         File output = dir.resolve("cropped_" + input.getName()).toFile();
 
         processingEngine.cropPdf(input, top, bottom, left, right, output);
@@ -205,9 +235,12 @@ public class DirectConverterService {
     }
 
     public DirectConversionResult rotatePdf(MultipartFile file, int degrees) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("PDF file is required and cannot be empty.");
+        }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
-        File input = saveMultipart(file, dir, "input.pdf");
+        File input = saveValidated(file, dir, 0, ".pdf", ExpectedKind.PDF);
         File output = dir.resolve("rotated_" + degrees + "_" + input.getName()).toFile();
 
         processingEngine.rotate(input, degrees, output);
@@ -223,7 +256,7 @@ public class DirectConverterService {
         }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
-        File input = saveMultipart(file, dir, "input.pdf");
+        File input = saveValidated(file, dir, 0, ".pdf", ExpectedKind.PDF);
         File output = dir.resolve("deleted_pages_" + input.getName()).toFile();
 
         processingEngine.deletePages(input, pages, output);
@@ -239,7 +272,7 @@ public class DirectConverterService {
         }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
-        File input = saveMultipart(file, dir, "input.pdf");
+        File input = saveValidated(file, dir, 0, ".pdf", ExpectedKind.PDF);
         File output = dir.resolve("extracted_pages_" + input.getName()).toFile();
 
         processingEngine.extractPages(input, pages, output);
@@ -255,7 +288,7 @@ public class DirectConverterService {
         }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
-        File input = saveMultipart(file, dir, "input.pdf");
+        File input = saveValidated(file, dir, 0, ".pdf", ExpectedKind.PDF);
         File output = dir.resolve("organized_" + input.getName()).toFile();
 
         processingEngine.organizePdf(input, pageOrder, rotationDegrees, output);
@@ -271,7 +304,7 @@ public class DirectConverterService {
         }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
-        File input = saveMultipart(file, dir, "input.pdf");
+        File input = saveValidated(file, dir, 0, ".pdf", ExpectedKind.PDF);
         File output = dir.resolve("protected_" + input.getName()).toFile();
 
         processingEngine.protectPdf(input, userPassword, ownerPassword, output);
@@ -287,7 +320,7 @@ public class DirectConverterService {
         }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
-        File input = saveMultipart(file, dir, "input.pdf");
+        File input = saveValidated(file, dir, 0, ".pdf", ExpectedKind.PDF);
         File output = dir.resolve("unlocked_" + input.getName()).toFile();
 
         processingEngine.unlockPdf(input, password, output);
@@ -303,7 +336,7 @@ public class DirectConverterService {
         }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
-        File input = saveMultipart(file, dir, "input.pdf");
+        File input = saveValidated(file, dir, 0, ".pdf", ExpectedKind.PDF);
         File output = dir.resolve("watermarked_" + input.getName()).toFile();
 
         float op = (opacity != null) ? opacity : 0.35f;
@@ -319,7 +352,7 @@ public class DirectConverterService {
         }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
-        File input = saveMultipart(file, dir, "input.pdf");
+        File input = saveValidated(file, dir, 0, ".pdf", ExpectedKind.PDF);
         File output = dir.resolve("numbered_" + input.getName()).toFile();
 
         String pos = (position != null && !position.isBlank()) ? position : "BOTTOM_CENTER";
@@ -338,8 +371,10 @@ public class DirectConverterService {
         }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
-        File input = saveMultipart(file, dir, "input.pdf");
-        File sig = (signatureFile != null && !signatureFile.isEmpty()) ? saveMultipart(signatureFile, dir, "signature.png") : null;
+        File input = saveValidated(file, dir, 0, ".pdf", ExpectedKind.PDF);
+        File sig = (signatureFile != null && !signatureFile.isEmpty())
+                ? saveValidated(signatureFile, dir, 1, ".png", ExpectedKind.IMAGE)
+                : null;
         File output = dir.resolve("edited_" + input.getName()).toFile();
 
         processingEngine.editPdf(input, text, xPos, yPos, fontSize, colorHex, sig, output);
@@ -349,8 +384,9 @@ public class DirectConverterService {
     public DirectConversionResult imageToText(List<MultipartFile> files, String language) throws Exception {
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
-        List<File> inputs = saveMultiparts(files, dir);
+        List<File> inputs = saveValidatedList(files, dir, ".png", ExpectedKind.IMAGE);
         if (inputs.isEmpty()) {
+            PdfFileValidationHelper.deleteRecursivelyQuietly(dir);
             throw new IllegalArgumentException("At least one image is required for OCR.");
         }
         File output = dir.resolve("ocr_text.txt").toFile();
@@ -362,9 +398,12 @@ public class DirectConverterService {
     }
 
     public DirectConversionResult ocrPdf(MultipartFile file, String language) throws Exception {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("PDF file is required and cannot be empty.");
+        }
         long start = System.currentTimeMillis();
         Path dir = createSessionDir();
-        File input = saveMultipart(file, dir, "input.pdf");
+        File input = saveValidated(file, dir, 0, ".pdf", ExpectedKind.PDF);
         File output = dir.resolve("ocr_extracted_text.txt").toFile();
         String lang = (language != null && !language.isBlank()) ? language : "eng";
 

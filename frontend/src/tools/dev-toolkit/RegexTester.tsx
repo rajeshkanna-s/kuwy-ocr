@@ -89,36 +89,44 @@ export const RegexTester: React.FC = () => {
         return f;
     }, [flagG, flagI, flagM, flagS, flagU]);
 
-    const { matches, error, highlightedHtml, replaced, execTime } = useMemo(() => {
-        if (!pattern || !testString) return { matches: [], error: '', highlightedHtml: '', replaced: '', execTime: 0 };
+    const { matches, error, highlightedSegments, replaced, execTime } = useMemo(() => {
+        if (!pattern || !testString) return { matches: [], error: '', highlightedSegments: [] as { text: string; colorIdx: number | null }[], replaced: '', execTime: 0 };
         try {
             const start = performance.now();
             const regex = new RegExp(pattern, flags);
             const allMatches: { match: string; index: number; groups: Record<string, string> }[] = [];
+            const MAX_MATCHES = 2000;
 
             if (flagG) {
                 let m; regex.lastIndex = 0;
-                while ((m = regex.exec(testString)) !== null) {
+                while ((m = regex.exec(testString)) !== null && allMatches.length < MAX_MATCHES) {
                     allMatches.push({ match: m[0], index: m.index, groups: m.groups || {} });
-                    if (!m[0]) { regex.lastIndex++; }
+                    if (!m[0]) {
+                        if (regex.lastIndex >= testString.length) break;
+                        regex.lastIndex++;
+                    }
                 }
             } else {
                 const m = regex.exec(testString);
                 if (m) allMatches.push({ match: m[0], index: m.index, groups: m.groups || {} });
             }
 
-            // Highlight
-            let html = '';
+            // Build safe React JSX highlight segments (no dangerouslySetInnerHTML)
+            const segments: { text: string; colorIdx: number | null }[] = [];
             let lastIdx = 0;
-            const colors = ['bg-yellow-200', 'bg-cyan-200', 'bg-pink-200', 'bg-lime-200', 'bg-orange-200'];
-            const escaped = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
             for (let i = 0; i < allMatches.length; i++) {
                 const m = allMatches[i];
-                html += escaped(testString.slice(lastIdx, m.index));
-                html += `<mark class="${colors[i % colors.length]} rounded px-0.5">${escaped(m.match)}</mark>`;
+                if (m.index > lastIdx) {
+                    segments.push({ text: testString.slice(lastIdx, m.index), colorIdx: null });
+                }
+                if (m.match.length > 0) {
+                    segments.push({ text: m.match, colorIdx: i });
+                }
                 lastIdx = m.index + m.match.length;
             }
-            html += escaped(testString.slice(lastIdx));
+            if (lastIdx < testString.length) {
+                segments.push({ text: testString.slice(lastIdx), colorIdx: null });
+            }
 
             // Replace
             let rep = '';
@@ -127,9 +135,9 @@ export const RegexTester: React.FC = () => {
             }
 
             const execTime = performance.now() - start;
-            return { matches: allMatches, error: '', highlightedHtml: html, replaced: rep, execTime };
+            return { matches: allMatches, error: '', highlightedSegments: segments, replaced: rep, execTime };
         } catch (e: unknown) {
-            return { matches: [], error: e instanceof Error ? e.message : 'Invalid regex', highlightedHtml: '', replaced: '', execTime: 0 };
+            return { matches: [], error: e instanceof Error ? e.message : 'Invalid regex', highlightedSegments: [], replaced: '', execTime: 0 };
         }
     }, [pattern, testString, flags, mode, replaceWith, flagG]);
 
@@ -289,11 +297,22 @@ export const RegexTester: React.FC = () => {
                     </div>
 
                     {/* Highlighted Output */}
-                    {mode === 'match' && highlightedHtml && (
+                    {mode === 'match' && highlightedSegments.length > 0 && (
                         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
                             <label className="text-xs font-bold text-slate-700 block mb-2">Highlighted Matches</label>
-                            <pre className="text-sm font-mono text-slate-700 whitespace-pre-wrap break-words max-h-48 overflow-y-auto leading-relaxed"
-                                dangerouslySetInnerHTML={{ __html: highlightedHtml }} />
+                            <pre className="text-sm font-mono text-slate-700 whitespace-pre-wrap break-words max-h-48 overflow-y-auto leading-relaxed">
+                                {highlightedSegments.map((seg, idx) => {
+                                    if (seg.colorIdx === null) {
+                                        return <React.Fragment key={idx}>{seg.text}</React.Fragment>;
+                                    }
+                                    const colors = ['bg-yellow-200', 'bg-cyan-200', 'bg-pink-200', 'bg-lime-200', 'bg-orange-200'];
+                                    return (
+                                        <mark key={idx} className={`${colors[seg.colorIdx % colors.length]} rounded px-0.5`}>
+                                            {seg.text}
+                                        </mark>
+                                    );
+                                })}
+                            </pre>
                         </div>
                     )}
 

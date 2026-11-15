@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.kuwy.ocr.pdf.service.DirectConverterService;
 import com.kuwy.ocr.pdf.service.DirectConverterService.DirectConversionResult;
+import com.kuwy.ocr.security.SecuritySanitizer;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -33,6 +34,8 @@ public class MobileConverterController {
 
     private static final Logger log = LoggerFactory.getLogger(MobileConverterController.class);
 
+    private static final Set<String> ALLOWED_HASH_ALGORITHMS = Set.of("MD5", "SHA-1", "SHA-256", "SHA-384", "SHA-512");
+
     private final DirectConverterService directConverter;
     private final ObjectMapper objectMapper;
 
@@ -42,9 +45,10 @@ public class MobileConverterController {
     }
 
     private ResponseEntity<Resource> toFileResponse(DirectConversionResult res) {
+        String safeName = SecuritySanitizer.sanitizeFilenameForHeader(res.fileName(), "converted.bin");
         return ResponseEntity.ok()
                 .contentType(res.mediaType())
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + res.fileName() + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeName + "\"")
                 .header("X-Conversion-Time-Ms", String.valueOf(res.durationMs()))
                 .body(new FileSystemResource(res.file()));
     }
@@ -100,8 +104,10 @@ public class MobileConverterController {
     @PostMapping(value = "/convert/direct/compress-pdf", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Compress PDF to reduce file size directly")
     public ResponseEntity<Resource> compressPdf(
-            @RequestParam("file") MultipartFile file) throws IOException {
-        return toFileResponse(directConverter.compressPdf(file));
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "level", defaultValue = "MEDIUM") String level,
+            @RequestParam(value = "compressionPercent", required = false) Integer compressionPercent) throws IOException {
+        return toFileResponse(directConverter.compressPdf(file, level, compressionPercent));
     }
 
     @PostMapping(value = "/convert/direct/compress-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -299,17 +305,15 @@ public class MobileConverterController {
             }
 
             StringBuilder csv = new StringBuilder();
-            csv.append(String.join(",", headers)).append("\n");
+            List<String> safeHeaders = headers.stream()
+                    .map(SecuritySanitizer::formatCsvCell)
+                    .toList();
+            csv.append(String.join(",", safeHeaders)).append("\n");
 
             for (Map<String, Object> map : list) {
                 List<String> row = new ArrayList<>();
                 for (String h : headers) {
-                    Object val = map.get(h);
-                    String s = val != null ? val.toString().replace("\"", "\"\"") : "";
-                    if (s.contains(",") || s.contains("\n") || s.contains("\"")) {
-                        s = "\"" + s + "\"";
-                    }
-                    row.add(s);
+                    row.add(SecuritySanitizer.formatCsvCell(map.get(h)));
                 }
                 csv.append(String.join(",", row)).append("\n");
             }
@@ -321,7 +325,7 @@ public class MobileConverterController {
                     "csv", csv.toString()
             ));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("error", "JSON to CSV conversion error: " + e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("error", "JSON to CSV conversion error: " + SecuritySanitizer.sanitizeErrorMessage(e.getMessage(), "Invalid JSON payload")));
         }
     }
 
@@ -339,17 +343,17 @@ public class MobileConverterController {
                 return ResponseEntity.ok(Map.of("success", true, "json", List.of()));
             }
 
-            String[] headers = lines[0].split(",");
+            List<String> headers = SecuritySanitizer.parseCsvLine(lines[0]);
             List<Map<String, String>> result = new ArrayList<>();
 
             for (int i = 1; i < lines.length; i++) {
                 String line = lines[i].trim();
                 if (line.isEmpty()) continue;
-                String[] values = line.split(",", -1);
+                List<String> values = SecuritySanitizer.parseCsvLine(lines[i]);
                 Map<String, String> row = new LinkedHashMap<>();
-                for (int j = 0; j < headers.length; j++) {
-                    String h = headers[j].trim();
-                    String v = j < values.length ? values[j].trim() : "";
+                for (int j = 0; j < headers.size(); j++) {
+                    String h = headers.get(j).trim();
+                    String v = j < values.size() ? values.get(j).trim() : "";
                     row.put(h, v);
                 }
                 result.add(row);
@@ -392,12 +396,15 @@ public class MobileConverterController {
     }
 
     @PostMapping(value = "/converters/hash", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Generate cryptographic hash (MD5, SHA-1, SHA-256, SHA-512)")
+    @Operation(summary = "Generate cryptographic hash (MD5, SHA-1, SHA-256, SHA-384, SHA-512)")
     public ResponseEntity<?> generateHash(@RequestBody Map<String, String> body) {
         String text = body.get("text");
-        String algo = body.getOrDefault("algorithm", "SHA-256").toUpperCase();
+        String algo = body.getOrDefault("algorithm", "SHA-256").trim().toUpperCase(Locale.ROOT);
         if (text == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "'text' field is required."));
+        }
+        if (!ALLOWED_HASH_ALGORITHMS.contains(algo)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Unsupported algorithm. Allowed: MD5, SHA-1, SHA-256, SHA-384, SHA-512"));
         }
 
         try {

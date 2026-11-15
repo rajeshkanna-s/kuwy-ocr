@@ -2,16 +2,24 @@ package com.kuwy.ocr.pdf.service;
 
 import com.kuwy.ocr.ocr.OcrEngine;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
 import org.apache.pdfbox.multipdf.PDFMergerUtility;
 import org.apache.pdfbox.multipdf.Splitter;
+import org.apache.pdfbox.pdfwriter.compress.CompressParameters;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.pdmodel.graphics.PDXObject;
+import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
+import org.apache.pdfbox.pdmodel.graphics.image.JPEGFactory;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState;
 import org.apache.pdfbox.rendering.ImageType;
@@ -25,10 +33,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -37,6 +49,7 @@ import java.util.zip.ZipOutputStream;
 public class PdfProcessingEngine {
 
     private static final Logger log = LoggerFactory.getLogger(PdfProcessingEngine.class);
+    private static final int MAX_RENDER_OR_SPLIT_PAGES = 200;
     private final OcrEngine ocrEngine;
 
     public PdfProcessingEngine(OcrEngine ocrEngine) {
@@ -80,15 +93,23 @@ public class PdfProcessingEngine {
 
             if (pageRanges != null && !pageRanges.isBlank()) {
                 Set<Integer> selectedPages = parsePageRange(pageRanges, totalPages);
+                if (selectedPages.isEmpty()) {
+                    throw new IllegalArgumentException(
+                            "No valid page numbers matched range '" + pageRanges + "' (document has " + totalPages + " page(s)).");
+                }
                 try (PDDocument outDoc = new PDDocument()) {
                     for (int pageNum : selectedPages) {
-                        outDoc.addPage(doc.getPage(pageNum - 1));
+                        outDoc.importPage(doc.getPage(pageNum - 1));
                     }
                     File outFile = new File(outputDir, "split_custom.pdf");
                     outDoc.save(outFile);
                     return outFile;
                 }
             } else {
+                if (totalPages > MAX_RENDER_OR_SPLIT_PAGES) {
+                    throw new IllegalArgumentException(
+                            "Document exceeds maximum " + MAX_RENDER_OR_SPLIT_PAGES + " pages for individual split; please specify pageRanges.");
+                }
                 // Split each page individually
                 Splitter splitter = new Splitter();
                 List<PDDocument> pages = splitter.split(doc);
@@ -118,13 +139,24 @@ public class PdfProcessingEngine {
         log.info("Deleting {} pages from {}", pagesToDelete.size(), inputPdf.getName());
         try (PDDocument doc = Loader.loadPDF(inputPdf)) {
             int totalPages = doc.getNumberOfPages();
-            List<Integer> sorted = new ArrayList<>(pagesToDelete);
-            sorted.sort(Collections.reverseOrder());
-
-            for (int p : sorted) {
-                if (p >= 1 && p <= totalPages) {
-                    doc.removePage(p - 1);
+            Set<Integer> uniqueSortedDesc = new TreeSet<>(Collections.reverseOrder());
+            for (Integer p : pagesToDelete) {
+                if (p != null && p >= 1 && p <= totalPages) {
+                    uniqueSortedDesc.add(p);
                 }
+            }
+
+            if (uniqueSortedDesc.isEmpty()) {
+                throw new IllegalArgumentException(
+                        "No valid page numbers specified to delete (document has " + totalPages + " page(s)).");
+            }
+            if (uniqueSortedDesc.size() >= totalPages) {
+                throw new IllegalArgumentException(
+                        "Cannot delete all pages from a PDF document; at least one page must remain.");
+            }
+
+            for (int p : uniqueSortedDesc) {
+                doc.removePage(p - 1);
             }
             doc.save(outputFile);
         }
@@ -138,23 +170,157 @@ public class PdfProcessingEngine {
         try (PDDocument source = Loader.loadPDF(inputPdf);
              PDDocument target = new PDDocument()) {
             int total = source.getNumberOfPages();
-            for (int p : pagesToExtract) {
-                if (p >= 1 && p <= total) {
-                    target.addPage(source.getPage(p - 1));
+            int added = 0;
+            for (Integer p : pagesToExtract) {
+                if (p != null && p >= 1 && p <= total) {
+                    if (added >= MAX_RENDER_OR_SPLIT_PAGES) {
+                        break;
+                    }
+                    target.importPage(source.getPage(p - 1));
+                    added++;
                 }
+            }
+            if (added == 0) {
+                throw new IllegalArgumentException(
+                        "No valid page numbers matched extract request (document has " + total + " page(s)).");
             }
             target.save(outputFile);
         }
     }
 
     /**
-     * Compress PDF by removing unneeded resources and optimizing streams.
+     * Compress PDF with default MEDIUM compression profile.
      */
     public void compress(File inputPdf, File outputFile) throws IOException {
-        log.info("Compressing PDF {}", inputPdf.getName());
+        compress(inputPdf, "MEDIUM", null, outputFile);
+    }
+
+    /**
+     * Compress PDF using configurable LOW/MEDIUM/HIGH level or continuous percentage (10-90%).
+     */
+    public void compress(File inputPdf, String level, Integer compressionPercent, File outputFile) throws IOException {
+        int pct;
+        if (compressionPercent != null) {
+            pct = Math.max(10, Math.min(90, compressionPercent));
+        } else {
+            String normalized = level != null ? level.trim().toUpperCase(Locale.ROOT) : "MEDIUM";
+            pct = switch (normalized) {
+                case "LOW" -> 25;
+                case "HIGH", "EXTREME" -> 80;
+                default -> 55;
+            };
+        }
+
+        // Higher compression percentage -> lower JPEG quality & stricter max image dimension
+        float jpegQuality = Math.max(0.22f, Math.min(0.92f, 0.98f - (pct / 100.0f) * 0.78f));
+        int maxImageDim = (int) Math.round(2600.0 - ((pct - 10.0) / 80.0) * 1700.0);
+
+        log.info("Compressing PDF {} (level={}, percent={}, jpegQuality={}, maxImageDim={}px)",
+                inputPdf.getName(), level, pct, String.format(Locale.ROOT, "%.2f", jpegQuality), maxImageDim);
+
+        Map<COSBase, PDImageXObject> reencodedCache = new IdentityHashMap<>();
+        Set<COSBase> visitedForms = Collections.newSetFromMap(new IdentityHashMap<>());
+
         try (PDDocument doc = Loader.loadPDF(inputPdf)) {
+            if (pct >= 40) {
+                doc.getDocumentCatalog().setMetadata(null);
+            }
             doc.getDocumentInformation().setCustomMetadataValue(null, null);
-            doc.save(outputFile);
+
+            for (PDPage page : doc.getPages()) {
+                page.getCOSObject().removeItem(COSName.THUMB);
+                compressResources(doc, page.getResources(), jpegQuality, maxImageDim, reencodedCache, visitedForms);
+            }
+
+            doc.save(outputFile, CompressParameters.DEFAULT_COMPRESSION);
+        }
+
+        // Guarantee compressed file never exceeds original file size
+        if (outputFile.exists() && outputFile.length() > inputPdf.length()) {
+            log.info("Re-encoded output ({} bytes) exceeded input ({} bytes); keeping original stream structure.",
+                    outputFile.length(), inputPdf.length());
+            Files.copy(inputPdf.toPath(), outputFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private void compressResources(
+            PDDocument doc,
+            PDResources resources,
+            float jpegQuality,
+            int maxImageDim,
+            Map<COSBase, PDImageXObject> reencodedCache,
+            Set<COSBase> visitedForms) throws IOException {
+        if (resources == null) return;
+
+        List<COSName> xObjNames = new ArrayList<>();
+        for (COSName name : resources.getXObjectNames()) {
+            xObjNames.add(name);
+        }
+
+        for (COSName name : xObjNames) {
+            PDXObject xObj;
+            try {
+                xObj = resources.getXObject(name);
+            } catch (Exception ignored) {
+                continue;
+            }
+
+            if (xObj instanceof PDFormXObject form) {
+                if (visitedForms.add(form.getCOSObject())) {
+                    compressResources(doc, form.getResources(), jpegQuality, maxImageDim, reencodedCache, visitedForms);
+                }
+                continue;
+            }
+
+            if (!(xObj instanceof PDImageXObject img)) {
+                continue;
+            }
+
+            PDImageXObject cached = reencodedCache.get(img.getCOSObject());
+            if (cached != null) {
+                resources.put(name, cached);
+                continue;
+            }
+
+            if (img.isStencil()) {
+                continue;
+            }
+
+            BufferedImage bim = img.getImage();
+            if (bim == null || (bim.getWidth() < 48 && bim.getHeight() < 48) || bim.getColorModel().hasAlpha()) {
+                continue;
+            }
+
+            int srcW = bim.getWidth();
+            int srcH = bim.getHeight();
+            int targetW = srcW;
+            int targetH = srcH;
+
+            int longest = Math.max(srcW, srcH);
+            if (longest > maxImageDim) {
+                double scale = (double) maxImageDim / longest;
+                targetW = Math.max(1, (int) Math.round(srcW * scale));
+                targetH = Math.max(1, (int) Math.round(srcH * scale));
+            }
+
+            BufferedImage targetRgb = new BufferedImage(targetW, targetH, BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = targetRgb.createGraphics();
+            try {
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                g.drawImage(bim, 0, 0, targetW, targetH, Color.WHITE, null);
+            } finally {
+                g.dispose();
+            }
+
+            PDImageXObject reencoded = JPEGFactory.createFromImage(doc, targetRgb, jpegQuality);
+            long origLen = (img.getCOSObject() instanceof COSStream s) ? s.getLength() : 0L;
+            long newLen = (reencoded.getCOSObject() instanceof COSStream s) ? s.getLength() : 0L;
+
+            if (origLen <= 0 || newLen < origLen) {
+                reencodedCache.put(img.getCOSObject(), reencoded);
+                resources.put(name, reencoded);
+            }
         }
     }
 
@@ -186,16 +352,20 @@ public class PdfProcessingEngine {
      * Convert PDF pages to high-resolution images (JPG or PNG) and zip if multi-page.
      */
     public File pdfToImages(File inputPdf, String format, int dpi, File outputDir) throws IOException {
-        log.info("Rendering PDF {} to {} images at {} DPI", inputPdf.getName(), format, dpi);
+        int renderDpi = Math.max(72, Math.min(dpi, 400));
+        log.info("Rendering PDF {} to {} images at {} DPI", inputPdf.getName(), format, renderDpi);
         try (PDDocument doc = Loader.loadPDF(inputPdf)) {
             PDFRenderer renderer = new PDFRenderer(doc);
             int total = doc.getNumberOfPages();
+            if (total > MAX_RENDER_OR_SPLIT_PAGES) {
+                throw new IllegalArgumentException("Document exceeds maximum " + MAX_RENDER_OR_SPLIT_PAGES + " pages for image rendering.");
+            }
             List<File> imageFiles = new ArrayList<>();
 
             String ext = format.toLowerCase().contains("png") ? "png" : "jpg";
 
             for (int i = 0; i < total; i++) {
-                BufferedImage bim = renderer.renderImageWithDPI(i, dpi, ImageType.RGB);
+                BufferedImage bim = renderer.renderImageWithDPI(i, renderDpi, ImageType.RGB);
                 File imgFile = new File(outputDir, String.format("page_%03d.%s", i + 1, ext));
                 ImageIO.write(bim, ext, imgFile);
                 imageFiles.add(imgFile);
@@ -215,7 +385,12 @@ public class PdfProcessingEngine {
      * Overlay text watermark diagonally across pages.
      */
     public void addWatermark(File inputPdf, String text, float opacity, int fontSize, File outputFile) throws IOException {
-        log.info("Adding watermark '{}' to {}", text, inputPdf.getName());
+        String safeText = cleanText(text).trim();
+        if (safeText.isEmpty()) {
+            safeText = "CONFIDENTIAL";
+        }
+        int safeFontSize = Math.max(8, Math.min(fontSize, 180));
+        log.info("Adding watermark to {}", inputPdf.getName());
         try (PDDocument doc = Loader.loadPDF(inputPdf)) {
             PDType1Font font = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
 
@@ -224,7 +399,7 @@ public class PdfProcessingEngine {
                 float width = pageSize.getWidth();
                 float height = pageSize.getHeight();
 
-                float textWidth = (font.getStringWidth(text) / 1000.0f) * fontSize;
+                float textWidth = (font.getStringWidth(safeText) / 1000.0f) * safeFontSize;
 
                 try (PDPageContentStream cs = new PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true)) {
                     PDExtendedGraphicsState gs = new PDExtendedGraphicsState();
@@ -233,11 +408,11 @@ public class PdfProcessingEngine {
                     cs.setNonStrokingColor(0.7f, 0.7f, 0.7f); // subtle light gray
 
                     cs.beginText();
-                    cs.setFont(font, fontSize);
+                    cs.setFont(font, safeFontSize);
                     // Center and rotate 45 degrees
                     cs.setTextMatrix(Matrix.getRotateInstance(Math.toRadians(45), width / 2.0f, height / 2.0f));
                     cs.newLineAtOffset(-textWidth / 2.0f, 0);
-                    cs.showText(text);
+                    cs.showText(safeText);
                     cs.endText();
                 }
             }
@@ -289,15 +464,26 @@ public class PdfProcessingEngine {
     }
 
     /**
-     * Encrypt PDF with password protection.
+     * Encrypt PDF with password protection (defaults to 128-bit AES).
      */
     public void protectPdf(File inputPdf, String userPassword, String ownerPassword, File outputFile) throws IOException {
-        log.info("Protecting PDF {} with password encryption", inputPdf.getName());
+        protectPdf(inputPdf, userPassword, ownerPassword, 128, outputFile);
+    }
+
+    /**
+     * Encrypt PDF with configurable key length (40, 128, or 256-bit AES).
+     */
+    public void protectPdf(File inputPdf, String userPassword, String ownerPassword, int encryptionBits, File outputFile) throws IOException {
+        int keyBits = (encryptionBits == 40 || encryptionBits == 256) ? encryptionBits : 128;
+        log.info("Protecting PDF {} with {}-bit password encryption", inputPdf.getName(), keyBits);
         try (PDDocument doc = Loader.loadPDF(inputPdf)) {
             AccessPermission permission = new AccessPermission();
             String owner = (ownerPassword != null && !ownerPassword.isBlank()) ? ownerPassword : userPassword;
             StandardProtectionPolicy policy = new StandardProtectionPolicy(owner, userPassword, permission);
-            policy.setEncryptionKeyLength(128);
+            policy.setEncryptionKeyLength(keyBits);
+            if (keyBits >= 128) {
+                policy.setPreferAES(true);
+            }
             doc.protect(policy);
             doc.save(outputFile);
         }
@@ -315,17 +501,28 @@ public class PdfProcessingEngine {
     }
 
     /**
-     * Run OCR on PDF pages and export searchable plain text.
+     * Run OCR on PDF pages at default 200 DPI and export searchable plain text.
      */
     public File ocrPdf(File inputPdf, String language, File outputTextFile) throws Exception {
-        log.info("Running OCR on PDF {} with language {}", inputPdf.getName(), language);
+        return ocrPdf(inputPdf, language, 200, outputTextFile);
+    }
+
+    /**
+     * Run OCR on PDF pages at configurable DPI (100-350) and export searchable plain text.
+     */
+    public File ocrPdf(File inputPdf, String language, int dpi, File outputTextFile) throws Exception {
+        int renderDpi = Math.max(100, Math.min(dpi, 350));
+        log.info("Running OCR on PDF {} with language {} at {} DPI", inputPdf.getName(), language, renderDpi);
         try (PDDocument doc = Loader.loadPDF(inputPdf)) {
             PDFRenderer renderer = new PDFRenderer(doc);
             StringBuilder fullText = new StringBuilder();
 
             int total = doc.getNumberOfPages();
+            if (total > MAX_RENDER_OR_SPLIT_PAGES) {
+                throw new IllegalArgumentException("Document exceeds maximum " + MAX_RENDER_OR_SPLIT_PAGES + " pages for OCR processing.");
+            }
             for (int i = 0; i < total; i++) {
-                BufferedImage bim = renderer.renderImageWithDPI(i, 200, ImageType.RGB);
+                BufferedImage bim = renderer.renderImageWithDPI(i, renderDpi, ImageType.RGB);
                 File tempImg = File.createTempFile("pdf_ocr_p" + (i + 1) + "_", ".png");
                 try {
                     ImageIO.write(bim, "png", tempImg);
@@ -350,15 +547,20 @@ public class PdfProcessingEngine {
     private Set<Integer> parsePageRange(String rangeStr, int maxPages) {
         Set<Integer> pages = new TreeSet<>();
         String[] parts = rangeStr.split(",");
+        if (parts.length > MAX_RENDER_OR_SPLIT_PAGES) {
+            throw new IllegalArgumentException("Too many page range segments specified.");
+        }
         for (String part : parts) {
             String p = part.trim();
             if (p.contains("-")) {
                 String[] bounds = p.split("-");
                 if (bounds.length == 2) {
                     try {
-                        int start = Math.max(1, Integer.parseInt(bounds[0].trim()));
-                        int end = Math.min(maxPages, Integer.parseInt(bounds[1].trim()));
-                        for (int i = start; i <= end; i++) {
+                        int rawStart = Integer.parseInt(bounds[0].trim());
+                        int rawEnd = Integer.parseInt(bounds[1].trim());
+                        int start = Math.max(1, Math.min(rawStart, rawEnd));
+                        int end = Math.min(maxPages, Math.max(rawStart, rawEnd));
+                        for (int i = start; i <= end && pages.size() < MAX_RENDER_OR_SPLIT_PAGES; i++) {
                             pages.add(i);
                         }
                     } catch (NumberFormatException ignored) {}
@@ -366,7 +568,7 @@ public class PdfProcessingEngine {
             } else {
                 try {
                     int val = Integer.parseInt(p);
-                    if (val >= 1 && val <= maxPages) {
+                    if (val >= 1 && val <= maxPages && pages.size() < MAX_RENDER_OR_SPLIT_PAGES) {
                         pages.add(val);
                     }
                 } catch (NumberFormatException ignored) {}
@@ -434,37 +636,48 @@ public class PdfProcessingEngine {
             PDPage page = new PDPage(PDRectangle.A4);
             pdf.addPage(page);
             PDPageContentStream cs = new PDPageContentStream(pdf, page);
-            cs.beginText();
-            cs.setFont(fontNormal, 11);
-            cs.newLineAtOffset(margin, yStart);
-            float currentY = yStart;
+            try {
+                cs.beginText();
+                cs.setFont(fontNormal, 11);
+                cs.newLineAtOffset(margin, yStart);
+                float currentY = yStart;
 
-            for (String rawLine : lines) {
-                List<String> wrapped = wrapText(rawLine, fontNormal, 11, width);
-                for (String w : wrapped) {
-                    if (currentY <= margin + leading) {
-                        cs.endText();
-                        cs.close();
+                for (String rawLine : lines) {
+                    List<String> wrapped = wrapText(rawLine, fontNormal, 11, width);
+                    for (String w : wrapped) {
+                        if (currentY <= margin + leading) {
+                            cs.endText();
+                            cs.close();
 
-                        page = new PDPage(PDRectangle.A4);
-                        pdf.addPage(page);
-                        cs = new PDPageContentStream(pdf, page);
-                        cs.beginText();
-                        cs.setFont(fontNormal, 11);
-                        cs.newLineAtOffset(margin, yStart);
-                        currentY = yStart;
+                            page = new PDPage(PDRectangle.A4);
+                            pdf.addPage(page);
+                            cs = new PDPageContentStream(pdf, page);
+                            cs.beginText();
+                            cs.setFont(fontNormal, 11);
+                            cs.newLineAtOffset(margin, yStart);
+                            currentY = yStart;
+                        }
+                        cs.showText(cleanText(w));
+                        cs.newLineAtOffset(0, -leading);
+                        currentY -= leading;
                     }
-                    cs.showText(cleanText(w));
-                    cs.newLineAtOffset(0, -leading);
-                    currentY -= leading;
+                    currentY -= 6;
+                    cs.newLineAtOffset(0, -6);
                 }
-                currentY -= 6;
-                cs.newLineAtOffset(0, -6);
-            }
 
-            cs.endText();
-            cs.close();
+                cs.endText();
+            } finally {
+                closeQuietly(cs);
+            }
             pdf.save(outputFile);
+        }
+    }
+
+    private static void closeQuietly(PDPageContentStream cs) {
+        if (cs != null) {
+            try {
+                cs.close();
+            } catch (IOException ignored) {}
         }
     }
 
@@ -491,8 +704,10 @@ public class PdfProcessingEngine {
 
     private String cleanText(String input) {
         if (input == null) return "";
-        return input.replaceAll("[\\p{Cntrl}&&[^\r\n\t]]", " ")
+        return input.replace('\r', ' ')
+                    .replace('\n', ' ')
                     .replace("\t", "    ")
+                    .replaceAll("\\p{Cntrl}", " ")
                     .replaceAll("[^\\x00-\\x7F]", "?");
     }
 
@@ -524,6 +739,9 @@ public class PdfProcessingEngine {
         float mBottom = (bottom != null) ? bottom : 36f;
         float mLeft = (left != null) ? left : 36f;
         float mRight = (right != null) ? right : 36f;
+        if (mTop < 0 || mBottom < 0 || mLeft < 0 || mRight < 0) {
+            throw new IllegalArgumentException("Crop margins cannot be negative.");
+        }
 
         try (PDDocument doc = Loader.loadPDF(inputPdf)) {
             for (PDPage page : doc.getPages()) {
@@ -533,11 +751,12 @@ public class PdfProcessingEngine {
                 float width = mediaBox.getWidth() - mLeft - mRight;
                 float height = mediaBox.getHeight() - mTop - mBottom;
 
-                if (width > 50 && height > 50) {
-                    PDRectangle newBox = new PDRectangle(x, y, width, height);
-                    page.setCropBox(newBox);
-                    page.setMediaBox(newBox);
+                if (width <= 50 || height <= 50) {
+                    throw new IllegalArgumentException("Crop margins exceed page dimensions.");
                 }
+                PDRectangle newBox = new PDRectangle(x, y, width, height);
+                page.setCropBox(newBox);
+                page.setMediaBox(newBox);
             }
             doc.save(outputFile);
         }
@@ -607,9 +826,9 @@ public class PdfProcessingEngine {
             PDPage page = doc.getPage(0);
             PDRectangle mediaBox = page.getMediaBox();
 
-            float x = (xPos != null) ? xPos : 50f;
-            float y = (yPos != null) ? yPos : mediaBox.getHeight() - 80f;
-            int fSize = (fontSize != null && fontSize > 0) ? fontSize : 14;
+            float x = Math.max(0f, Math.min((xPos != null) ? xPos : 50f, Math.max(0f, mediaBox.getWidth() - 10f)));
+            float y = Math.max(10f, Math.min((yPos != null) ? yPos : mediaBox.getHeight() - 80f, Math.max(10f, mediaBox.getHeight() - 10f)));
+            int fSize = (fontSize != null && fontSize > 0) ? Math.max(6, Math.min(fontSize, 144)) : 14;
 
             float r = 0.1f, g = 0.1f, b = 0.1f;
             if (colorHex != null && colorHex.startsWith("#") && colorHex.length() == 7) {
@@ -633,9 +852,11 @@ public class PdfProcessingEngine {
 
                 if (signatureFile != null && signatureFile.exists()) {
                     PDImageXObject sigImg = PDImageXObject.createFromFileByExtension(signatureFile, doc);
-                    float sigW = 150f;
-                    float sigH = (sigImg.getHeight() * sigW) / sigImg.getWidth();
-                    cs.drawImage(sigImg, x, Math.max(30f, y - sigH - 10f), sigW, sigH);
+                    if (sigImg.getWidth() > 0 && sigImg.getHeight() > 0) {
+                        float sigW = 150f;
+                        float sigH = (sigImg.getHeight() * sigW) / sigImg.getWidth();
+                        cs.drawImage(sigImg, x, Math.max(30f, y - sigH - 10f), sigW, sigH);
+                    }
                 }
             }
             doc.save(outputFile);
@@ -681,6 +902,9 @@ public class PdfProcessingEngine {
             if (pageOrder != null && !pageOrder.isBlank()) {
                 String[] parts = pageOrder.split(",");
                 for (String p : parts) {
+                    if (orderList.size() >= MAX_RENDER_OR_SPLIT_PAGES) {
+                        break;
+                    }
                     try {
                         int num = Integer.parseInt(p.trim());
                         if (num >= 1 && num <= total) {
@@ -691,18 +915,17 @@ public class PdfProcessingEngine {
             }
 
             if (orderList.isEmpty()) {
-                for (int i = 1; i <= total; i++) {
+                for (int i = 1; i <= total && orderList.size() < MAX_RENDER_OR_SPLIT_PAGES; i++) {
                     orderList.add(i);
                 }
             }
 
             int rot = (rotationDegrees != null) ? rotationDegrees : 0;
             for (int pageNum : orderList) {
-                PDPage srcPage = source.getPage(pageNum - 1);
+                PDPage imported = target.importPage(source.getPage(pageNum - 1));
                 if (rot != 0) {
-                    srcPage.setRotation((srcPage.getRotation() + rot) % 360);
+                    imported.setRotation(((imported.getRotation() + rot) % 360 + 360) % 360);
                 }
-                target.addPage(srcPage);
             }
             target.save(outputFile);
         }
@@ -715,7 +938,13 @@ public class PdfProcessingEngine {
         log.info("Converting HTML to PDF...");
         String content = htmlString;
         if ((content == null || content.isBlank()) && htmlFile != null && htmlFile.exists()) {
+            if (htmlFile.length() > PdfFileValidationHelper.MAX_HTML_CONTENT_BYTES) {
+                throw new IllegalArgumentException("HTML file exceeds maximum allowed size of 2MB.");
+            }
             content = Files.readString(htmlFile.toPath(), StandardCharsets.UTF_8);
+        }
+        if (content != null && content.getBytes(StandardCharsets.UTF_8).length > PdfFileValidationHelper.MAX_HTML_CONTENT_BYTES) {
+            throw new IllegalArgumentException("HTML content exceeds maximum allowed size of 2MB.");
         }
         if (content == null || content.isBlank()) {
             content = "<html><body><h1>Kuwy Tools Document</h1><p>Empty HTML input</p></body></html>";
@@ -737,119 +966,124 @@ public class PdfProcessingEngine {
             PDPage page = new PDPage(PDRectangle.A4);
             pdf.addPage(page);
             PDPageContentStream cs = new PDPageContentStream(pdf, page);
+            try {
+                // Document Title Header
+                cs.beginText();
+                cs.setFont(fontBold, 18);
+                cs.newLineAtOffset(margin, currentY);
+                cs.showText(cleanText(docTitle));
+                cs.endText();
+                currentY -= 30;
 
-            // Document Title Header
-            cs.beginText();
-            cs.setFont(fontBold, 18);
-            cs.newLineAtOffset(margin, currentY);
-            cs.showText(cleanText(docTitle));
-            cs.endText();
-            currentY -= 30;
-
-            org.jsoup.select.Elements elements = doc.body().children();
-            if (elements.isEmpty()) {
-                elements = doc.children();
-            }
-
-            for (org.jsoup.nodes.Element el : elements) {
-                String tagName = el.tagName().toLowerCase();
-                String text = el.text().trim();
-                if (text.isEmpty()) continue;
-
-                float fontSize = 11;
-                PDType1Font font = fontNormal;
-                float leading = 15;
-
-                if (tagName.equals("h1")) {
-                    fontSize = 16;
-                    font = fontBold;
-                    leading = 22;
-                    currentY -= 10;
-                } else if (tagName.equals("h2")) {
-                    fontSize = 14;
-                    font = fontBold;
-                    leading = 18;
-                    currentY -= 8;
-                } else if (tagName.equals("h3")) {
-                    fontSize = 12;
-                    font = fontBold;
-                    leading = 16;
-                    currentY -= 6;
-                } else if (tagName.equals("blockquote")) {
-                    font = fontItalic;
+                org.jsoup.select.Elements elements = doc.body().children();
+                if (elements.isEmpty()) {
+                    elements = doc.children();
                 }
 
-                if (tagName.equals("ul") || tagName.equals("ol")) {
-                    for (org.jsoup.nodes.Element li : el.select("li")) {
-                        String itemText = "- " + li.text().trim();
-                        List<String> lines = wrapText(itemText, fontNormal, 11, width - 15);
-                        for (String l : lines) {
-                            if (currentY <= margin + 15) {
-                                cs.close();
-                                page = new PDPage(PDRectangle.A4);
-                                pdf.addPage(page);
-                                cs = new PDPageContentStream(pdf, page);
-                                currentY = yStart;
+                for (org.jsoup.nodes.Element el : elements) {
+                    String tagName = el.tagName().toLowerCase();
+                    String text = el.text().trim();
+                    if (text.isEmpty()) continue;
+
+                    float fontSize = 11;
+                    PDType1Font font = fontNormal;
+                    float leading = 15;
+
+                    if (tagName.equals("h1")) {
+                        fontSize = 16;
+                        font = fontBold;
+                        leading = 22;
+                        currentY -= 10;
+                    } else if (tagName.equals("h2")) {
+                        fontSize = 14;
+                        font = fontBold;
+                        leading = 18;
+                        currentY -= 8;
+                    } else if (tagName.equals("h3")) {
+                        fontSize = 12;
+                        font = fontBold;
+                        leading = 16;
+                        currentY -= 6;
+                    } else if (tagName.equals("blockquote")) {
+                        font = fontItalic;
+                    }
+
+                    if (tagName.equals("ul") || tagName.equals("ol")) {
+                        for (org.jsoup.nodes.Element li : el.select("li")) {
+                            String itemText = "- " + li.text().trim();
+                            List<String> lines = wrapText(itemText, fontNormal, 11, width - 15);
+                            for (String l : lines) {
+                                if (currentY <= margin + 15) {
+                                    cs.close();
+                                    page = new PDPage(PDRectangle.A4);
+                                    pdf.addPage(page);
+                                    cs = new PDPageContentStream(pdf, page);
+                                    currentY = yStart;
+                                }
+                                cs.beginText();
+                                cs.setFont(fontNormal, 11);
+                                cs.newLineAtOffset(margin + 15, currentY);
+                                cs.showText(cleanText(l));
+                                cs.endText();
+                                currentY -= 15;
                             }
-                            cs.beginText();
-                            cs.setFont(fontNormal, 11);
-                            cs.newLineAtOffset(margin + 15, currentY);
-                            cs.showText(cleanText(l));
-                            cs.endText();
-                            currentY -= 15;
                         }
+                        currentY -= 6;
+                        continue;
+                    }
+
+                    if (tagName.equals("table")) {
+                        for (org.jsoup.nodes.Element row : el.select("tr")) {
+                            StringBuilder rowStr = new StringBuilder();
+                            for (org.jsoup.nodes.Element cell : row.select("th, td")) {
+                                if (rowStr.length() > 0) rowStr.append(" | ");
+                                rowStr.append(cell.text().trim());
+                            }
+                            if (rowStr.length() > 0) {
+                                PDType1Font rowFont = row.select("th").isEmpty() ? fontNormal : fontBold;
+                                List<String> rowLines = wrapText(rowStr.toString(), rowFont, 10, width);
+                                for (String rl : rowLines) {
+                                    if (currentY <= margin + 15) {
+                                        cs.close();
+                                        page = new PDPage(PDRectangle.A4);
+                                        pdf.addPage(page);
+                                        cs = new PDPageContentStream(pdf, page);
+                                        currentY = yStart;
+                                    }
+                                    cs.beginText();
+                                    cs.setFont(rowFont, 10);
+                                    cs.newLineAtOffset(margin, currentY);
+                                    cs.showText(cleanText(rl));
+                                    cs.endText();
+                                    currentY -= 15;
+                                }
+                            }
+                        }
+                        currentY -= 8;
+                        continue;
+                    }
+
+                    List<String> lines = wrapText(text, font, fontSize, width);
+                    for (String line : lines) {
+                        if (currentY <= margin + leading) {
+                            cs.close();
+                            page = new PDPage(PDRectangle.A4);
+                            pdf.addPage(page);
+                            cs = new PDPageContentStream(pdf, page);
+                            currentY = yStart;
+                        }
+                        cs.beginText();
+                        cs.setFont(font, fontSize);
+                        cs.newLineAtOffset(margin, currentY);
+                        cs.showText(cleanText(line));
+                        cs.endText();
+                        currentY -= leading;
                     }
                     currentY -= 6;
-                    continue;
                 }
-
-                if (tagName.equals("table")) {
-                    for (org.jsoup.nodes.Element row : el.select("tr")) {
-                        StringBuilder rowStr = new StringBuilder();
-                        for (org.jsoup.nodes.Element cell : row.select("th, td")) {
-                            if (rowStr.length() > 0) rowStr.append(" | ");
-                            rowStr.append(cell.text().trim());
-                        }
-                        if (rowStr.length() > 0) {
-                            if (currentY <= margin + 15) {
-                                cs.close();
-                                page = new PDPage(PDRectangle.A4);
-                                pdf.addPage(page);
-                                cs = new PDPageContentStream(pdf, page);
-                                currentY = yStart;
-                            }
-                            cs.beginText();
-                            cs.setFont(row.select("th").isEmpty() ? fontNormal : fontBold, 10);
-                            cs.newLineAtOffset(margin, currentY);
-                            cs.showText(cleanText(rowStr.toString()));
-                            cs.endText();
-                            currentY -= 15;
-                        }
-                    }
-                    currentY -= 8;
-                    continue;
-                }
-
-                List<String> lines = wrapText(text, font, fontSize, width);
-                for (String line : lines) {
-                    if (currentY <= margin + leading) {
-                        cs.close();
-                        page = new PDPage(PDRectangle.A4);
-                        pdf.addPage(page);
-                        cs = new PDPageContentStream(pdf, page);
-                        currentY = yStart;
-                    }
-                    cs.beginText();
-                    cs.setFont(font, fontSize);
-                    cs.newLineAtOffset(margin, currentY);
-                    cs.showText(cleanText(line));
-                    cs.endText();
-                    currentY -= leading;
-                }
-                currentY -= 6;
+            } finally {
+                closeQuietly(cs);
             }
-
-            cs.close();
             pdf.save(outputFile);
         }
     }

@@ -142,7 +142,6 @@ function JsonTreeNode({ name, value, depth = 0 }: { name?: string; value: unknow
 export const JsonFormatter: React.FC = () => {
     const [input, setInput] = useState('');
     const [formatted, setFormatted] = useState('');
-    const [highlightedHtml, setHighlightedHtml] = useState('');
     const [error, setError] = useState('');
     const [indent, setIndent] = useState<'2' | '4' | 'tab'>('2');
     const [copied, setCopied] = useState(false);
@@ -172,28 +171,41 @@ export const JsonFormatter: React.FC = () => {
         return { keys: totalK, depth: maxD };
     }, []);
 
-    const syntaxHighlight = useCallback((json: string, isDark: boolean) => {
-        const escaped = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        return escaped.replace(
-            /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?|\bnull\b)/g,
-            (match) => {
-                let cls = isDark ? 'color:#6cb6ff' : 'color:#2563eb';
-                if (/^"/.test(match)) { cls = /:$/.test(match) ? (isDark ? 'color:#d2a8ff' : 'color:#7c3aed') : (isDark ? 'color:#7ee787' : 'color:#16a34a'); }
-                else if (/true|false/.test(match)) { cls = isDark ? 'color:#ffa657' : 'color:#ea580c'; }
-                else if (/null/.test(match)) { cls = isDark ? 'color:#8b949e' : 'color:#6b7280'; }
-                return `<span style="${cls}">${match}</span>`;
+    const highlightedTokens = useMemo(() => {
+        if (!formatted) return [] as { text: string; color: string | null }[];
+        const regex = /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?|\bnull\b)/g;
+        const tokens: { text: string; color: string | null }[] = [];
+        let lastIdx = 0;
+        let match: RegExpExecArray | null;
+        while ((match = regex.exec(formatted)) !== null) {
+            if (match.index > lastIdx) {
+                tokens.push({ text: formatted.slice(lastIdx, match.index), color: null });
             }
-        );
-    }, []);
+            const tokenText = match[0];
+            let color = dark ? '#6cb6ff' : '#2563eb';
+            if (/^"/.test(tokenText)) {
+                color = /:$/.test(tokenText) ? (dark ? '#d2a8ff' : '#7c3aed') : (dark ? '#7ee787' : '#16a34a');
+            } else if (/true|false/.test(tokenText)) {
+                color = dark ? '#ffa657' : '#ea580c';
+            } else if (/null/.test(tokenText)) {
+                color = dark ? '#8b949e' : '#6b7280';
+            }
+            tokens.push({ text: tokenText, color });
+            lastIdx = match.index + tokenText.length;
+        }
+        if (lastIdx < formatted.length) {
+            tokens.push({ text: formatted.slice(lastIdx), color: null });
+        }
+        return tokens;
+    }, [formatted, dark]);
 
     const formatJson = useCallback((value: string, sort = sortKeys) => {
-        if (!value.trim()) { setFormatted(''); setHighlightedHtml(''); setError(''); setStats(null); setParsedObj(null); setTsInterface(''); return; }
+        if (!value.trim()) { setFormatted(''); setError(''); setStats(null); setParsedObj(null); setTsInterface(''); return; }
         try {
             let parsed = JSON.parse(value);
             if (sort) parsed = sortKeysDeep(parsed);
             const result = JSON.stringify(parsed, null, getIndent());
             setFormatted(result);
-            setHighlightedHtml(syntaxHighlight(result, dark));
             setError('');
             const s = countKeysAndDepth(parsed);
             setStats({ ...s, size: new Blob([result]).size, lines: result.split('\n').length });
@@ -201,9 +213,9 @@ export const JsonFormatter: React.FC = () => {
             setTsInterface(jsonToTsInterface(parsed));
         } catch (e: unknown) {
             const msg = e instanceof Error ? e.message : 'Invalid JSON';
-            setError(msg); setFormatted(''); setHighlightedHtml(''); setStats(null); setParsedObj(null); setTsInterface('');
+            setError(msg); setFormatted(''); setStats(null); setParsedObj(null); setTsInterface('');
         }
-    }, [getIndent, syntaxHighlight, dark, countKeysAndDepth, sortKeys]);
+    }, [getIndent, countKeysAndDepth, sortKeys]);
 
     const handleInputChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
         const val = e.target.value; setInput(val); formatJson(val);
@@ -218,10 +230,9 @@ export const JsonFormatter: React.FC = () => {
             const ind = val === '2' ? 2 : val === '4' ? 4 : '\t';
             const result = JSON.stringify(parsed, null, ind);
             setFormatted(result);
-            setHighlightedHtml(syntaxHighlight(result, dark));
             setStats(prev => prev ? { ...prev, size: new Blob([result]).size, lines: result.split('\n').length } : null);
         } catch { /* already handled */ }
-    }, [input, syntaxHighlight, dark, sortKeys]);
+    }, [input, sortKeys]);
 
     const handleSortToggle = useCallback(() => {
         const newSort = !sortKeys; setSortKeys(newSort);
@@ -229,9 +240,8 @@ export const JsonFormatter: React.FC = () => {
     }, [sortKeys, input, formatJson]);
 
     const handleDarkToggle = useCallback(() => {
-        const newDark = !dark; setDark(newDark);
-        if (formatted) setHighlightedHtml(syntaxHighlight(formatted, newDark));
-    }, [dark, formatted, syntaxHighlight]);
+        setDark(prev => !prev);
+    }, []);
 
     const handleMinify = useCallback(() => {
         if (!input.trim()) return;
@@ -240,10 +250,9 @@ export const JsonFormatter: React.FC = () => {
             if (sortKeys) parsed = sortKeysDeep(parsed);
             const minified = JSON.stringify(parsed);
             setFormatted(minified);
-            setHighlightedHtml(syntaxHighlight(minified, dark));
             setStats(prev => prev ? { ...prev, size: new Blob([minified]).size, lines: 1 } : null);
         } catch { /* ignore */ }
-    }, [input, sortKeys, syntaxHighlight, dark]);
+    }, [input, sortKeys]);
 
     const handleRepair = useCallback(() => {
         const repaired = repairJson(input);
@@ -386,9 +395,16 @@ export const JsonFormatter: React.FC = () => {
                         <pre className={`h-96 overflow-auto font-mono text-xs rounded-lg p-3 border ${dark ? 'bg-slate-800 border-slate-700 text-blue-300' : 'bg-slate-50 border-slate-200 text-slate-700'}`}>
                             {tsInterface}
                         </pre>
-                    ) : highlightedHtml ? (
-                        <pre className={`h-96 overflow-auto font-mono text-xs rounded-lg p-3 border ${dark ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'}`}
-                            dangerouslySetInnerHTML={{ __html: highlightedHtml }} />
+                    ) : highlightedTokens.length > 0 ? (
+                        <pre className={`h-96 overflow-auto font-mono text-xs rounded-lg p-3 border ${dark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
+                            {highlightedTokens.map((tok, i) =>
+                                tok.color ? (
+                                    <span key={i} style={{ color: tok.color }}>{tok.text}</span>
+                                ) : (
+                                    <React.Fragment key={i}>{tok.text}</React.Fragment>
+                                )
+                            )}
+                        </pre>
                     ) : (
                         <div className={`h-96 flex items-center justify-center rounded-lg border ${dark ? 'bg-slate-800 border-slate-700 text-slate-500' : 'bg-slate-50 border-slate-200 text-slate-400'} text-xs`}>
                             Formatted JSON will appear here

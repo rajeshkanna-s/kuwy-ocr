@@ -3,12 +3,16 @@ package com.kuwy.ocr.auth.controller;
 import com.kuwy.ocr.auth.dto.*;
 import com.kuwy.ocr.auth.service.AuthService;
 import com.kuwy.ocr.auth.service.JwtTokenService;
+import com.kuwy.ocr.security.SecuritySanitizer;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
 
 
 @RestController
@@ -33,9 +37,21 @@ public class AuthController {
 
     @PostMapping("/login")
     @Operation(summary = "Authenticate user with Email & Password to receive JWT Bearer token")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
-        AuthResponse response = authService.login(request);
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+        String clientIp = SecuritySanitizer.resolveTrustedClientIp(httpRequest);
+        AuthResponse response = authService.login(request, clientIp);
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/logout")
+    @Operation(summary = "Revoke current Bearer token")
+    public ResponseEntity<Map<String, Object>> logout(@RequestHeader(value = "Authorization", required = false) String authHeader) {
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        String token = authHeader.substring(7).trim();
+        authService.logout(token);
+        return ResponseEntity.ok(Map.of("message", "Signed out successfully"));
     }
 
     @GetMapping("/me")

@@ -4,6 +4,7 @@ import com.kuwy.ocr.dto.AuditLogResponse;
 import com.kuwy.ocr.model.ExtractionAudit;
 import com.kuwy.ocr.repository.AuditRepository;
 import com.kuwy.ocr.repository.DocumentRepository;
+import com.kuwy.ocr.security.SecuritySanitizer;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Service;
 
@@ -26,13 +27,13 @@ public class AuditService {
         String userAgent = "unknown";
 
         if (request != null) {
-            String forwarded = request.getHeader("X-Forwarded-For");
-            ipAddress = (forwarded != null && !forwarded.isBlank()) ? forwarded.split(",")[0].trim() : request.getRemoteAddr();
-            userAgent = request.getHeader("User-Agent");
-            if (userAgent != null && userAgent.length() > 250) {
-                userAgent = userAgent.substring(0, 250);
-            }
+            ipAddress = SecuritySanitizer.resolveTrustedClientIp(request);
+            userAgent = SecuritySanitizer.sanitizeSingleLine(request.getHeader("User-Agent"), 250, "unknown");
         }
+        action = SecuritySanitizer.sanitizeSingleLine(action, 64, "UNKNOWN");
+        source = SecuritySanitizer.sanitizeClientSource(source, "API");
+        status = SecuritySanitizer.sanitizeSingleLine(status, 32, "INFO");
+        details = SecuritySanitizer.sanitizeSingleLine(details, 1000, "");
 
         ExtractionAudit audit = new ExtractionAudit();
         if (documentId != null && documentRepository.findById(documentId).isPresent()) {
@@ -66,14 +67,15 @@ public class AuditService {
     }
 
     public List<AuditLogResponse> getAllAuditLogs(int limit) {
-        return auditRepository.findAll(limit).stream()
+        int clamped = SecuritySanitizer.clampLimit(limit, 1, 1000);
+        return auditRepository.findAll(clamped).stream()
                 .map(this::mapToDto)
                 .collect(Collectors.toList());
     }
 
     public void requireDocumentAccess(Long documentId, String ownerEmail, boolean admin) {
         if (ownerEmail == null || documentRepository.findByIdForOwner(documentId, ownerEmail, admin).isEmpty()) {
-            throw new IllegalStateException("You do not have access to this document");
+            throw new SecurityException("You do not have access to this document");
         }
     }
 

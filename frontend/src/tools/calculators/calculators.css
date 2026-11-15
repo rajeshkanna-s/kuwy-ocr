@@ -707,24 +707,51 @@
     font-size: 13px !important;
   }
 
-  /* Override inline 2-column or 3-column input grids to collapse into single column */
-  .tool-container-wrap div[style*="grid-template-columns: 1fr 1fr"],
-  .tool-container-wrap div[style*="grid-template-columns:1fr 1fr"],
+  /* Override inline 2-column, 3-column, or 4-column input/metric grids to collapse into single column (excluding segmented 0-gap tab bars) */
+  .tool-container-wrap div[style*="grid-template-columns: 1fr 1fr"]:not([style*="gap: 0"]),
+  .tool-container-wrap div[style*="grid-template-columns:1fr 1fr"]:not([style*="gap: 0"]),
   .tool-container-wrap div[style*="gridTemplateColumns: '1fr 1fr'"],
-  .tool-container-wrap div[style*="grid-template-columns: 1fr 1fr 1fr"],
-  .tool-container-wrap div[style*="grid-template-columns:1fr 1fr 1fr"],
+  .calc-wrapper div[style*="grid-template-columns: 1fr 1fr"]:not([style*="gap: 0"]),
+  .calc-wrapper div[style*="grid-template-columns:1fr 1fr"]:not([style*="gap: 0"]),
+  .tool-container-wrap div[style*="grid-template-columns: 1fr 1fr 1fr"]:not([style*="gap: 0"]),
+  .tool-container-wrap div[style*="grid-template-columns:1fr 1fr 1fr"]:not([style*="gap: 0"]),
   .tool-container-wrap div[style*="gridTemplateColumns: '1fr 1fr 1fr'"],
+  .calc-wrapper div[style*="grid-template-columns: 1fr 1fr 1fr"]:not([style*="gap: 0"]),
+  .calc-wrapper div[style*="grid-template-columns:1fr 1fr 1fr"]:not([style*="gap: 0"]),
+  .tool-container-wrap div[style*="grid-template-columns: 1fr 1fr 1fr 1fr"],
+  .calc-wrapper div[style*="grid-template-columns: 1fr 1fr 1fr 1fr"],
   .tool-container-wrap div[style*="grid-template-columns: 1fr 130px"],
   .tool-container-wrap div[style*="grid-template-columns:1fr 130px"],
-  .tool-container-wrap div[style*="gridTemplateColumns: '1fr 130px'"] {
+  .tool-container-wrap div[style*="gridTemplateColumns: '1fr 130px'"],
+  .calc-wrapper div[style*="grid-template-columns: 1fr 130px"],
+  .calc-wrapper div[style*="grid-template-columns:1fr 130px"] {
     grid-template-columns: 1fr !important;
     gap: 10px !important;
+  }
+
+  /* Ensure multi-column yearly/quarterly growth breakdown tables scroll horizontally on narrow phones */
+  .tool-container-wrap div[style*="overflow: hidden"]:has(> div[style*="grid-template-columns: auto 1fr"]),
+  .calc-wrapper div[style*="overflow: hidden"]:has(> div[style*="grid-template-columns: auto 1fr"]) {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  .tool-container-wrap div[style*="grid-template-columns: auto 1fr 1fr 1fr"],
+  .calc-wrapper div[style*="grid-template-columns: auto 1fr 1fr 1fr"] {
+    min-width: 360px !important;
+  }
+
+  .tool-container-wrap div[style*="grid-template-columns: auto 1fr 1fr 1fr 1fr"],
+  .calc-wrapper div[style*="grid-template-columns: auto 1fr 1fr 1fr 1fr"] {
+    min-width: 420px !important;
   }
 
   /* Handle result cards with donut charts stacking nicely */
   .tool-container-wrap div[style*="grid-template-columns: 1fr 130px"] > div:last-child,
   .tool-container-wrap div[style*="grid-template-columns:1fr 130px"] > div:last-child,
-  .tool-container-wrap div[style*="gridTemplateColumns: '1fr 130px'"] > div:last-child {
+  .tool-container-wrap div[style*="gridTemplateColumns: '1fr 130px'"] > div:last-child,
+  .calc-wrapper div[style*="grid-template-columns: 1fr 130px"] > div:last-child,
+  .calc-wrapper div[style*="grid-template-columns:1fr 130px"] > div:last-child {
     margin-top: 14px !important;
     display: flex !important;
     flex-direction: column !important;
@@ -743,8 +770,10 @@
   }
 
   /* Single column for result cards on small mobile */
-  .tool-container-wrap div[style*="grid-template-columns: 1fr 1fr 1fr"],
-  .tool-container-wrap div[style*="grid-template-columns:1fr 1fr 1fr"] {
+  .tool-container-wrap div[style*="grid-template-columns: 1fr 1fr 1fr"]:not([style*="gap: 0"]),
+  .tool-container-wrap div[style*="grid-template-columns:1fr 1fr 1fr"]:not([style*="gap: 0"]),
+  .calc-wrapper div[style*="grid-template-columns: 1fr 1fr 1fr"]:not([style*="gap: 0"]),
+  .calc-wrapper div[style*="grid-template-columns:1fr 1fr 1fr"]:not([style*="gap: 0"]) {
     grid-template-columns: 1fr !important;
     gap: 6px !important;
   }

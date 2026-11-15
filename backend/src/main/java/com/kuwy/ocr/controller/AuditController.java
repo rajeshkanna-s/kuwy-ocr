@@ -1,6 +1,7 @@
 package com.kuwy.ocr.controller;
 
 import com.kuwy.ocr.dto.AuditLogResponse;
+import com.kuwy.ocr.security.SecuritySanitizer;
 import com.kuwy.ocr.service.AuditService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -27,7 +28,7 @@ public class AuditController {
             @RequestParam(value = "limit", defaultValue = "50") int limit,
             HttpServletRequest request) {
         requireAdmin(request);
-        return ResponseEntity.ok(auditService.getAllAuditLogs(limit));
+        return ResponseEntity.ok(auditService.getAllAuditLogs(SecuritySanitizer.clampLimit(limit, 1, 1000)));
     }
 
     @GetMapping("/document/{documentId}")
@@ -35,15 +36,15 @@ public class AuditController {
     public ResponseEntity<List<AuditLogResponse>> getDocumentAuditLogs(
             @PathVariable("documentId") Long documentId,
             HttpServletRequest request) {
+        requireAdmin(request);
         Object email = request.getAttribute("AUTHENTICATED_USER_EMAIL");
-        boolean admin = "ROLE_ADMIN".equals(request.getAttribute("AUTHENTICATED_USER_ROLE"));
-        auditService.requireDocumentAccess(documentId, email != null ? email.toString() : null, admin);
+        auditService.requireDocumentAccess(documentId, email != null ? email.toString() : null, true);
         return ResponseEntity.ok(auditService.getAuditLogsForDocument(documentId));
     }
 
     private void requireAdmin(HttpServletRequest request) {
         if (!"ROLE_ADMIN".equals(request.getAttribute("AUTHENTICATED_USER_ROLE"))) {
-            throw new IllegalStateException("Administrator access is required");
+            throw new SecurityException("Administrator access is required");
         }
     }
 }
