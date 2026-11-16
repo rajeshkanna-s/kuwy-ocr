@@ -132,7 +132,7 @@ export const ApiDocsPage: React.FC = () => {
               </span>
             </div>
             <p className="text-secondary small mb-3" style={{ lineHeight: '1.55', maxWidth: '1000px' }}>
-              <strong>Yes — once you obtain a Bearer Token via Login, you can use that exact same Bearer Token to hit EVERY API across Kuwy.</strong> You do not need separate tokens for different endpoints. The token authorizes your client for all <strong>20 Converter APIs</strong>, all <strong>9 Document OCR & KYC APIs</strong>, and all <strong>5 Data Utilities</strong>.
+              <strong>Yes — once you obtain a Bearer Token via Login, you can use that exact same Bearer Token to hit EVERY API across Kuwy.</strong> You do not need separate tokens for different endpoints. The token authorizes your client for all <strong>20 Converter APIs</strong>, all <strong>9 Document OCR APIs</strong>, and all <strong>5 Data Utilities</strong>.
             </p>
 
             {/* 3 Step Visual Token Flow */}
@@ -195,7 +195,7 @@ export const ApiDocsPage: React.FC = () => {
           onClick={() => setActiveTab('ocr')}
         >
           <i className="bi bi-file-earmark-person fs-6 text-success"></i>
-          <span>2. Document OCR & KYC APIs</span>
+          <span>2. Document OCR APIs</span>
           <span className={`badge rounded-pill px-2 ${activeTab === 'ocr' ? 'bg-success text-white' : 'bg-light text-muted border'}`}>9 Docs</span>
         </button>
 
@@ -1149,7 +1149,7 @@ curl -X POST "http://localhost:8085/api/v1/convert/direct/word-to-pdf" \\
   -F "file=@sample.docx" \\
   -o converted.pdf
 
-# 2. Extract Document OCR & KYC Identity (Using Bearer Token)
+# 2. Extract Document OCR Identity (Using Bearer Token)
 curl -X POST "http://localhost:8085/api/documents" \\
   -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@aadhaar_card.jpg" \\

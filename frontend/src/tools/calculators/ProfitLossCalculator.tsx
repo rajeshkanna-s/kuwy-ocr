@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { BarChart3, Plus, X, Info } from 'lucide-react';
 import { CurrencySelect } from './CurrencySelect';
+import { exportCalculatorPdfReport } from '../../utils/exportCalculatorPdfReport';
 import './calculators.css';
 
 type Product = { id: number; name: string; qty: number; price: number };
@@ -97,9 +98,47 @@ export const ProfitLossCalculator: React.FC = () => {
 
     return (
         <div className="calc-wrapper" style={{ maxWidth: 640 }}>
-            <div className="calc-header">
-                <div className="calc-header-icon" style={{ background: '#fef3c7', color: '#d97706' }}><BarChart3 size={22} /></div>
-                <div><h2 className="calc-header-title">Profit & Loss Calculator</h2><p className="calc-header-desc">Full P&L with multi-product, COGS, OPEX, EBITDA & margins</p></div>
+            <div className="calc-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <div className="calc-header-icon" style={{ background: '#fef3c7', color: '#d97706' }}><BarChart3 size={22} /></div>
+                    <div><h2 className="calc-header-title">Profit & Loss Calculator</h2><p className="calc-header-desc">Full P&L with multi-product, COGS, OPEX, EBITDA & margins</p></div>
+                </div>
+                <button
+                    type="button"
+                    onClick={() =>
+                        exportCalculatorPdfReport({
+                            title: `Profit & Loss Statement (${periodLabel})`,
+                            subtitle: 'Full Multi-Product Revenue, COGS, OPEX, EBITDA & Net Profit Margin Report',
+                            category: 'Kuwy Business & Finance Suite',
+                            metrics: [
+                                { label: 'Total Revenue', value: fmt(results.totalRevenue) },
+                                { label: 'Gross Profit', value: `${fmt(results.grossProfit)} (${results.grossMargin}%)` },
+                                { label: 'EBITDA', value: `${fmt(results.ebitda)} (${results.ebitdaMargin}%)` },
+                                { label: 'Net Profit (PAT)', value: `${fmt(results.pat)} (${results.netMargin}%)`, highlight: true },
+                            ],
+                            tables: [
+                                {
+                                    heading: 'Statement of Profit & Loss',
+                                    headers: ['Line Item', 'Amount', 'Margin / Info'],
+                                    rows: [
+                                        ['Total Revenue from Operations', fmt(results.totalRevenue), '100%'],
+                                        ['Cost of Goods Sold (COGS)', fmt(results.cogs), '-'],
+                                        ['Gross Profit', fmt(results.grossProfit), `${results.grossMargin}%`],
+                                        ['Total Operating Expenses (OPEX)', fmt(results.totalOpex), '-'],
+                                        ['EBITDA', fmt(results.ebitda), `${results.ebitdaMargin}%`],
+                                        ['Operating Profit (EBIT)', fmt(results.ebit), `${results.operatingMargin}%`],
+                                        ['Profit Before Tax (PBT)', fmt(results.pbt), '-'],
+                                        [`Corporate / Income Tax (${taxRate}%)`, fmt(results.taxAmt), '-'],
+                                        ['Net Profit After Tax (PAT)', fmt(results.pat), `${results.netMargin}%`],
+                                    ],
+                                },
+                            ],
+                        })
+                    }
+                    style={{ background: '#e5322d', color: '#fff', border: 'none', borderRadius: 999, padding: '7px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                >
+                    Download PDF Report
+                </button>
             </div>
 
             {/* Meta */}

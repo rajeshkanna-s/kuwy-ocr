@@ -1,11 +1,20 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api, isAdminUser } from '../services/api';
-import type { DocumentItem, OcrResult, AuditLog, ExtractedFields, TextBlock } from '../types';
+import type { DocumentItem, DocumentType, OcrResult, AuditLog, ExtractedFields, TextBlock } from '../types';
 import { DOCUMENT_TYPE_LABELS } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
 import { ConfidenceBar } from '../components/ConfidenceBar';
 import { formatDuration } from '../utils/duration';
+
+const COMPACT_JSON_DOC_TYPES = new Set<DocumentType>([
+  'AADHAR_CARD',
+  'PAN_CARD',
+  'PASSPORT',
+  'RC_COPY',
+  'VOTER_ID',
+  'LICENCE_COPY',
+]);
 
 export const DocumentResultPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -26,6 +35,7 @@ export const DocumentResultPage: React.FC = () => {
   const [retrying, setRetrying] = useState(false);
   const [isMasked, setIsMasked] = useState(false);
   const [blockFilter, setBlockFilter] = useState<'ALL' | 'HIGH' | 'MED' | 'LOW'>('ALL');
+  const [compactJsonView, setCompactJsonView] = useState<boolean>(true);
 
   // Field Edit State
   const [isEditing, setIsEditing] = useState(false);
@@ -46,11 +56,21 @@ export const DocumentResultPage: React.FC = () => {
   const [savingFields, setSavingFields] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
+  // Side-by-Side Original Document Preview Viewer State
+  const [showSplitPreview, setShowSplitPreview] = useState(true);
+  const [previewPage, setPreviewPage] = useState(1);
+  const [previewZoom, setPreviewZoom] = useState(100);
+  const [previewRotate, setPreviewRotate] = useState(0);
+  const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [downloadingMasked, setDownloadingMasked] = useState(false);
+
   const loadData = async () => {
     if (isNaN(docId)) return;
     try {
       const doc = await api.getDocument(docId);
       setDocument(doc);
+      setCompactJsonView(COMPACT_JSON_DOC_TYPES.has(doc.documentType));
 
       if (doc.status === 'COMPLETED') {
         const res = await api.getOcrResult(docId);
@@ -75,6 +95,48 @@ export const DocumentResultPage: React.FC = () => {
   useEffect(() => {
     loadData();
   }, [docId]);
+
+  useEffect(() => {
+    if (!docId || isNaN(docId)) return;
+    let revokedUrl: string | null = null;
+    let cancelled = false;
+    setLoadingPreview(true);
+    api
+      .fetchDocumentPreviewPageBlobUrl(docId, previewPage)
+      .then((url) => {
+        if (cancelled) {
+          window.URL.revokeObjectURL(url);
+          return;
+        }
+        revokedUrl = url;
+        setPreviewBlobUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setPreviewBlobUrl(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingPreview(false);
+      });
+
+    return () => {
+      cancelled = true;
+      if (revokedUrl) {
+        window.URL.revokeObjectURL(revokedUrl);
+      }
+    };
+  }, [docId, previewPage, document?.status]);
+
+  const handleDownloadMaskedAadhaar = async () => {
+    if (!document) return;
+    setDownloadingMasked(true);
+    try {
+      await api.downloadMaskedAadhaar(docId, document.originalFileName);
+    } catch (err: any) {
+      alert('Failed to download masked Aadhaar: ' + (err.response?.data?.message || err.message || 'Error'));
+    } finally {
+      setDownloadingMasked(false);
+    }
+  };
 
   useEffect(() => {
     // Poll continuously while document is in any non-terminal state
@@ -202,6 +264,49 @@ export const DocumentResultPage: React.FC = () => {
     [ocrResult?.processingTimeMs]
   );
 
+  const compactOcrPayload = useMemo(() => {
+    if (!ocrResult) return null;
+    const f = ocrResult.extractedFields;
+    const data: Record<string, unknown> = {};
+    if (f) {
+      const orderedKeys: Array<[keyof ExtractedFields, string | null | undefined]> = [
+        ['id', f.id],
+        ['name', f.name],
+        ['firstName', f.firstName],
+        ['lastName', f.lastName],
+        ['fatherName', f.fatherName],
+        ['dob', f.dob],
+        ['gender', f.gender],
+        ['address', f.address],
+        ['issueDate', f.issueDate],
+        ['expiryDate', f.expiryDate],
+      ];
+      orderedKeys.forEach(([k, val]) => {
+        if (val !== null && val !== undefined && String(val).trim() !== '') {
+          data[k] = val;
+        }
+      });
+      if (f.extraFields) {
+        Object.entries(f.extraFields).forEach(([k, val]) => {
+          if (val !== null && val !== undefined && String(val).trim() !== '') {
+            data[k] = val;
+          }
+        });
+      }
+    }
+    return {
+      documentId: ocrResult.documentId,
+      documentType: ocrResult.documentType,
+      fileName: ocrResult.fileName,
+      status: ocrResult.status,
+      createdAt: ocrResult.createdAt,
+      confidence: ocrResult.averageConfidence,
+      data,
+    };
+  }, [ocrResult]);
+
+  const activeJsonPayload = compactJsonView && compactOcrPayload ? compactOcrPayload : ocrResult;
+
   const primaryId = editForm.id || ocrResult?.extractedFields?.id || null;
   const primaryName = editForm.name || ocrResult?.extractedFields?.name || null;
 
@@ -277,6 +382,28 @@ export const DocumentResultPage: React.FC = () => {
           {document.status === 'COMPLETED' && (
             <>
               <button
+                className={`btn btn-toolbar-action shadow-xs ${showSplitPreview ? 'btn-primary' : 'btn-outline-secondary bg-white'}`}
+                onClick={() => {
+                  setActiveTab('fields');
+                  setShowSplitPreview(!showSplitPreview);
+                }}
+                title="Toggle Side-by-Side Document Preview & Field Editor"
+              >
+                <i className="bi bi-layout-split"></i>
+                <span>{showSplitPreview ? 'Split View: ON' : 'Split View'}</span>
+              </button>
+              {document.documentType === 'AADHAR_CARD' && (
+                <button
+                  className="btn btn-outline-success btn-toolbar-action bg-white shadow-xs"
+                  onClick={handleDownloadMaskedAadhaar}
+                  disabled={downloadingMasked}
+                  title="Download UIDAI-compliant Masked Aadhaar image (first 8 digits permanently blacked out)"
+                >
+                  <i className="bi bi-shield-shaded text-success"></i>
+                  <span>{downloadingMasked ? 'Masking...' : 'Masked Aadhaar'}</span>
+                </button>
+              )}
+              <button
                 className="btn btn-outline-secondary btn-toolbar-action bg-white shadow-xs"
                 onClick={() => api.downloadResult(docId, 'txt', document.originalFileName)}
                 title="Download plain text extraction"
@@ -286,8 +413,8 @@ export const DocumentResultPage: React.FC = () => {
               </button>
               <button
                 className="btn btn-outline-secondary btn-toolbar-action bg-white shadow-xs"
-                onClick={() => api.downloadResult(docId, 'json', document.originalFileName)}
-                title="Download complete JSON extraction"
+                onClick={() => api.downloadResult(docId, 'json', document.originalFileName, compactJsonView)}
+                title={compactJsonView ? 'Download compact JSON summary' : 'Download complete JSON extraction'}
               >
                 <i className="bi bi-filetype-json text-primary"></i>
                 <span>JSON</span>
@@ -466,7 +593,7 @@ export const DocumentResultPage: React.FC = () => {
                   </button>
                   <button
                     className="btn btn-sm btn-outline-light fw-semibold px-3 d-inline-flex align-items-center gap-1"
-                    onClick={() => handleCopy(JSON.stringify(ocrResult?.extractedFields || {}, null, 2), 'hero_json')}
+                    onClick={() => handleCopy(JSON.stringify(activeJsonPayload || {}, null, 2), 'hero_json')}
                   >
                     <i className={`bi bi-${copiedField === 'hero_json' ? 'check-lg text-success' : 'braces'}`}></i>
                     <span>{copiedField === 'hero_json' ? 'Copied' : 'Copy JSON'}</span>
@@ -726,9 +853,158 @@ export const DocumentResultPage: React.FC = () => {
         )}
       </div>
 
-      {/* TAB 1: Standardized Fields */}
+      {/* TAB 1: Standardized Fields (with Synchronized Side-by-Side Document Preview) */}
       {activeTab === 'fields' && (
-        <div className="card-enterprise p-4">
+        <div className="row g-3 align-items-stretch">
+          {showSplitPreview && (
+            <div className="col-xl-5 col-lg-5 col-12">
+              <div className="card-enterprise p-3 h-100 d-flex flex-column">
+                <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-2 mb-2 border-bottom">
+                  <div className="d-flex align-items-center gap-2">
+                    <i className="bi bi-eye-fill text-primary"></i>
+                    <span className="fw-bold text-slate-900 small">Original Document Scan</span>
+                    <span className="badge bg-light text-secondary border font-monospace" style={{ fontSize: '0.68rem' }}>
+                      Page {previewPage}/{Math.max(1, ocrResult?.totalPages || 1)}
+                    </span>
+                  </div>
+
+                  {/* Synchronized Zoom / Rotate / Page Toolbar */}
+                  <div className="d-flex align-items-center gap-1 flex-wrap">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-secondary py-0 px-2"
+                      onClick={() => setPreviewZoom((z) => Math.max(50, z - 25))}
+                      title="Zoom Out"
+                    >
+                      <i className="bi bi-zoom-out"></i>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-secondary py-0 px-2 font-monospace"
+                      style={{ fontSize: '0.72rem' }}
+                      onClick={() => {
+                        setPreviewZoom(100);
+                        setPreviewRotate(0);
+                      }}
+                      title="Reset Zoom & Orientation"
+                    >
+                      {previewZoom}%
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-secondary py-0 px-2"
+                      onClick={() => setPreviewZoom((z) => Math.min(225, z + 25))}
+                      title="Zoom In"
+                    >
+                      <i className="bi bi-zoom-in"></i>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-secondary py-0 px-2"
+                      onClick={() => setPreviewRotate((r) => (r - 90 + 360) % 360)}
+                      title="Rotate Counter-Clockwise 90°"
+                    >
+                      <i className="bi bi-arrow-counterclockwise"></i>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-secondary py-0 px-2"
+                      onClick={() => setPreviewRotate((r) => (r + 90) % 360)}
+                      title="Rotate Clockwise 90°"
+                    >
+                      <i className="bi bi-arrow-clockwise"></i>
+                    </button>
+                    {(ocrResult?.totalPages || 1) > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-primary py-0 px-2"
+                          disabled={previewPage <= 1}
+                          onClick={() => {
+                            const next = Math.max(1, previewPage - 1);
+                            setPreviewPage(next);
+                            setSelectedPageNum(next);
+                          }}
+                          title="Previous Page"
+                        >
+                          <i className="bi bi-chevron-left"></i>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-primary py-0 px-2"
+                          disabled={previewPage >= (ocrResult?.totalPages || 1)}
+                          onClick={() => {
+                            const next = Math.min(ocrResult?.totalPages || 1, previewPage + 1);
+                            setPreviewPage(next);
+                            setSelectedPageNum(next);
+                          }}
+                          title="Next Page"
+                        >
+                          <i className="bi bi-chevron-right"></i>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div
+                  className="flex-grow-1 d-flex align-items-center justify-content-center rounded-3 border overflow-auto p-3"
+                  style={{
+                    background: '#0f172a',
+                    minHeight: '420px',
+                    maxHeight: '640px',
+                  }}
+                >
+                  {loadingPreview ? (
+                    <div className="text-center text-light">
+                      <div className="spinner-border spinner-border-sm text-info me-2"></div>
+                      <span className="small">Rendering document page {previewPage}...</span>
+                    </div>
+                  ) : previewBlobUrl ? (
+                    <img
+                      src={previewBlobUrl}
+                      alt={`Document preview page ${previewPage}`}
+                      style={{
+                        maxWidth: '100%',
+                        transform: `scale(${previewZoom / 100}) rotate(${previewRotate}deg)`,
+                        transformOrigin: 'center center',
+                        transition: 'transform 0.2s ease',
+                        borderRadius: '6px',
+                        boxShadow: '0 8px 25px rgba(0,0,0,0.45)',
+                      }}
+                    />
+                  ) : (
+                    <div className="text-center text-secondary small">
+                      <i className="bi bi-file-earmark-image fs-3 d-block mb-1"></i>
+                      Preview image unavailable
+                    </div>
+                  )}
+                </div>
+
+                {document.documentType === 'AADHAR_CARD' && (
+                  <div className="mt-2 pt-2 border-top d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <span className="text-muted small" style={{ fontSize: '0.73rem' }}>
+                      <i className="bi bi-shield-lock-fill text-success me-1"></i>
+                      UIDAI Compliance: Redact first 8 digits before archiving
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-success py-1 px-2 d-inline-flex align-items-center gap-1"
+                      style={{ fontSize: '0.74rem' }}
+                      onClick={handleDownloadMaskedAadhaar}
+                      disabled={downloadingMasked}
+                    >
+                      <i className="bi bi-download"></i>
+                      <span>{downloadingMasked ? 'Generating...' : 'Download Masked Aadhaar'}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className={showSplitPreview ? 'col-xl-7 col-lg-7 col-12' : 'col-12'}>
+        <div className="card-enterprise p-4 h-100">
           {/* Identity & Personal Info Section */}
           <div className="result-category-header">
             <i className="bi bi-person-vcard text-primary"></i>
@@ -1053,6 +1329,8 @@ export const DocumentResultPage: React.FC = () => {
             </>
           )}
         </div>
+          </div>
+        </div>
       )}
 
       {/* TAB 2: Extracted Text */}
@@ -1199,7 +1477,7 @@ export const DocumentResultPage: React.FC = () => {
         <div className="card-enterprise p-3">
           <div className="terminal-window">
             <div className="terminal-header">
-              <div className="d-flex align-items-center gap-2">
+              <div className="d-flex align-items-center gap-2 flex-wrap">
                 <div className="terminal-dots">
                   <span className="terminal-dot red"></span>
                   <span className="terminal-dot yellow"></span>
@@ -1208,17 +1486,35 @@ export const DocumentResultPage: React.FC = () => {
                 <span className="text-secondary small font-monospace ms-2">
                   payload-response.json
                 </span>
+                <div className="btn-group btn-group-sm ms-2" role="group" aria-label="JSON payload view mode">
+                  <button
+                    type="button"
+                    data-testid="json-mode-compact"
+                    className={`btn btn-sm py-0 px-2 ${compactJsonView ? 'btn-primary' : 'btn-outline-secondary text-light'}`}
+                    onClick={() => setCompactJsonView(true)}
+                  >
+                    Compact
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="json-mode-full"
+                    className={`btn btn-sm py-0 px-2 ${!compactJsonView ? 'btn-primary' : 'btn-outline-secondary text-light'}`}
+                    onClick={() => setCompactJsonView(false)}
+                  >
+                    Full
+                  </button>
+                </div>
               </div>
               <button
                 className="btn btn-sm btn-outline-light d-inline-flex align-items-center gap-1"
-                onClick={() => handleCopy(JSON.stringify(ocrResult, null, 2), 'raw_json')}
+                onClick={() => handleCopy(JSON.stringify(activeJsonPayload, null, 2), 'raw_json')}
               >
                 <i className={`bi bi-${copiedField === 'raw_json' ? 'check-lg text-success' : 'clipboard'}`}></i>
                 <span>{copiedField === 'raw_json' ? 'Copied' : 'Copy JSON'}</span>
               </button>
             </div>
-            <pre className="terminal-body mb-0">
-              {JSON.stringify(ocrResult, null, 2)}
+            <pre className="terminal-body mb-0" data-testid="json-payload-pre">
+              {JSON.stringify(activeJsonPayload, null, 2)}
             </pre>
           </div>
         </div>

@@ -59,6 +59,137 @@ public class ImagePreProcessor {
         return addWhiteMargin(scaled, 24);
     }
 
+    /**
+     * High-recovery preprocessing pass invoked when initial OCR confidence falls below 70%:
+     * 1. Estimates text line skew angle (-6 deg to +6 deg) using horizontal projection profile variance and deskews.
+     * 2. Applies local block adaptive contrast enhancement to recover shadowed or unevenly lit camera scans.
+     */
+    public BufferedImage deskewAndAdaptiveEnhance(BufferedImage original) {
+        if (original == null) return null;
+        try {
+            BufferedImage scaled = upscaleIfSmall(original, 1500);
+            BufferedImage gray = toGrayscale(scaled);
+            double skewAngle = estimateSkewAngleDegrees(gray);
+            BufferedImage deskewed = Math.abs(skewAngle) >= 0.4 ? rotateImage(gray, -skewAngle) : gray;
+            BufferedImage adaptive = adaptiveLocalContrast(deskewed, 32);
+            BufferedImage padded = addWhiteMargin(adaptive, 28);
+            return sharpen(toGrayscale(padded));
+        } catch (Exception e) {
+            log.warn("Deskew & adaptive contrast pass failed, using standard preprocess: {}", e.getMessage());
+            return preprocess(original);
+        }
+    }
+
+    private double estimateSkewAngleDegrees(BufferedImage gray) {
+        int w = gray.getWidth();
+        int h = gray.getHeight();
+        int stepX = Math.max(1, w / 350);
+        int stepY = Math.max(1, h / 350);
+
+        double bestAngle = 0.0;
+        double maxVariance = -1.0;
+
+        for (double angle = -6.0; angle <= 6.0; angle += 0.75) {
+            double rad = Math.toRadians(angle);
+            double sin = Math.sin(rad);
+            double cos = Math.cos(rad);
+            int cx = w / 2;
+            int cy = h / 2;
+
+            int[] rowProfile = new int[h];
+            for (int y = 0; y < h; y += stepY) {
+                for (int x = 0; x < w; x += stepX) {
+                    int lum = gray.getRaster().getSample(x, y, 0);
+                    if (lum < 165) {
+                        int projY = (int) Math.round(-(x - cx) * sin + (y - cy) * cos + cy);
+                        if (projY >= 0 && projY < h) {
+                            rowProfile[projY] += (255 - lum);
+                        }
+                    }
+                }
+            }
+
+            double sum = 0;
+            double sumSq = 0;
+            int count = 0;
+            for (int v : rowProfile) {
+                if (v > 0) {
+                    sum += v;
+                    sumSq += (double) v * v;
+                    count++;
+                }
+            }
+            if (count > 5) {
+                double mean = sum / count;
+                double variance = (sumSq / count) - (mean * mean);
+                if (variance > maxVariance) {
+                    maxVariance = variance;
+                    bestAngle = angle;
+                }
+            }
+        }
+        return bestAngle;
+    }
+
+    private BufferedImage rotateImage(BufferedImage src, double degrees) {
+        int w = src.getWidth();
+        int h = src.getHeight();
+        BufferedImage rotated = new BufferedImage(w, h, BufferedImage.TYPE_BYTE_GRAY);
+        Graphics2D g2d = rotated.createGraphics();
+        g2d.setColor(Color.WHITE);
+        g2d.fillRect(0, 0, w, h);
+        g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g2d.rotate(Math.toRadians(degrees), w / 2.0, h / 2.0);
+        g2d.drawImage(src, 0, 0, null);
+        g2d.dispose();
+        return rotated;
+    }
+
+    private BufferedImage adaptiveLocalContrast(BufferedImage gray, int tileSize) {
+        int w = gray.getWidth();
+        int h = gray.getHeight();
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_BYTE_GRAY);
+
+        for (int ty = 0; ty < h; ty += tileSize) {
+            for (int tx = 0; tx < w; tx += tileSize) {
+                int tw = Math.min(tileSize, w - tx);
+                int th = Math.min(tileSize, h - ty);
+                int sum = 0;
+                int min = 255;
+                int max = 0;
+                int count = tw * th;
+
+                for (int y = ty; y < ty + th; y++) {
+                    for (int x = tx; x < tx + tw; x++) {
+                        int lum = gray.getRaster().getSample(x, y, 0);
+                        sum += lum;
+                        if (lum < min) min = lum;
+                        if (lum > max) max = lum;
+                    }
+                }
+
+                int mean = sum / Math.max(1, count);
+                int range = max - min;
+
+                for (int y = ty; y < ty + th; y++) {
+                    for (int x = tx; x < tx + tw; x++) {
+                        int lum = gray.getRaster().getSample(x, y, 0);
+                        int enhanced;
+                        if (range > 28) {
+                            enhanced = (lum < mean - 10)
+                                    ? Math.max(0, (lum - min) * 200 / Math.max(1, mean - min))
+                                    : Math.min(255, 215 + (lum - mean) * 40 / Math.max(1, max - mean));
+                        } else {
+                            enhanced = lum > 150 ? 250 : lum;
+                        }
+                        out.getRaster().setSample(x, y, 0, Math.max(0, Math.min(255, enhanced)));
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
     private BufferedImage upscaleIfSmall(BufferedImage image, int targetMinDimension) {
         int w = image.getWidth();
         int h = image.getHeight();

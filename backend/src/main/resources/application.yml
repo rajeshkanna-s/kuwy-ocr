@@ -68,3 +68,13 @@ app:
   jwt:
     secret: ${JWT_SECRET:kuwy-enterprise-ocr-local-dev-jwt-secret-key-32chars}
     expiration-seconds: ${JWT_EXPIRATION_SECONDS:86400}
+  mail:
+    enabled: ${SMTP_ENABLED:false}
+    host: ${SMTP_HOST:smtp.gmail.com}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    from: ${SMTP_FROM:noreply@kuwy.in}
+    starttls: ${SMTP_STARTTLS:true}
+  retention:
+    days: ${DOCUMENT_RETENTION_DAYS:30}

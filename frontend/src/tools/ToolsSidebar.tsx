@@ -58,8 +58,12 @@ export const MENU_SECTIONS: MenuSection[] = [
         ],
     },
     {
-        id: 'loans-emi', label: 'Loans & EMI', icon: WalletCards,
+        id: 'loans-emi', label: 'Loans & Auto-Finance', icon: WalletCards,
         items: [
+            { id: 'used-vs-new-car-loan', label: 'Used vs New Car Loan', icon: Car },
+            { id: 'loan-prepayment-calculator', label: 'Loan Prepayment & Foreclosure', icon: ArrowDownRight },
+            { id: 'flat-to-reducing-calculator', label: 'Dealer Payout & Flat-to-Reducing', icon: Percent },
+            { id: 'vehicle-idv-depreciation', label: 'Vehicle IDV & Depreciation', icon: Shield },
             { id: 'loan-calculator', label: 'Loan Calculator', icon: Landmark },
             { id: 'emi-calculator', label: 'EMI Calculator', icon: CreditCard },
             { id: 'loan-compare', label: 'Loan Compare Calculator', icon: GitCompare },

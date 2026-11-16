@@ -53,19 +53,21 @@ public class DocumentController {
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Operation(summary = "Upload a document for OCR and text extraction")
+    @Operation(summary = "Upload a document for OCR and text extraction (supports optional async webhookUrl callback)")
     public ResponseEntity<DocumentUploadResponse> uploadDocument(
             @Parameter(description = "Document file (.jpg, .png, .pdf, .txt, .doc, .docx)")
             @RequestParam("file") MultipartFile file,
-            @Parameter(description = "Document type: AADHAR_CARD, PAN_CARD, RC_COPY, VOTER_ID, PASSPORT, LICENCE_COPY, INVOICE_BILL, DO_COPY, OTHERS")
-            @RequestParam(value = "documentType", defaultValue = "OTHERS") String documentType,
+            @Parameter(description = "Document type: AUTO, AADHAR_CARD, PAN_CARD, RC_COPY, VOTER_ID, PASSPORT, LICENCE_COPY, INVOICE_BILL, DO_COPY, OTHERS")
+            @RequestParam(value = "documentType", defaultValue = "AUTO") String documentType,
             @Parameter(description = "Language code (default: eng)")
             @RequestParam(value = "language", defaultValue = "eng") String language,
+            @Parameter(description = "Optional HTTPS/HTTP webhook callback URL invoked when OCR finishes")
+            @RequestParam(value = "webhookUrl", required = false) String webhookUrl,
             @RequestHeader(value = "X-Client-Source", required = false) String sourceHeader,
             HttpServletRequest request) {
 
         String source = resolveSource(request, sourceHeader);
-        DocumentUploadResponse response = documentService.uploadDocument(file, documentType, language, source, request);
+        DocumentUploadResponse response = documentService.uploadDocument(file, documentType, language, webhookUrl, source, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -86,6 +88,79 @@ public class DocumentController {
         }
         String source = resolveSource(request, sourceHeader);
         return ResponseEntity.ok(documentService.listDocuments(query, documentType, status, source, request));
+    }
+
+    @GetMapping("/my")
+    @Operation(summary = "List and search documents uploaded by the currently authenticated user")
+    public ResponseEntity<List<DocumentResponse>> listMyDocuments(
+            @RequestParam(value = "query", required = false) String query,
+            @RequestParam(value = "documentType", required = false) String documentType,
+            @RequestParam(value = "status", required = false) String status,
+            @RequestHeader(value = "X-Client-Source", required = false) String sourceHeader,
+            HttpServletRequest request) {
+
+        String source = resolveSource(request, sourceHeader);
+        return ResponseEntity.ok(documentService.listMyDocuments(query, documentType, status, source, request));
+    }
+
+    @PostMapping("/kyc-packet-check")
+    @Operation(summary = "Cross-check multiple KYC / Loan Packet documents for Name, DOB, Address, and Chassis consistency")
+    public ResponseEntity<com.kuwy.ocr.dto.KycPacketCheckResponse> checkKycPacket(
+            @RequestBody com.kuwy.ocr.dto.KycPacketCheckRequest packetRequest,
+            @RequestHeader(value = "X-Client-Source", required = false) String sourceHeader,
+            HttpServletRequest request) {
+
+        String source = resolveSource(request, sourceHeader);
+        return ResponseEntity.ok(documentService.checkKycPacket(packetRequest.getDocumentIds(), source, request));
+    }
+
+    @GetMapping(value = "/{id}/file")
+    @Operation(summary = "Stream original document file or rendered preview image inline")
+    public ResponseEntity<byte[]> getDocumentFile(
+            @PathVariable("id") Long id,
+            @RequestParam(value = "page", defaultValue = "1") int page,
+            HttpServletRequest request) {
+
+        byte[] png = documentService.getDocumentPreviewPagePng(id, page, request);
+        return ResponseEntity.ok()
+                .contentType(MediaType.IMAGE_PNG)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"document_" + id + "_page_" + page + ".png\"")
+                .header(HttpHeaders.CACHE_CONTROL, "private, max-age=60")
+                .body(png);
+    }
+
+    @GetMapping(value = "/{id}/preview-page", produces = MediaType.IMAGE_PNG_VALUE)
+    @Operation(summary = "Render a specific document page (1-indexed) as PNG for side-by-side OCR preview")
+    public ResponseEntity<byte[]> previewDocumentPage(
+            @PathVariable("id") Long id,
+            @RequestParam(value = "page", defaultValue = "1") int page,
+            HttpServletRequest request) {
+
+        byte[] png = documentService.getDocumentPreviewPagePng(id, page, request);
+        return ResponseEntity.ok()
+                .contentType(MediaType.IMAGE_PNG)
+                .header(HttpHeaders.CACHE_CONTROL, "private, max-age=60")
+                .body(png);
+    }
+
+    @GetMapping(value = "/{id}/masked-download", produces = MediaType.IMAGE_PNG_VALUE)
+    @Operation(summary = "Download UIDAI-compliant masked Aadhaar image with first 8 digits permanently blacked out")
+    public ResponseEntity<Resource> downloadMaskedAadhaar(
+            @PathVariable("id") Long id,
+            @RequestHeader(value = "X-Client-Source", required = false) String sourceHeader,
+            HttpServletRequest request) {
+
+        String source = resolveSource(request, sourceHeader);
+        DocumentResponse doc = documentService.getDocument(id, source, request);
+        byte[] png = documentService.generateMaskedAadhaarPng(id, source, request);
+        String baseName = doc.getOriginalFileName() != null ? doc.getOriginalFileName().replaceAll("\\.[^.]+$", "") : ("aadhaar_" + id);
+        String safeFilename = SecuritySanitizer.sanitizeFilenameForHeader(baseName + "_masked_uidai.png", "masked_aadhaar.png");
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeFilename + "\"")
+                .contentType(MediaType.IMAGE_PNG)
+                .contentLength(png.length)
+                .body(new ByteArrayResource(png));
     }
 
     @PutMapping("/{id}/fields")
@@ -123,14 +198,19 @@ public class DocumentController {
     }
 
     @GetMapping("/{id}/result")
-    @Operation(summary = "Get full OCR result as structured JSON with pages, blocks, and confidence scores")
-    public ResponseEntity<OcrResultDto> getResult(
+    @Operation(summary = "Get OCR result as structured JSON (supports ?compact=true for key extracted fields only)")
+    public ResponseEntity<?> getResult(
             @PathVariable("id") Long id,
+            @RequestParam(value = "compact", required = false, defaultValue = "false") boolean compact,
             @RequestHeader(value = "X-Client-Source", required = false) String sourceHeader,
             HttpServletRequest request) {
 
         String source = resolveSource(request, sourceHeader);
-        return ResponseEntity.ok(documentService.getOcrResult(id, source, request));
+        OcrResultDto dto = documentService.getOcrResult(id, source, request);
+        if (compact) {
+            return ResponseEntity.ok(DocumentService.toCompactOcrPayload(dto));
+        }
+        return ResponseEntity.ok(dto);
     }
 
     @GetMapping(value = "/{id}/text", produces = MediaType.TEXT_PLAIN_VALUE)
@@ -149,6 +229,7 @@ public class DocumentController {
     public ResponseEntity<Resource> downloadResult(
             @PathVariable("id") Long id,
             @RequestParam(value = "format", defaultValue = "txt") String format,
+            @RequestParam(value = "compact", required = false) Boolean compact,
             @RequestHeader(value = "X-Client-Source", required = false) String sourceHeader,
             HttpServletRequest request) {
 
@@ -160,8 +241,12 @@ public class DocumentController {
 
         if ("json".equalsIgnoreCase(format)) {
             OcrResultDto resultDto = documentService.getOcrResult(id, source, request);
+            boolean useCompact = compact != null
+                    ? compact
+                    : DocumentService.isCompactDocumentType(resultDto.getDocumentType());
+            Object payload = useCompact ? DocumentService.toCompactOcrPayload(resultDto) : resultDto;
             try {
-                data = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(resultDto);
+                data = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(payload);
             } catch (Exception e) {
                 log.error("Failed to serialize OCR result JSON for download of document #{}: {}", id, e.getMessage(), e);
                 data = "{}".getBytes(StandardCharsets.UTF_8);

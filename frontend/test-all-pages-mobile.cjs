@@ -67,7 +67,7 @@ async function run() {
 
   console.log('Clicking "Sign In" button...');
   await page.click('button[type="submit"]');
-  await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 5000 }).catch(() => {});
+  await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 5000 }).catch(() => { });
   await sleep(1000);
   console.log('Logged in successfully! Current URL:', page.url());
   testReport.push({ page: 'Login Page', overflow: of1.hasOverflow, status: 'PASS' });
@@ -220,8 +220,8 @@ async function run() {
   await clickWithText(page, 'cURL (Default)');
   await sleep(300);
 
-  console.log('Switching to Tab 2: Document OCR & KYC APIs...');
-  await clickWithText(page, 'Document OCR & KYC APIs');
+  console.log('Switching to Tab 2: Document OCR APIs...');
+  await clickWithText(page, 'Document OCR APIs');
   await sleep(500);
   const of13 = await checkOverflow(page, 'API Docs - OCR Tab');
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, '19_api_docs_ocr.png') });

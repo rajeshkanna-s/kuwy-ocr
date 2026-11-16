@@ -1,13 +1,16 @@
 package com.kuwy.ocr;
 
 import com.kuwy.ocr.dto.OcrResultDto;
+import com.kuwy.ocr.exception.InvalidFileException;
 import com.kuwy.ocr.ocr.OcrEngine;
 import com.kuwy.ocr.pdf.service.PdfProcessingEngine;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
+import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.BeforeEach;
@@ -99,7 +102,32 @@ class PdfProcessingEngineToolTest {
         engine.unlockPdf(enc256, "secret256", unlocked256);
         try (PDDocument doc = Loader.loadPDF(unlocked256)) {
             assertEquals(1, doc.getNumberOfPages());
+            assertFalse(doc.isEncrypted());
         }
+
+        // Unprotected PDF must be rejected by both probe & unlockPdf
+        assertFalse(engine.isPdfEncrypted(input));
+        File rejectedOut = tempDir.resolve("should_not_exist.pdf").toFile();
+        assertThrows(InvalidFileException.class, () -> engine.unlockPdf(input, "secret128", rejectedOut));
+        assertFalse(rejectedOut.exists());
+
+        // Wrong open password must be rejected
+        assertTrue(engine.isPdfEncrypted(enc128));
+        assertThrows(IllegalArgumentException.class, () -> engine.unlockPdf(enc128, "wrongpass", rejectedOut));
+
+        // Owner-locked PDF (no open password) rejects wrong owner password and unlocks with valid owner password
+        File ownerOnly = tempDir.resolve("owner_only.pdf").toFile();
+        try (PDDocument doc = Loader.loadPDF(input)) {
+            StandardProtectionPolicy ownerPolicy = new StandardProtectionPolicy("ownerKey99", "", new AccessPermission());
+            ownerPolicy.setEncryptionKeyLength(128);
+            doc.protect(ownerPolicy);
+            doc.save(ownerOnly);
+        }
+        assertTrue(engine.isPdfEncrypted(ownerOnly));
+        assertThrows(IllegalArgumentException.class, () -> engine.unlockPdf(ownerOnly, "wrongOwner", rejectedOut));
+        File ownerUnlocked = tempDir.resolve("owner_unlocked.pdf").toFile();
+        engine.unlockPdf(ownerOnly, "ownerKey99", ownerUnlocked);
+        assertFalse(engine.isPdfEncrypted(ownerUnlocked));
     }
 
     @Test
@@ -140,5 +168,14 @@ class PdfProcessingEngineToolTest {
         File outLowQ = engine.compressImage(List.of(sampleImg), 0.25f, imgHighComp.toFile());
         assertTrue(outHighQ.exists() && outLowQ.exists());
         assertTrue(outLowQ.length() <= outHighQ.length());
+    }
+
+    @Test
+    void renderPdfThumbnailsWithZeroMaxPagesReturnsMetadataOnlyPageCount(@TempDir Path tempDir) throws IOException {
+        File pdf3 = createSamplePdf(tempDir, "three_pages.pdf", 3);
+        var meta = engine.renderPdfThumbnails(pdf3, 0);
+        assertEquals(3, meta.get("pageCount"));
+        assertEquals(0, meta.get("renderedCount"));
+        assertTrue(((List<?>) meta.get("pages")).isEmpty());
     }
 }

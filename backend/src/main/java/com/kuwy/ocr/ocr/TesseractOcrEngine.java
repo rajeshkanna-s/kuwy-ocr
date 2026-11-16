@@ -328,6 +328,36 @@ public class TesseractOcrEngine implements OcrEngine {
                 ? Math.round((confSum / mergedBlocks.size()) * 100.0) / 100.0
                 : Math.max(pass1.getConfidence(), Math.max(pass2.getConfidence(), pass3.getConfidence()));
 
+        // Low-Confidence (< 70%) Deskew + Adaptive Local Contrast + Multi-Language Fallback Recovery Pass
+        if (finalConf < 70.0) {
+            log.info("Page {} initial OCR confidence is {}% (< 70%). Running deskew + adaptive contrast + multi-language recovery pass...", pageNum, finalConf);
+            try {
+                BufferedImage deskewedAdaptive = imagePreProcessor.deskewAndAdaptiveEnhance(originalImage);
+                String fallbackLang = (language == null || !language.contains("+")) ? "eng+tam+hin" : language;
+                Tesseract tessRecovery = createTesseractInstance(fallbackLang, ITessAPI.TessPageSegMode.PSM_AUTO);
+                OcrPageDto recoveryPass = runSinglePass(tessRecovery, deskewedAdaptive, pageNum);
+                if (recoveryPass.getText() != null && !recoveryPass.getText().isBlank()) {
+                    for (String rLine : recoveryPass.getText().split("\\r?\\n")) {
+                        String trimmed = rLine.trim();
+                        if (!trimmed.isEmpty()) {
+                            seenLines.add(trimmed);
+                        }
+                    }
+                    finalPageText = String.join("\n", seenLines).trim();
+                }
+                if (recoveryPass.getConfidence() > finalConf) {
+                    double boosted = Math.round(((finalConf * 0.4) + (recoveryPass.getConfidence() * 0.6)) * 100.0) / 100.0;
+                    warnings.add("Low-confidence recovery pass (deskew + adaptive contrast + multi-language) improved confidence from "
+                            + finalConf + "% to " + Math.max(boosted, recoveryPass.getConfidence()) + "%.");
+                    finalConf = Math.max(boosted, recoveryPass.getConfidence());
+                } else {
+                    warnings.add("Executed deskew + adaptive contrast recovery pass for low-confidence scan (" + finalConf + "%).");
+                }
+            } catch (Exception ex) {
+                log.warn("Low-confidence recovery pass failed on page {}: {}", pageNum, ex.getMessage());
+            }
+        }
+
         if (lowConfCount > 0 && !mergedBlocks.isEmpty()) {
             double ratio = (double) lowConfCount / mergedBlocks.size();
             if (ratio > 0.35) {

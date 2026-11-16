@@ -41,6 +41,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final UserTokenRepository userTokenRepository;
     private final UserRepository userRepository;
     private final List<String> allowedOrigins;
+    private com.kuwy.ocr.auth.service.ApiKeyService apiKeyService;
 
     @Autowired
     public JwtAuthenticationFilter(
@@ -57,6 +58,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .toList();
+    }
+
+    @Autowired(required = false)
+    public void setApiKeyService(com.kuwy.ocr.auth.service.ApiKeyService apiKeyService) {
+        this.apiKeyService = apiKeyService;
     }
 
     public JwtAuthenticationFilter(JwtTokenService jwtTokenService, ObjectMapper objectMapper) {
@@ -76,6 +82,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         // Whitelist public auth endpoints and API documentation
         return path.equals("/api/v1/auth/signup") ||
                path.equals("/api/v1/auth/login") ||
+               path.equals("/api/v1/auth/verify-otp") ||
+               path.equals("/api/v1/auth/resend-otp") ||
+               path.equals("/api/v1/auth/forgot-password") ||
+               path.equals("/api/v1/auth/reset-password") ||
                path.startsWith("/v3/api-docs") ||
                path.startsWith("/swagger-ui") ||
                path.equals("/swagger-ui.html") ||
@@ -89,6 +99,31 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         String authHeader = request.getHeader("Authorization");
+        String apiKeyHeader = request.getHeader("X-API-Key");
+
+        // Machine-to-Machine API Key authentication (X-API-Key: kwy_... or Authorization: ApiKey kwy_...)
+        String candidateApiKey = null;
+        if (apiKeyHeader != null && apiKeyHeader.trim().startsWith("kwy_")) {
+            candidateApiKey = apiKeyHeader.trim();
+        } else if (authHeader != null && authHeader.startsWith("ApiKey ")) {
+            candidateApiKey = authHeader.substring(7).trim();
+        } else if (authHeader != null && authHeader.startsWith("Bearer kwy_")) {
+            candidateApiKey = authHeader.substring(7).trim();
+        }
+
+        if (candidateApiKey != null && apiKeyService != null) {
+            Optional<com.kuwy.ocr.auth.service.ApiKeyService.ValidatedApiKey> validKey =
+                    apiKeyService.validateAndRecordUsage(candidateApiKey);
+            if (validKey.isPresent()) {
+                var keyInfo = validKey.get();
+                request.setAttribute("AUTHENTICATED_USER_EMAIL", keyInfo.ownerEmail());
+                request.setAttribute("AUTHENTICATED_USER_ROLE", keyInfo.role());
+                request.setAttribute("AUTHENTICATED_API_KEY_NAME", keyInfo.keyName());
+                filterChain.doFilter(request, response);
+                return;
+            }
+        }
+
         // Bearer JWT Token authentication
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String token = authHeader.substring(7).trim();

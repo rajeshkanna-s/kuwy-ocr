@@ -27,7 +27,11 @@ const GstVatCalculator = React.lazy(() => import('./calculators/GstVatCalculator
 const TdsCalculator = React.lazy(() => import('./calculators/TdsCalculator').then(m => ({ default: m.TdsCalculator })));
 const BusinessValuationCalculator = React.lazy(() => import('./calculators/BusinessValuationCalculator').then(m => ({ default: m.BusinessValuationCalculator })));
 
-// Loans & EMI
+// Loans & EMI & Auto-Finance
+const UsedVsNewCarLoanCalculator = React.lazy(() => import('./calculators/UsedVsNewCarLoanCalculator').then(m => ({ default: m.UsedVsNewCarLoanCalculator })));
+const LoanPrepaymentCalculator = React.lazy(() => import('./calculators/LoanPrepaymentCalculator').then(m => ({ default: m.LoanPrepaymentCalculator })));
+const FlatToReducingCalculator = React.lazy(() => import('./calculators/FlatToReducingCalculator').then(m => ({ default: m.FlatToReducingCalculator })));
+const VehicleIdvCalculator = React.lazy(() => import('./calculators/VehicleIdvCalculator').then(m => ({ default: m.VehicleIdvCalculator })));
 const LoanCalculator = React.lazy(() => import('./calculators/LoanCalculator').then(m => ({ default: m.LoanCalculator })));
 const EmiCalculator = React.lazy(() => import('./calculators/EmiCalculator').then(m => ({ default: m.EmiCalculator })));
 const LoanCompareCalculator = React.lazy(() => import('./calculators/LoanCompareCalculator').then(m => ({ default: m.LoanCompareCalculator })));
@@ -105,7 +109,11 @@ const TOOL_COMPONENTS: Record<string, React.ComponentType<any>> = {
   'tds-calculator': TdsCalculator,
   'business-valuation': BusinessValuationCalculator,
 
-  // Loans & EMI
+  // Loans & EMI & Auto-Finance
+  'used-vs-new-car-loan': UsedVsNewCarLoanCalculator,
+  'loan-prepayment-calculator': LoanPrepaymentCalculator,
+  'flat-to-reducing-calculator': FlatToReducingCalculator,
+  'vehicle-idv-depreciation': VehicleIdvCalculator,
   'loan-calculator': LoanCalculator,
   'emi-calculator': EmiCalculator,
   'loan-compare': LoanCompareCalculator,

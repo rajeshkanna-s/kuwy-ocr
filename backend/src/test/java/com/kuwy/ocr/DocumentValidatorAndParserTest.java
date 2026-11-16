@@ -67,7 +67,7 @@ public class DocumentValidatorAndParserTest {
         String ocrText = """
                 INCOME TAX DEPARTMENT
                 GOVT OF INDIA
-                ABCDE1234F
+                ABCPK1234F
                 RAJESH KANNAN
                 SANKARAN
                 15/08/1990
@@ -83,7 +83,7 @@ public class DocumentValidatorAndParserTest {
         ExtractedFieldsDto fields = parser.parse(ocrText, pages, DocumentType.PAN_CARD);
 
         assertNotNull(fields);
-        assertEquals("ABCDE1234F", fields.getId());
+        assertEquals("ABCPK1234F", fields.getId());
         assertEquals("RAJESH KANNAN", fields.getName());
         assertEquals("15/08/1990", fields.getDob());
 

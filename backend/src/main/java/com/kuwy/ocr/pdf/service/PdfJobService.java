@@ -107,6 +107,12 @@ public class PdfJobService {
                     validatedInputs.add(stored);
                     storedFiles.add(stored.path().toFile());
                 }
+                if (toolType == PdfToolType.UNLOCK && !storedFiles.isEmpty()) {
+                    if (!processingEngine.isPdfEncrypted(storedFiles.get(0))) {
+                        throw new InvalidFileException(
+                                "This PDF is not password protected. Unlock PDF only accepts password-protected PDFs.");
+                    }
+                }
             } else if (hasHtmlSnippet) {
                 Path targetPath = inputDir.resolve("00_direct_input.html");
                 Files.writeString(targetPath, params.getHtmlContent(), StandardCharsets.UTF_8);
@@ -219,11 +225,8 @@ public class PdfJobService {
                     resultFile = processingEngine.pdfToImages(inputFiles.get(0), fmt, dpi, outputDir);
                 }
                 case WATERMARK -> {
-                    String text = (params != null && params.getWatermarkText() != null) ? params.getWatermarkText() : "CONFIDENTIAL";
-                    float opacity = (params != null && params.getWatermarkOpacity() != null) ? params.getWatermarkOpacity() : 0.35f;
-                    int size = (params != null && params.getWatermarkFontSize() != null) ? params.getWatermarkFontSize() : 50;
                     resultFile = new File(outputDir, "watermarked_document.pdf");
-                    processingEngine.addWatermark(inputFiles.get(0), text, opacity, size, resultFile);
+                    processingEngine.addWatermarkAdvanced(inputFiles.get(0), params, resultFile);
                 }
                 case PAGE_NUMBERS -> {
                     String pos = (params != null && params.getPageNumberPosition() != null) ? params.getPageNumberPosition() : "BOTTOM_CENTER";
@@ -262,14 +265,12 @@ public class PdfJobService {
                     resultFile = processingEngine.compressImage(inputFiles, q, outputDir);
                 }
                 case EDIT_PDF -> {
-                    String txt = (params != null) ? params.getCustomText() : "Approved";
-                    Float x = (params != null) ? params.getXPosition() : null;
-                    Float y = (params != null) ? params.getYPosition() : null;
-                    Integer size = (params != null) ? params.getCustomFontSize() : null;
-                    String color = (params != null) ? params.getTextColor() : null;
                     File sig = (inputFiles.size() > 1) ? inputFiles.get(1) : null;
                     resultFile = new File(outputDir, "edited_document.pdf");
-                    processingEngine.editPdf(inputFiles.get(0), txt, x, y, size, color, sig, resultFile);
+                    processingEngine.editPdfAdvanced(inputFiles.get(0), params, sig, resultFile);
+                }
+                case PIPELINE -> {
+                    resultFile = processingEngine.executePipeline(inputFiles, params, outputDir);
                 }
                 case IMAGE_TO_TEXT -> {
                     String lang = (params != null && params.getOcrLanguage() != null) ? params.getOcrLanguage() : "eng";
@@ -343,6 +344,49 @@ public class PdfJobService {
         return jobRepository.findRecentJobsForOwner(clamped, ownerEmail, admin).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
+    }
+
+    @FunctionalInterface
+    private interface TempPdfFunction<T> {
+        T apply(File pdfFile) throws IOException;
+    }
+
+    private <T> T withValidatedTempPdf(MultipartFile file, String prefix, String emptyMsg, TempPdfFunction<T> fn) {
+        if (file == null || file.isEmpty()) {
+            throw new InvalidFileException(emptyMsg);
+        }
+        Path tempDir = null;
+        try {
+            tempDir = Files.createTempDirectory(prefix);
+            PdfFileValidationHelper.ValidatedStoredFile stored = PdfFileValidationHelper.saveAndValidate(
+                    file, tempDir, 0, ".pdf", PdfFileValidationHelper.ExpectedKind.PDF, tika);
+            return fn.apply(stored.path().toFile());
+        } catch (InvalidFileException e) {
+            throw e;
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to inspect PDF file: " + e.getMessage(), e);
+        } finally {
+            if (tempDir != null) {
+                PdfFileValidationHelper.deleteRecursivelyQuietly(tempDir);
+            }
+        }
+    }
+
+    public Map<String, Object> checkPdfEncrypted(MultipartFile file) {
+        boolean encrypted = withValidatedTempPdf(
+                file,
+                "kuwy_enc_",
+                "PDF file is required to check encryption status.",
+                processingEngine::isPdfEncrypted);
+        return Map.of("encrypted", encrypted);
+    }
+
+    public Map<String, Object> renderThumbnailsForUpload(MultipartFile file, int maxPages) {
+        return withValidatedTempPdf(
+                file,
+                "kuwy_thumb_",
+                "PDF file is required for thumbnail rendering.",
+                pdf -> processingEngine.renderPdfThumbnails(pdf, maxPages));
     }
 
     private PdfJobResponse mapToResponse(PdfJob job) {

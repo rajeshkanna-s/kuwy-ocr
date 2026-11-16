@@ -19,6 +19,11 @@ public class User {
     private String passwordHash;
     private String role;
     private Boolean isActive;
+    private Boolean emailVerified;
+    private String otpCodeHash;
+    private LocalDateTime otpExpiresAt;
+    private String resetTokenHash;
+    private LocalDateTime resetExpiresAt;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

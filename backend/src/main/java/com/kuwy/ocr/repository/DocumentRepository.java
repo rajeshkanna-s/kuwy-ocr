@@ -36,6 +36,10 @@ public class DocumentRepository {
         doc.setStatus(DocumentStatus.valueOf(rs.getString("status")));
         doc.setLanguage(rs.getString("language"));
         doc.setOwnerEmail(rs.getString("owner_email"));
+        try {
+            doc.setWebhookUrl(rs.getString("webhook_url"));
+        } catch (Exception ignored) {
+        }
         doc.setErrorMessage(rs.getString("error_message"));
         doc.setExtractionCount(rs.getInt("extraction_count"));
         doc.setApiAccessCount(rs.getInt("api_access_count"));
@@ -82,6 +86,12 @@ public class DocumentRepository {
         Number key = keyHolder.getKey();
         if (key != null) {
             doc.setId(key.longValue());
+            if (doc.getWebhookUrl() != null && !doc.getWebhookUrl().isBlank()) {
+                try {
+                    jdbcTemplate.update("UPDATE documents SET webhook_url = ? WHERE id = ?", doc.getWebhookUrl().trim(), doc.getId());
+                } catch (Exception ignored) {
+                }
+            }
         }
         return doc;
     }
@@ -94,6 +104,12 @@ public class DocumentRepository {
     public void updateStoragePath(Long id, String storagePath) {
         String sql = "UPDATE documents SET storage_path = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?";
         jdbcTemplate.update(sql, storagePath, id);
+    }
+
+    public void updateDocumentType(Long id, com.kuwy.ocr.model.DocumentType documentType) {
+        if (documentType == null) return;
+        String sql = "UPDATE documents SET document_type = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?";
+        jdbcTemplate.update(sql, documentType.name(), id);
     }
 
     public void incrementExtractionCount(Long id) {

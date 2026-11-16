@@ -1,6 +1,7 @@
 package com.kuwy.ocr.model;
 
 public enum DocumentType {
+    AUTO("Auto-Detect"),
     AADHAR_CARD("Aadhar Card"),
     PAN_CARD("PAN Card"),
     RC_COPY("RC Copy"),

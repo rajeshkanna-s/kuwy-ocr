@@ -20,7 +20,8 @@ public enum PdfToolType {
     IMAGE_TO_TEXT("Image to Text", "Optimize", "Extract plain text and structured data from images using OCR."),
     ORGANIZE_PDF("Organize PDF", "Organize", "Reorder, rotate, or delete PDF pages easily with custom sequence."),
     HTML_TO_PDF("HTML to PDF", "Convert", "Convert HTML code or web page documents directly into PDF format."),
-    CROP_PDF("Crop PDF", "Edit", "Crop page margins, trim white space, and resize PDF page boundaries.");
+    CROP_PDF("Crop PDF", "Edit", "Crop page margins, trim white space, and resize PDF page boundaries."),
+    PIPELINE("Multi-Step Pipeline", "Automate", "Chain Merge, Compress, Watermark, Page Numbers, and AES Password Protection in one click.");
 
     private final String displayName;
     private final String category;

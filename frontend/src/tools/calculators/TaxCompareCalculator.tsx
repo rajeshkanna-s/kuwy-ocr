@@ -3,6 +3,7 @@ import { BarChart3, ArrowRight, TrendingDown, TrendingUp, Equal } from 'lucide-r
 import { AY_CONFIGS, AY_OPTIONS, computeOldSlabTax, computeOldSurcharge, applyOldMarginalRelief } from './OldRegimeTaxCalculator';
 import { NEW_AY_CONFIGS, NEW_AY_OPTIONS, computeNewSlabTax, computeNewSurcharge, applyNewMarginalRelief, computeNew87ARebate } from './NewRegimeTaxCalculator';
 import type { AgeKey } from './OldRegimeTaxCalculator';
+import { exportCalculatorPdfReport } from '../../utils/exportCalculatorPdfReport';
 import './calculators.css';
 
 // ═══ Tax Compare Calculator — Old Regime vs New Regime (multi-AY) ═══
@@ -114,7 +115,7 @@ export const TaxCompareCalculator: React.FC = () => {
 
   return (
     <div style={{ maxWidth: 860, margin: '0 auto', padding: 16 }}>
-      <div style={{ background: 'linear-gradient(135deg, #db2777, #9333ea)', borderRadius: 16, padding: '18px 22px', color: 'white', marginBottom: 16 }}>
+      <div style={{ background: 'linear-gradient(135deg, #db2777, #9333ea)', borderRadius: 16, padding: '18px 22px', color: 'white', marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <BarChart3 size={20} />
           <div>
@@ -122,6 +123,43 @@ export const TaxCompareCalculator: React.FC = () => {
             <p style={{ margin: 0, fontSize: 10, opacity: 0.85 }}>Old Regime ({oldAY}) vs New Regime ({newAY}) · Side by Side</p>
           </div>
         </div>
+        {oldResult && newResult && (
+          <button
+            type="button"
+            onClick={() =>
+              exportCalculatorPdfReport({
+                title: `Income Tax Regime Comparison Report (${newAY})`,
+                subtitle: 'Old Tax Regime vs New Tax Regime Side-by-Side Computation',
+                category: 'Kuwy Business & Tax Suite',
+                metrics: [
+                  { label: 'Gross Total Income', value: fmt(oldResult.grossIncome) },
+                  { label: `Old Regime Tax (${oldAY})`, value: fmt(oldResult.totalTax) },
+                  { label: `New Regime Tax (${newAY})`, value: fmt(newResult.totalTax) },
+                  { label: 'Net Tax Savings', value: fmt(Math.abs(saving)), highlight: true },
+                ],
+                tables: [
+                  {
+                    heading: 'Old Regime vs New Regime Tax Computation',
+                    headers: ['Particulars', `Old Regime (${oldAY})`, `New Regime (${newAY})`],
+                    rows: [
+                      ['Gross Income', fmt(oldResult.grossIncome), fmt(newResult.grossIncome)],
+                      ['Total Deductions Claimed', fmt(oldResult.totalDeductions), fmt(newResult.totalDeductions)],
+                      ['Net Taxable Income', fmt(oldResult.taxableIncome), fmt(newResult.taxableIncome)],
+                      ['Tax Before Rebate', fmt(oldResult.taxBeforeRebate), fmt(newResult.taxBeforeRebate)],
+                      ['Section 87A Rebate', fmt(oldResult.rebate87A), fmt(newResult.rebate87A)],
+                      ['Surcharge + Health & Education Cess (4%)', fmt(oldResult.surcharge + oldResult.cess), fmt(newResult.surcharge + newResult.cess)],
+                      ['Total Tax Payable', fmt(oldResult.totalTax), fmt(newResult.totalTax)],
+                      ['Effective Tax Rate', `${oldResult.effectiveRate}%`, `${newResult.effectiveRate}%`],
+                    ],
+                  },
+                ],
+              })
+            }
+            style={{ background: '#ffffff', color: '#9333ea', border: 'none', borderRadius: 999, padding: '6px 14px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+          >
+            Download PDF Report
+          </button>
+        )}
       </div>
 
       <div style={{ background: 'white', borderRadius: 14, border: '1px solid #e2e8f0', padding: 16 }}>
@@ -159,9 +197,11 @@ export const TaxCompareCalculator: React.FC = () => {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 0, border: '1px solid #e2e8f0', borderRadius: 10, overflow: 'hidden' }}>
             {([['below60', 'Below 60', '(Regular)'], ['senior', '60 – 79', '(Senior)'], ['superSenior', '80+', '(Super Senior)']] as const).map(([key, label, sub]) => (
               <button key={key} onClick={() => setAgeCategory(key)}
-                style={{ padding: '8px 6px', border: 'none', cursor: 'pointer', textAlign: 'center', transition: 'all 0.2s',
+                style={{
+                  padding: '8px 6px', border: 'none', cursor: 'pointer', textAlign: 'center', transition: 'all 0.2s',
                   background: ageCategory === key ? '#9333ea' : '#f8fafc', color: ageCategory === key ? 'white' : '#475569',
-                  borderRight: key !== 'superSenior' ? '1px solid #e2e8f0' : 'none' }}>
+                  borderRight: key !== 'superSenior' ? '1px solid #e2e8f0' : 'none'
+                }}>
                 <div style={{ fontSize: 10, fontWeight: 700 }}>{label}</div>
                 <div style={{ fontSize: 8, opacity: 0.8 }}>{sub}</div>
               </button>

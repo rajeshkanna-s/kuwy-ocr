@@ -13,6 +13,7 @@ public class Document {
     private DocumentStatus status;
     private String language;
     private String ownerEmail;
+    private String webhookUrl;
     private String errorMessage;
     private Integer extractionCount = 0;
     private Integer apiAccessCount = 0;
@@ -121,6 +122,14 @@ public class Document {
 
     public void setOwnerEmail(String ownerEmail) {
         this.ownerEmail = ownerEmail;
+    }
+
+    public String getWebhookUrl() {
+        return webhookUrl;
+    }
+
+    public void setWebhookUrl(String webhookUrl) {
+        this.webhookUrl = webhookUrl;
     }
 
     public String getErrorMessage() {

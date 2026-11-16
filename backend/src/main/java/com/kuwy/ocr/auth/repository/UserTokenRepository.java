@@ -45,5 +45,20 @@ public class UserTokenRepository {
         );
         return count != null && count > 0;
     }
+
+    public int revokeAllTokensForUser(Long userId) {
+        if (userId == null) return 0;
+        return jdbcTemplate.update("UPDATE user_tokens SET revoked = TRUE WHERE user_id = ? AND revoked = FALSE", userId);
+    }
+
+    public int countActiveTokensForUser(Long userId) {
+        if (userId == null) return 0;
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM user_tokens WHERE user_id = ? AND revoked = FALSE AND expires_at > CURRENT_TIMESTAMP",
+                Integer.class,
+                userId
+        );
+        return count != null ? count : 0;
+    }
 }
 

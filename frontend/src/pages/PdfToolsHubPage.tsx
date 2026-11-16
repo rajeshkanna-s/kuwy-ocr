@@ -107,7 +107,7 @@ export const PDF_TOOLS: PdfToolItem[] = [
     description: 'Convert scanned or image-based PDF pages into searchable, copyable text using Tesseract OCR.',
     icon: 'bi-eye',
     color: '#7c3aed',
-    badge: 'AI Powered',
+    badge: 'Tesseract OCR',
     endpoint: '/optimize/ocr',
     multiple: false,
     acceptedFormats: '.pdf',
@@ -248,6 +248,18 @@ export const PDF_TOOLS: PdfToolItem[] = [
     multiple: false,
     acceptedFormats: '.pdf',
   },
+  {
+    id: 'pipeline',
+    title: 'Multi-Step PDF Pipeline',
+    category: 'Optimize',
+    description: 'Chain Merge, Compress, Watermark, Page Numbers, and 256-bit AES Password Protection in one automated workflow.',
+    icon: 'bi-diagram-3-fill',
+    color: '#7c3aed',
+    badge: 'Workflow',
+    endpoint: '/pipeline/execute',
+    multiple: true,
+    acceptedFormats: '.pdf,.jpg,.jpeg,.png,.webp',
+  },
 ];
 
 export const PdfToolsHubPage: React.FC = () => {
@@ -325,7 +337,7 @@ export const PdfToolsHubPage: React.FC = () => {
                 onClick={() => navigate('/ocr')}
               >
                 <i className="bi bi-file-earmark-person"></i>
-                <span>Document OCR & KYC</span>
+                <span>Document OCR</span>
               </button>
               {isAdminUser() && (
                 <button
@@ -350,9 +362,8 @@ export const PdfToolsHubPage: React.FC = () => {
             return (
               <button
                 key={c.key}
-                className={`btn btn-sm ${
-                  active ? 'btn-primary shadow-xs' : 'btn-outline-secondary bg-white'
-                } fw-semibold d-inline-flex align-items-center gap-1.5 transition-all`}
+                className={`btn btn-sm ${active ? 'btn-primary shadow-xs' : 'btn-outline-secondary bg-white'
+                  } fw-semibold d-inline-flex align-items-center gap-1.5 transition-all`}
                 style={{ fontSize: '0.8rem', borderRadius: '10px', padding: '6px 14px' }}
                 onClick={() => setSelectedCategory(c.key)}
               >
@@ -417,72 +428,72 @@ export const PdfToolsHubPage: React.FC = () => {
       ) : (
         /* PDF Tool Cards Grid */
         <div className="row g-3">
-        {filteredTools.map((tool) => (
-          <div className="col-xl-3 col-lg-4 col-md-6 col-12" key={tool.id}>
-            <div
-              className="pdf-tool-card h-100 p-3 d-flex flex-column justify-content-between"
-              onClick={() => navigate(`/pdf-tools/${tool.id}`)}
-              style={{
-                ['--tool-color' as any]: tool.color,
-              }}
-            >
-              <div>
-                <div className="d-flex align-items-center justify-content-between mb-3">
-                  <div
-                    className="pdf-tool-icon-wrapper d-flex align-items-center justify-content-center shadow-xs"
-                    style={{
-                      width: '46px',
-                      height: '46px',
-                      borderRadius: '12px',
-                      background: `${tool.color}18`,
-                      color: tool.color,
-                      fontSize: '1.35rem',
-                    }}
-                  >
-                    <i className={`bi ${tool.icon}`}></i>
+          {filteredTools.map((tool) => (
+            <div className="col-xl-3 col-lg-4 col-md-6 col-12" key={tool.id}>
+              <div
+                className="pdf-tool-card h-100 p-3 d-flex flex-column justify-content-between"
+                onClick={() => navigate(`/pdf-tools/${tool.id}`)}
+                style={{
+                  ['--tool-color' as any]: tool.color,
+                }}
+              >
+                <div>
+                  <div className="d-flex align-items-center justify-content-between mb-3">
+                    <div
+                      className="pdf-tool-icon-wrapper d-flex align-items-center justify-content-center shadow-xs"
+                      style={{
+                        width: '46px',
+                        height: '46px',
+                        borderRadius: '12px',
+                        background: `${tool.color}18`,
+                        color: tool.color,
+                        fontSize: '1.35rem',
+                      }}
+                    >
+                      <i className={`bi ${tool.icon}`}></i>
+                    </div>
+
+                    <div className="d-flex align-items-center gap-1">
+                      {tool.badge && (
+                        <span
+                          className="badge font-monospace"
+                          style={{
+                            background: `${tool.color}15`,
+                            color: tool.color,
+                            border: `1px solid ${tool.color}35`,
+                            fontSize: '0.68rem',
+                          }}
+                        >
+                          {tool.badge}
+                        </span>
+                      )}
+                      <span className="badge bg-light text-muted border font-monospace" style={{ fontSize: '0.68rem' }}>
+                        {tool.category}
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="d-flex align-items-center gap-1">
-                    {tool.badge && (
-                      <span
-                        className="badge font-monospace"
-                        style={{
-                          background: `${tool.color}15`,
-                          color: tool.color,
-                          border: `1px solid ${tool.color}35`,
-                          fontSize: '0.68rem',
-                        }}
-                      >
-                        {tool.badge}
-                      </span>
-                    )}
-                    <span className="badge bg-light text-muted border font-monospace" style={{ fontSize: '0.68rem' }}>
-                      {tool.category}
-                    </span>
-                  </div>
+                  <h6 className="fw-bold text-slate-900 mb-1" style={{ fontSize: '0.98rem' }}>
+                    {tool.title}
+                  </h6>
+                  <p className="text-muted small mb-3" style={{ fontSize: '0.78rem', lineHeight: '1.5' }}>
+                    {tool.description}
+                  </p>
                 </div>
 
-                <h6 className="fw-bold text-slate-900 mb-1" style={{ fontSize: '0.98rem' }}>
-                  {tool.title}
-                </h6>
-                <p className="text-muted small mb-3" style={{ fontSize: '0.78rem', lineHeight: '1.5' }}>
-                  {tool.description}
-                </p>
-              </div>
-
-              <div className="pt-2 border-top d-flex align-items-center justify-content-between">
-                <span className="text-muted small font-monospace" style={{ fontSize: '0.7rem' }}>
-                  {tool.multiple ? 'Batch files supported' : 'Single PDF file'}
-                </span>
-                <span className="text-primary fw-bold small d-inline-flex align-items-center gap-1 pdf-tool-arrow">
-                  <span>Open Tool</span>
-                  <i className="bi bi-arrow-right"></i>
-                </span>
+                <div className="pt-2 border-top d-flex align-items-center justify-content-between">
+                  <span className="text-muted small font-monospace" style={{ fontSize: '0.7rem' }}>
+                    {tool.multiple ? 'Batch files supported' : 'Single PDF file'}
+                  </span>
+                  <span className="text-primary fw-bold small d-inline-flex align-items-center gap-1 pdf-tool-arrow">
+                    <span>Open Tool</span>
+                    <i className="bi bi-arrow-right"></i>
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
       )}
     </div>
   );

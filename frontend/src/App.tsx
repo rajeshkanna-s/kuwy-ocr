@@ -12,6 +12,8 @@ import { PdfToolWorkspacePage } from './pages/PdfToolWorkspacePage';
 import { ApiDocsPage } from './pages/ApiDocsPage';
 import { LoginPage } from './pages/LoginPage';
 import { SignUpPage } from './pages/SignUpPage';
+import { MyDocumentsPage } from './pages/MyDocumentsPage';
+import { AdminUsersPage } from './pages/AdminUsersPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { KuwyToolsPortal } from './tools/KuwyToolsPortal';
 
@@ -49,7 +51,7 @@ export const App: React.FC = () => {
             {/* Public Portal Homepage */}
             <Route path="/" element={<HomePage />} />
 
-            {/* Document OCR & KYC Workspace */}
+            {/* Document OCR Workspace */}
             <Route
               path="/ocr"
               element={
@@ -104,6 +106,22 @@ export const App: React.FC = () => {
               element={
                 <ProtectedRoute requireAdmin>
                   <DocumentListPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/my-documents"
+              element={
+                <ProtectedRoute>
+                  <MyDocumentsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/users"
+              element={
+                <ProtectedRoute requireAdmin>
+                  <AdminUsersPage />
                 </ProtectedRoute>
               }
             />

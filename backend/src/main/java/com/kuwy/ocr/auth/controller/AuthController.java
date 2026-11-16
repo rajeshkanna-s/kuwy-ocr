@@ -65,5 +65,56 @@ public class AuthController {
         return ResponseEntity.ok(profile);
     }
 
+    @PostMapping("/verify-otp")
+    @Operation(summary = "Verify 6-digit email OTP code for a @kuwy.in account")
+    public ResponseEntity<Map<String, Object>> verifyOtp(@RequestBody Map<String, String> payload) {
+        return ResponseEntity.ok(authService.verifyEmailOtp(payload.get("email"), payload.get("otp")));
+    }
+
+    @PostMapping("/resend-otp")
+    @Operation(summary = "Resend 6-digit email verification OTP code")
+    public ResponseEntity<Map<String, Object>> resendOtp(@RequestBody Map<String, String> payload) {
+        return ResponseEntity.ok(authService.resendVerificationOtp(payload.get("email")));
+    }
+
+    @PostMapping("/forgot-password")
+    @Operation(summary = "Request a 6-digit password reset OTP for a @kuwy.in email address")
+    public ResponseEntity<Map<String, Object>> forgotPassword(@RequestBody Map<String, String> payload) {
+        return ResponseEntity.ok(authService.initiateForgotPassword(payload.get("email")));
+    }
+
+    @PostMapping("/reset-password")
+    @Operation(summary = "Reset password using 6-digit OTP sent to @kuwy.in email")
+    public ResponseEntity<Map<String, Object>> resetPassword(@RequestBody Map<String, String> payload) {
+        String otpOrCode = payload.get("otp") != null ? payload.get("otp") : payload.get("code");
+        String newPwd = payload.get("newPassword");
+        String confirmPwd = payload.get("confirmPassword") != null ? payload.get("confirmPassword") : newPwd;
+        return ResponseEntity.ok(authService.resetPasswordWithOtp(
+                payload.get("email"),
+                otpOrCode,
+                newPwd,
+                confirmPwd
+        ));
+    }
+
+    @PostMapping("/change-password")
+    @Operation(summary = "Change password for the currently authenticated user")
+    public ResponseEntity<Map<String, Object>> changePassword(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @RequestBody Map<String, String> payload) {
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        String token = authHeader.substring(7).trim();
+        String newPwd = payload.get("newPassword");
+        String confirmPwd = payload.get("confirmPassword") != null ? payload.get("confirmPassword") : newPwd;
+        return ResponseEntity.ok(authService.changePassword(
+                token,
+                payload.get("currentPassword"),
+                newPwd,
+                confirmPwd
+        ));
+    }
+
 }
 

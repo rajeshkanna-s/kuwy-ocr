@@ -69,6 +69,7 @@ public final class PdfFileValidationHelper {
             case IMAGES_TO_PDF, COMPRESS_IMAGE, IMAGE_TO_TEXT -> ExpectedKind.IMAGE;
             case WORD_TO_PDF -> ExpectedKind.WORD;
             case HTML_TO_PDF -> ExpectedKind.HTML;
+            case PIPELINE -> ExpectedKind.IMAGE_OR_PDF;
             default -> ExpectedKind.PDF;
         };
     }

@@ -118,7 +118,7 @@ export const HomePage: React.FC = () => {
         title: `${doc.name} OCR & Extraction`,
         desc: doc.desc,
         category: 'ocr',
-        categoryLabel: 'Document OCR & KYC',
+        categoryLabel: 'Document OCR',
         path: `/ocr?type=${doc.id}`,
         iconType: 'bs',
         iconName: doc.icon,
@@ -217,9 +217,13 @@ export const HomePage: React.FC = () => {
               </span>
             </div>
             <div className="d-flex align-items-center gap-2">
-              {currentUser.role === 'ROLE_ADMIN' && (
+              {currentUser.role === 'ROLE_ADMIN' ? (
                 <Link to="/documents" className="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 small fw-semibold">
                   <i className="bi bi-folder2-open me-1 text-primary"></i> My Repository
+                </Link>
+              ) : (
+                <Link to="/my-documents" className="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 small fw-semibold">
+                  <i className="bi bi-clock-history me-1 text-primary"></i> My Recent Uploads
                 </Link>
               )}
               <Link to="/ocr" className="btn btn-sm btn-danger rounded-pill px-3 py-1 small fw-semibold shadow-xs">
@@ -469,11 +473,10 @@ export const HomePage: React.FC = () => {
           <div className="d-flex gap-2 overflow-x-auto pb-2 mb-4 scrollbar-none" style={{ WebkitOverflowScrolling: 'touch' }}>
             <button
               onClick={() => setActiveCategory('all')}
-              className={`btn btn-sm rounded-pill px-3 py-1.5 fw-semibold text-nowrap d-inline-flex align-items-center gap-1.5 ${
-                activeCategory === 'all'
+              className={`btn btn-sm rounded-pill px-3 py-1.5 fw-semibold text-nowrap d-inline-flex align-items-center gap-1.5 ${activeCategory === 'all'
                   ? 'btn-danger text-white shadow-xs'
                   : 'btn-outline-secondary bg-white text-slate-700 border-slate-200'
-              }`}
+                }`}
             >
               <Compass size={15} />
               <span>All Capabilities ({allSearchableTools.length})</span>
@@ -481,23 +484,21 @@ export const HomePage: React.FC = () => {
 
             <button
               onClick={() => setActiveCategory('ocr')}
-              className={`btn btn-sm rounded-pill px-3 py-1.5 fw-semibold text-nowrap d-inline-flex align-items-center gap-1.5 ${
-                activeCategory === 'ocr'
+              className={`btn btn-sm rounded-pill px-3 py-1.5 fw-semibold text-nowrap d-inline-flex align-items-center gap-1.5 ${activeCategory === 'ocr'
                   ? 'btn-danger text-white shadow-xs'
                   : 'btn-outline-secondary bg-white text-slate-700 border-slate-200'
-              }`}
+                }`}
             >
               <i className="bi bi-file-earmark-person-fill"></i>
-              <span>Document OCR & KYC ({KYC_DOCS.length})</span>
+              <span>Document OCR ({KYC_DOCS.length})</span>
             </button>
 
             <button
               onClick={() => setActiveCategory('pdf')}
-              className={`btn btn-sm rounded-pill px-3 py-1.5 fw-semibold text-nowrap d-inline-flex align-items-center gap-1.5 ${
-                activeCategory === 'pdf'
+              className={`btn btn-sm rounded-pill px-3 py-1.5 fw-semibold text-nowrap d-inline-flex align-items-center gap-1.5 ${activeCategory === 'pdf'
                   ? 'btn-danger text-white shadow-xs'
                   : 'btn-outline-secondary bg-white text-slate-700 border-slate-200'
-              }`}
+                }`}
             >
               <i className="bi bi-file-earmark-pdf-fill"></i>
               <span>PDF Suite (25+)</span>
@@ -505,11 +506,10 @@ export const HomePage: React.FC = () => {
 
             <button
               onClick={() => setActiveCategory('tax')}
-              className={`btn btn-sm rounded-pill px-3 py-1.5 fw-semibold text-nowrap d-inline-flex align-items-center gap-1.5 ${
-                activeCategory === 'tax'
+              className={`btn btn-sm rounded-pill px-3 py-1.5 fw-semibold text-nowrap d-inline-flex align-items-center gap-1.5 ${activeCategory === 'tax'
                   ? 'btn-danger text-white shadow-xs'
                   : 'btn-outline-secondary bg-white text-slate-700 border-slate-200'
-              }`}
+                }`}
             >
               <Calculator size={15} />
               <span>Financial & Tax ({POPULAR_CALCULATORS.length})</span>
@@ -517,11 +517,10 @@ export const HomePage: React.FC = () => {
 
             <button
               onClick={() => setActiveCategory('dev')}
-              className={`btn btn-sm rounded-pill px-3 py-1.5 fw-semibold text-nowrap d-inline-flex align-items-center gap-1.5 ${
-                activeCategory === 'dev'
+              className={`btn btn-sm rounded-pill px-3 py-1.5 fw-semibold text-nowrap d-inline-flex align-items-center gap-1.5 ${activeCategory === 'dev'
                   ? 'btn-danger text-white shadow-xs'
                   : 'btn-outline-secondary bg-white text-slate-700 border-slate-200'
-              }`}
+                }`}
             >
               <Cpu size={15} />
               <span>Developer Toolkit ({POPULAR_DEV_TOOLS.length})</span>
@@ -555,18 +554,18 @@ export const HomePage: React.FC = () => {
                             tool.category === 'ocr'
                               ? '#eff6ff'
                               : tool.category === 'pdf'
-                              ? '#fef2f2'
-                              : tool.category === 'tax'
-                              ? '#ecfdf5'
-                              : '#f5f3ff',
+                                ? '#fef2f2'
+                                : tool.category === 'tax'
+                                  ? '#ecfdf5'
+                                  : '#f5f3ff',
                           color:
                             tool.category === 'ocr'
                               ? '#2563eb'
                               : tool.category === 'pdf'
-                              ? '#dc2626'
-                              : tool.category === 'tax'
-                              ? '#059669'
-                              : '#6366f1',
+                                ? '#dc2626'
+                                : tool.category === 'tax'
+                                  ? '#059669'
+                                  : '#6366f1',
                         }}
                       >
                         {tool.iconType === 'bs' && tool.iconName && (
@@ -625,69 +624,69 @@ export const HomePage: React.FC = () => {
 
       {/* ── DEVELOPER API INTEGRATION SECTION (Admin Only) ── */}
       {currentUser?.role === 'ROLE_ADMIN' && (
-      <section className="py-5 px-3 px-md-4">
-        <div className="container-xl">
-          <div className="bg-white rounded-4 p-4 p-md-5 shadow-sm border border-slate-200">
-            <div className="row align-items-center g-4">
-              <div className="col-12 col-lg-6">
-                <div className="d-inline-flex align-items-center gap-2 bg-slate-100 border border-slate-200 px-3 py-1 rounded-pill small mb-3 text-slate-700">
-                  <Code2 size={15} className="text-danger" />
-                  <span>Developer-First Architecture</span>
-                </div>
-                <h2 className="h3 fw-bold text-slate-900 mb-3">Integrate Kuwy OCR into your Application in 2 Minutes</h2>
-                <p className="text-slate-600 mb-4" style={{ lineHeight: 1.6 }}>
-                  Every feature on this portal is backed by secure, documented REST endpoints. Connect your backend services, mobile apps, or enterprise pipelines with tokenized Bearer authentication.
-                </p>
-                <div className="d-flex flex-wrap gap-2.5">
-                  <Link to="/api-docs" className="btn btn-danger rounded-pill px-4 py-2.5 fw-semibold d-inline-flex align-items-center gap-2 text-decoration-none shadow-xs">
-                    <FileText size={16} />
-                    <span>View Interactive API Docs</span>
-                  </Link>
-                  <a
-                    href="http://localhost:8085/swagger-ui.html"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn-outline-secondary rounded-pill px-4 py-2.5 fw-semibold d-inline-flex align-items-center gap-2 text-decoration-none"
-                  >
-                    <span>Swagger UI</span>
-                    <ExternalLink size={15} />
-                  </a>
-                </div>
-              </div>
-
-              {/* cURL Code Window */}
-              <div className="col-12 col-lg-6">
-                <div className="rounded-3 bg-slate-900 text-white border border-slate-800 p-3 p-md-4 font-monospace shadow-sm">
-                  <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-slate-800">
-                    <div className="d-flex align-items-center gap-1.5">
-                      <span className="rounded-circle d-inline-block bg-danger" style={{ width: 10, height: 10 }}></span>
-                      <span className="rounded-circle d-inline-block bg-warning" style={{ width: 10, height: 10 }}></span>
-                      <span className="rounded-circle d-inline-block bg-success" style={{ width: 10, height: 10 }}></span>
-                      <span className="text-slate-400 ms-2 small" style={{ fontSize: '0.72rem' }}>bash — cURL Upload</span>
-                    </div>
-                    <button
-                      onClick={copyCurl}
-                      className="btn btn-xs btn-outline-secondary text-slate-300 py-1 px-2.5 rounded-pill small d-inline-flex align-items-center gap-1"
-                      style={{ fontSize: '0.75rem' }}
-                    >
-                      {copiedCurl ? <Check size={14} className="text-success" /> : <Copy size={14} />}
-                      <span>{copiedCurl ? 'Copied!' : 'Copy'}</span>
-                    </button>
+        <section className="py-5 px-3 px-md-4">
+          <div className="container-xl">
+            <div className="bg-white rounded-4 p-4 p-md-5 shadow-sm border border-slate-200">
+              <div className="row align-items-center g-4">
+                <div className="col-12 col-lg-6">
+                  <div className="d-inline-flex align-items-center gap-2 bg-slate-100 border border-slate-200 px-3 py-1 rounded-pill small mb-3 text-slate-700">
+                    <Code2 size={15} className="text-danger" />
+                    <span>Developer-First Architecture</span>
                   </div>
-                  <pre className="text-slate-300 small mb-0 overflow-x-auto" style={{ fontSize: '0.78rem', lineHeight: 1.55 }}>
-{`curl -X POST "http://localhost:8085/api/documents" \\
+                  <h2 className="h3 fw-bold text-slate-900 mb-3">Integrate Kuwy OCR into your Application in 2 Minutes</h2>
+                  <p className="text-slate-600 mb-4" style={{ lineHeight: 1.6 }}>
+                    Every feature on this portal is backed by secure, documented REST endpoints. Connect your backend services, mobile apps, or enterprise pipelines with tokenized Bearer authentication.
+                  </p>
+                  <div className="d-flex flex-wrap gap-2.5">
+                    <Link to="/api-docs" className="btn btn-danger rounded-pill px-4 py-2.5 fw-semibold d-inline-flex align-items-center gap-2 text-decoration-none shadow-xs">
+                      <FileText size={16} />
+                      <span>View Interactive API Docs</span>
+                    </Link>
+                    <a
+                      href="http://localhost:8085/swagger-ui.html"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-outline-secondary rounded-pill px-4 py-2.5 fw-semibold d-inline-flex align-items-center gap-2 text-decoration-none"
+                    >
+                      <span>Swagger UI</span>
+                      <ExternalLink size={15} />
+                    </a>
+                  </div>
+                </div>
+
+                {/* cURL Code Window */}
+                <div className="col-12 col-lg-6">
+                  <div className="rounded-3 bg-slate-900 text-white border border-slate-800 p-3 p-md-4 font-monospace shadow-sm">
+                    <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-slate-800">
+                      <div className="d-flex align-items-center gap-1.5">
+                        <span className="rounded-circle d-inline-block bg-danger" style={{ width: 10, height: 10 }}></span>
+                        <span className="rounded-circle d-inline-block bg-warning" style={{ width: 10, height: 10 }}></span>
+                        <span className="rounded-circle d-inline-block bg-success" style={{ width: 10, height: 10 }}></span>
+                        <span className="text-slate-400 ms-2 small" style={{ fontSize: '0.72rem' }}>bash — cURL Upload</span>
+                      </div>
+                      <button
+                        onClick={copyCurl}
+                        className="btn btn-xs btn-outline-secondary text-slate-300 py-1 px-2.5 rounded-pill small d-inline-flex align-items-center gap-1"
+                        style={{ fontSize: '0.75rem' }}
+                      >
+                        {copiedCurl ? <Check size={14} className="text-success" /> : <Copy size={14} />}
+                        <span>{copiedCurl ? 'Copied!' : 'Copy'}</span>
+                      </button>
+                    </div>
+                    <pre className="text-slate-300 small mb-0 overflow-x-auto" style={{ fontSize: '0.78rem', lineHeight: 1.55 }}>
+                      {`curl -X POST "http://localhost:8085/api/documents" \\
   -H "Authorization: Bearer <JWT_TOKEN>" \\
   -H "X-Client-Source: API" \\
   -F "file=@aadhar_sample.pdf" \\
   -F "documentType=AADHAR_CARD" \\
   -F "language=eng"`}
-                  </pre>
+                    </pre>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
       )}
 
       {/* ── PORTAL FOOTER ── */}

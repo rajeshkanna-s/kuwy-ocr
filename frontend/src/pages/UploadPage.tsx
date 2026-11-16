@@ -3,7 +3,7 @@ import type { DragEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, isAdminUser } from '../services/api';
 import { DOCUMENT_TYPE_LABELS } from '../types';
-import type { DocumentType } from '../types';
+import type { DocumentType, DocumentItem, KycPacketCheckResponse } from '../types';
 
 interface UploadItem {
   id: string;
@@ -22,25 +22,34 @@ const DOC_TYPES: {
   color: string;
   hint: string;
 }[] = [
-  { type: 'AADHAR_CARD', label: 'Aadhaar Card', icon: 'bi-person-badge', color: '#2563eb', hint: '12-digit UIDAI, DOB' },
-  { type: 'PAN_CARD', label: 'PAN Card', icon: 'bi-credit-card-2-front', color: '#4f46e5', hint: '10-char ITD number' },
-  { type: 'RC_COPY', label: 'RC Copy', icon: 'bi-car-front', color: '#7c3aed', hint: 'Reg, Chassis & Engine' },
-  { type: 'VOTER_ID', label: 'Voter ID', icon: 'bi-person-vcard', color: '#0891b2', hint: 'EPIC No, Elector' },
-  { type: 'PASSPORT', label: 'Passport', icon: 'bi-passport', color: '#059669', hint: 'Passport No & MRZ' },
-  { type: 'LICENCE_COPY', label: 'Licence Copy', icon: 'bi-card-heading', color: '#d97706', hint: 'Driving Licence No' },
-  { type: 'INVOICE_BILL', label: 'Invoice / Bill', icon: 'bi-receipt', color: '#e11d48', hint: 'Invoice No & Total' },
-  { type: 'DO_COPY', label: 'DO Copy', icon: 'bi-truck', color: '#0d9488', hint: 'Delivery Order & Deal' },
-  { type: 'OTHERS', label: 'General / Others', icon: 'bi-file-earmark-text', color: '#475569', hint: 'Text & Multi-page' },
-];
+    { type: 'AUTO', label: 'Auto-Detect', icon: 'bi-upc-scan', color: '#0f172a', hint: 'Auto-classify KYC type' },
+    { type: 'AADHAR_CARD', label: 'Aadhaar Card', icon: 'bi-person-badge', color: '#2563eb', hint: '12-digit UIDAI, DOB' },
+    { type: 'PAN_CARD', label: 'PAN Card', icon: 'bi-credit-card-2-front', color: '#4f46e5', hint: '10-char ITD number' },
+    { type: 'RC_COPY', label: 'RC Copy', icon: 'bi-car-front', color: '#7c3aed', hint: 'Reg, Chassis & Engine' },
+    { type: 'VOTER_ID', label: 'Voter ID', icon: 'bi-person-vcard', color: '#0891b2', hint: 'EPIC No, Elector' },
+    { type: 'PASSPORT', label: 'Passport', icon: 'bi-passport', color: '#059669', hint: 'Passport No & MRZ' },
+    { type: 'LICENCE_COPY', label: 'Licence Copy', icon: 'bi-card-heading', color: '#d97706', hint: 'Driving Licence No' },
+    { type: 'INVOICE_BILL', label: 'Invoice / Bill', icon: 'bi-receipt', color: '#e11d48', hint: 'Invoice No & Total' },
+    { type: 'DO_COPY', label: 'DO Copy', icon: 'bi-truck', color: '#0d9488', hint: 'Delivery Order & Deal' },
+    { type: 'OTHERS', label: 'General / Others', icon: 'bi-file-earmark-text', color: '#475569', hint: 'Text & Multi-page' },
+  ];
 
 export const UploadPage: React.FC = () => {
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploads, setUploads] = useState<UploadItem[]>([]);
   const [isDragging, setIsDragging] = useState(false);
-  const [selectedType, setSelectedType] = useState<DocumentType>('AADHAR_CARD');
+  const [selectedType, setSelectedType] = useState<DocumentType>('AUTO');
   const [language, setLanguage] = useState('eng');
   const [uploadingAll, setUploadingAll] = useState(false);
+
+  // KYC Loan Packet Cross-Check State
+  const [showPacketMatcher, setShowPacketMatcher] = useState(false);
+  const [myCompletedDocs, setMyCompletedDocs] = useState<DocumentItem[]>([]);
+  const [selectedPacketIds, setSelectedPacketIds] = useState<number[]>([]);
+  const [packetChecking, setPacketChecking] = useState(false);
+  const [packetResult, setPacketResult] = useState<KycPacketCheckResponse | null>(null);
+  const [packetError, setPacketError] = useState<string | null>(null);
 
   const allowedExtensions = ['jpg', 'jpeg', 'png', 'pdf', 'txt', 'doc', 'docx'];
 
@@ -130,6 +139,50 @@ export const UploadPage: React.FC = () => {
     }
 
     setUploadingAll(false);
+  };
+
+  const openPacketMatcher = async () => {
+    setShowPacketMatcher(!showPacketMatcher);
+    if (!showPacketMatcher) {
+      setPacketError(null);
+      try {
+        const docs = await api.listMyDocuments({ status: 'COMPLETED' });
+        setMyCompletedDocs(docs);
+        const queuedCompletedIds = uploads
+          .filter((u) => u.status === 'completed' && u.documentId)
+          .map((u) => u.documentId!);
+        if (queuedCompletedIds.length >= 2) {
+          setSelectedPacketIds(queuedCompletedIds);
+        } else if (docs.length >= 2 && selectedPacketIds.length === 0) {
+          setSelectedPacketIds(docs.slice(0, Math.min(4, docs.length)).map((d) => d.id));
+        }
+      } catch (err: any) {
+        setPacketError(err.response?.data?.message || err.message || 'Could not load completed documents');
+      }
+    }
+  };
+
+  const togglePacketDocSelection = (docId: number) => {
+    setSelectedPacketIds((prev) =>
+      prev.includes(docId) ? prev.filter((id) => id !== docId) : [...prev, docId]
+    );
+  };
+
+  const runKycPacketCrossCheck = async () => {
+    if (selectedPacketIds.length < 2) {
+      setPacketError('Please select at least 2 completed documents (e.g., Aadhaar + PAN + RC Copy).');
+      return;
+    }
+    setPacketChecking(true);
+    setPacketError(null);
+    try {
+      const res = await api.checkKycPacket(selectedPacketIds);
+      setPacketResult(res);
+    } catch (err: any) {
+      setPacketError(err.response?.data?.message || err.message || 'Packet cross-check failed');
+    } finally {
+      setPacketChecking(false);
+    }
   };
 
   const removeItem = (id: string) => {
@@ -222,6 +275,27 @@ export const UploadPage: React.FC = () => {
             </select>
           </div>
 
+          <button
+            type="button"
+            className={`btn btn-toolbar-action shadow-xs py-1 px-2 ${showPacketMatcher ? 'btn-primary' : 'btn-outline-primary bg-white'}`}
+            style={{ fontSize: '0.78rem' }}
+            onClick={openPacketMatcher}
+            title="Cross-check Aadhaar + PAN + RC Copy + DO Copy for Name/DOB/Chassis consistency"
+          >
+            <i className="bi bi-shield-check"></i>
+            <span>Loan Packet Matcher</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-outline-secondary btn-toolbar-action bg-white shadow-xs py-1 px-2"
+            style={{ fontSize: '0.78rem' }}
+            onClick={() => navigate('/my-documents')}
+          >
+            <i className="bi bi-collection text-primary"></i>
+            <span>My Uploads</span>
+          </button>
+
           {isAdminUser() && (
             <button
               className="btn btn-outline-secondary btn-toolbar-action bg-white shadow-xs py-1 px-2"
@@ -234,6 +308,192 @@ export const UploadPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* KYC Loan Packet Cross-Check Drawer */}
+      {showPacketMatcher && (
+        <div className="card-enterprise p-3 mb-3 border-primary shadow-sm animate-fade-in" style={{ background: '#f8fafc' }}>
+          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-2 mb-3 border-bottom">
+            <div>
+              <h6 className="fw-bold mb-0 text-slate-900 d-flex align-items-center gap-2">
+                <i className="bi bi-patch-check-fill text-primary"></i>
+                <span>Multi-Document KYC & Loan Packet Cross-Check</span>
+                <span className="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace" style={{ fontSize: '0.68rem' }}>
+                  Verhoeff + PAN + RTO + Fuzzy Match
+                </span>
+              </h6>
+              <div className="text-muted small" style={{ fontSize: '0.75rem' }}>
+                Select 2 or more processed KYC/Loan documents (Aadhaar, PAN, RC Copy, DO Copy, DL) to verify Name, DOB, Father Name, Address, and Chassis consistency.
+              </div>
+            </div>
+            <div className="d-flex gap-2">
+              <button
+                type="button"
+                className="btn btn-sm btn-primary fw-bold px-3"
+                disabled={packetChecking || selectedPacketIds.length < 2}
+                onClick={runKycPacketCrossCheck}
+              >
+                {packetChecking ? (
+                  <>
+                    <span className="spinner-border spinner-border-sm me-1"></span>
+                    <span>Cross-Checking...</span>
+                  </>
+                ) : (
+                  <>
+                    <i className="bi bi-check2-all me-1"></i>
+                    <span>Compare Selected ({selectedPacketIds.length})</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary bg-white"
+                onClick={() => setShowPacketMatcher(false)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+
+          {packetError && (
+            <div className="alert alert-danger py-2 px-3 small mb-2">{packetError}</div>
+          )}
+
+          {/* Document Selector Pills */}
+          <div className="d-flex flex-wrap gap-2 mb-3">
+            {myCompletedDocs.length === 0 ? (
+              <span className="text-muted small">
+                No completed OCR documents found yet. Upload 2+ documents below and click &quot;Start Extraction&quot; first.
+              </span>
+            ) : (
+              myCompletedDocs.slice(0, 12).map((doc) => {
+                const checked = selectedPacketIds.includes(doc.id);
+                return (
+                  <button
+                    key={doc.id}
+                    type="button"
+                    onClick={() => togglePacketDocSelection(doc.id)}
+                    className={`btn btn-sm d-inline-flex align-items-center gap-2 ${checked ? 'btn-primary shadow-xs' : 'btn-outline-secondary bg-white'
+                      }`}
+                    style={{ fontSize: '0.75rem', borderRadius: '8px' }}
+                  >
+                    <i className={`bi ${checked ? 'bi-check-square-fill' : 'bi-square'}`}></i>
+                    <span className="font-monospace">#{doc.id}</span>
+                    <span className="fw-semibold text-truncate" style={{ maxWidth: '160px' }}>{doc.originalFileName}</span>
+                    <span className="badge bg-light text-dark border" style={{ fontSize: '0.65rem' }}>
+                      {DOCUMENT_TYPE_LABELS[doc.documentType] || doc.documentType}
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+
+          {packetResult && (
+            <div className="bg-white rounded-3 border p-3">
+              <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 pb-2 border-bottom">
+                <div className="d-flex align-items-center gap-2">
+                  <span
+                    className={`badge px-3 py-2 fw-bold ${packetResult.overallStatus === 'APPROVED'
+                        ? 'bg-success text-white'
+                        : packetResult.overallStatus === 'REVIEW_REQUIRED'
+                          ? 'bg-warning text-dark'
+                          : 'bg-danger text-white'
+                      }`}
+                  >
+                    {packetResult.overallStatus === 'APPROVED'
+                      ? 'PACKET CONSISTENT — APPROVED'
+                      : packetResult.overallStatus === 'REVIEW_REQUIRED'
+                        ? 'PARTIAL VARIATION — REVIEW REQUIRED'
+                        : 'DISCREPANCY DETECTED — MISMATCH'}
+                  </span>
+                  <span className="fw-bold text-slate-900 font-monospace">
+                    Compatibility Score: {packetResult.matchScorePercent}%
+                  </span>
+                </div>
+                <span className="text-muted small font-monospace">
+                  {packetResult.totalDocumentsChecked} Documents Analyzed
+                </span>
+              </div>
+
+              {/* Per-Document Checksum Status */}
+              <div className="row g-2 mb-3">
+                {packetResult.documents.map((d) => (
+                  <div className="col-md-3 col-sm-6" key={d.documentId}>
+                    <div className="p-2 rounded border bg-light h-100" style={{ fontSize: '0.75rem' }}>
+                      <div className="d-flex justify-content-between align-items-center mb-1">
+                        <span className="badge bg-dark font-monospace">#{d.documentId}</span>
+                        <span className={`badge ${d.checksumValid ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'}`}>
+                          {d.checksumValid ? 'Checksum OK' : 'Format/Checksum Alert'}
+                        </span>
+                      </div>
+                      <div className="fw-bold text-truncate">{d.documentType}</div>
+                      <div className="font-monospace text-primary small">{d.primaryId || 'No ID'}</div>
+                      <div className="text-muted text-truncate">{d.holderName || 'No Name'}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Field Comparison Table */}
+              <div className="table-responsive mb-2">
+                <table className="table table-sm table-bordered align-middle mb-0" style={{ fontSize: '0.76rem' }}>
+                  <thead className="table-light">
+                    <tr>
+                      <th>KYC Attribute</th>
+                      <th>Status</th>
+                      <th>Similarity</th>
+                      <th>Extracted Values Across Packet</th>
+                      <th>Assessment Note</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {packetResult.fieldComparisons.map((row, i) => (
+                      <tr key={i}>
+                        <td className="fw-bold">{row.fieldName}</td>
+                        <td>
+                          <span
+                            className={`badge ${row.status === 'MATCH'
+                                ? 'bg-success-subtle text-success'
+                                : row.status === 'PARTIAL_MATCH'
+                                  ? 'bg-warning-subtle text-warning-emphasis'
+                                  : row.status === 'MISMATCH'
+                                    ? 'bg-danger-subtle text-danger'
+                                    : 'bg-secondary-subtle text-secondary'
+                              }`}
+                          >
+                            {row.status}
+                          </span>
+                        </td>
+                        <td className="font-monospace fw-bold">{row.similarityPercent}%</td>
+                        <td>
+                          {Object.entries(row.valuesByDocument).map(([docLabel, val]) => (
+                            <div key={docLabel}>
+                              <span className="text-muted">{docLabel}:</span>{' '}
+                              <span className="fw-semibold font-monospace">{val}</span>
+                            </div>
+                          ))}
+                        </td>
+                        <td className="text-muted">{row.note}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {packetResult.discrepancies.length > 0 && (
+                <div className="alert alert-warning py-2 px-3 mb-0 small">
+                  <div className="fw-bold mb-1">Discrepancies Flagged Before Approval:</div>
+                  <ul className="mb-0 ps-3">
+                    {packetResult.discrepancies.map((d, idx) => (
+                      <li key={idx}>{d}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Main 2-Column Split Workspace (Equal Height, Fits Desktop Viewport) */}
       <div className="row g-3 align-items-stretch upload-workspace-row">
@@ -319,51 +579,60 @@ export const UploadPage: React.FC = () => {
             />
 
             <div className="upload-panel-body">
-              {/* Scenario A: Empty State -> Full Card Dropzone */}
+              {/* Scenario A: Empty State -> Medium Balanced Dropzone */}
               {uploads.length === 0 ? (
-                <div
-                  className={`dropzone-compact-empty ${isDragging ? 'dragging' : ''}`}
-                  onDragOver={handleDragOver}
-                  onDragLeave={handleDragLeave}
-                  onDrop={handleDrop}
-                  onClick={() => fileInputRef.current?.click()}
-                >
+                <>
                   <div
-                    className="mb-2 d-flex align-items-center justify-content-center shadow-xs dropzone-icon-anim"
-                    style={{
-                      width: '54px',
-                      height: '54px',
-                      borderRadius: '14px',
-                      background: isDragging ? '#dbeafe' : 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
-                      color: '#2563eb',
-                      fontSize: '1.6rem',
-                      border: '1px solid #bfdbfe',
-                      transition: 'transform 0.2s ease',
-                      transform: isDragging ? 'scale(1.15)' : 'scale(1)',
-                    }}
+                    className={`dropzone-compact-empty mb-2 ${isDragging ? 'dragging' : ''}`}
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
+                    onClick={() => fileInputRef.current?.click()}
                   >
-                    <i className="bi bi-cloud-arrow-up-fill"></i>
+                    <div
+                      className="mb-2 d-flex align-items-center justify-content-center shadow-xs dropzone-icon-anim"
+                      style={{
+                        width: '48px',
+                        height: '48px',
+                        borderRadius: '12px',
+                        background: isDragging ? '#dbeafe' : 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
+                        color: '#2563eb',
+                        fontSize: '1.4rem',
+                        border: '1px solid #bfdbfe',
+                        transition: 'transform 0.2s ease',
+                        transform: isDragging ? 'scale(1.12)' : 'scale(1)',
+                      }}
+                    >
+                      <i className="bi bi-cloud-arrow-up-fill"></i>
+                    </div>
+                    <div className="fw-bold text-slate-900 mb-1" style={{ fontSize: '0.94rem' }}>
+                      <span className="d-none d-md-inline">Drag &amp; drop files here, or </span>
+                      <span className="d-md-none">Tap to choose files, take photo, or </span>
+                      <span className="text-primary text-decoration-underline" style={{ cursor: 'pointer' }}>browse computer</span>
+                    </div>
+                    <p className="text-muted small mb-2 text-center" style={{ fontSize: '0.75rem', maxWidth: '400px' }}>
+                      Supports scanned identity cards, documents, vehicle registers, PDFs, and invoices up to 50MB.
+                    </p>
+                    <div className="d-flex gap-1 flex-wrap justify-content-center">
+                      {['.JPG', '.PNG', '.PDF', '.DOCX', '.TXT'].map((f) => (
+                        <span
+                          key={f}
+                          className="badge bg-white text-secondary border font-monospace shadow-xs"
+                          style={{ fontSize: '0.68rem', fontWeight: 700, padding: '3px 7px' }}
+                        >
+                          {f}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                  <div className="fw-bold text-slate-900 mb-1" style={{ fontSize: '0.98rem' }}>
-                    <span className="d-none d-md-inline">Drag & drop files here, or </span>
-                    <span className="d-md-none">Tap to choose files, take photo, or </span>
-                    <span className="text-primary text-decoration-underline" style={{ cursor: 'pointer' }}>browse computer</span>
+                  <div className="pt-2 border-top d-flex align-items-center justify-content-between text-muted" style={{ fontSize: '0.7rem' }}>
+                    <span className="d-flex align-items-center gap-1">
+                      <i className="bi bi-sliders text-primary"></i>
+                      <span>Auto-Deskew, Contrast Boost &amp; Checksum Validation</span>
+                    </span>
+                    <span className="font-monospace">Multi-file Queue Ready</span>
                   </div>
-                  <p className="text-muted small mb-2 text-center" style={{ fontSize: '0.76rem', maxWidth: '420px' }}>
-                    Supports scanned identity cards, documents, vehicle registers, PDFs, and invoices up to 50MB.
-                  </p>
-                  <div className="d-flex gap-1 flex-wrap justify-content-center">
-                    {['.JPG', '.PNG', '.PDF', '.DOCX', '.TXT'].map((f) => (
-                      <span
-                        key={f}
-                        className="badge bg-white text-secondary border font-monospace shadow-xs"
-                        style={{ fontSize: '0.68rem', fontWeight: 700, padding: '3px 7px' }}
-                      >
-                        {f}
-                      </span>
-                    ))}
-                  </div>
-                </div>
+                </>
               ) : (
                 /* Scenario B: Files Present -> Compact Drop Strip + Scrollable Queue Table */
                 <div className="d-flex flex-column h-100">

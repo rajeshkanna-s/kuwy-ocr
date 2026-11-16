@@ -41,6 +41,7 @@ public class DocumentProcessingService {
     private final AuditService auditService;
     private final OcrProperties ocrProperties;
     private final ObjectMapper objectMapper;
+    private WebhookService webhookService;
 
     public DocumentProcessingService(DocumentRepository documentRepository,
                                      OcrResultRepository ocrResultRepository,
@@ -62,6 +63,11 @@ public class DocumentProcessingService {
         this.auditService = auditService;
         this.ocrProperties = ocrProperties;
         this.objectMapper = objectMapper;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setWebhookService(WebhookService webhookService) {
+        this.webhookService = webhookService;
     }
 
     @Async("ocrTaskExecutor")
@@ -89,6 +95,10 @@ public class DocumentProcessingService {
                     );
                     dto.setExtractedFields(extractedFields);
                     dto.setDocumentType(extractedFields.getDocumentType());
+                    if (extractedFields.getDocumentType() != null && extractedFields.getDocumentType() != doc.getDocumentType()) {
+                        documentRepository.updateDocumentType(documentId, extractedFields.getDocumentType());
+                        doc.setDocumentType(extractedFields.getDocumentType());
+                    }
                     dto.setStatus(DocumentStatus.COMPLETED.name());
 
                     com.kuwy.ocr.validator.DocumentValidator.ValidationResult valResult =
@@ -125,6 +135,10 @@ public class DocumentProcessingService {
             com.kuwy.ocr.dto.ExtractedFieldsDto extractedFields = documentFieldParser.parse(ocrResultDto.getFullText(), ocrResultDto.getPages(), doc.getDocumentType());
             ocrResultDto.setExtractedFields(extractedFields);
             ocrResultDto.setDocumentType(extractedFields.getDocumentType());
+            if (extractedFields.getDocumentType() != null && extractedFields.getDocumentType() != doc.getDocumentType()) {
+                documentRepository.updateDocumentType(documentId, extractedFields.getDocumentType());
+                doc.setDocumentType(extractedFields.getDocumentType());
+            }
 
             // Run validation rules & review checks
             com.kuwy.ocr.validator.DocumentValidator.ValidationResult valResult = documentValidator.validate(extractedFields, ocrResultDto.getAverageConfidence());
@@ -161,9 +175,14 @@ public class DocumentProcessingService {
             // Increment extraction count and update status
             documentRepository.incrementExtractionCount(documentId);
             documentRepository.updateStatus(documentId, DocumentStatus.COMPLETED, null);
+            doc.setStatus(DocumentStatus.COMPLETED);
 
             auditService.logEvent(documentId, "OCR_PROCESSING_COMPLETED", source, "SUCCESS",
                     "Extracted " + ocrResultDto.getTotalPages() + " page(s) in " + ocrResultDto.getProcessingDuration() + " (" + ocrResultDto.getProcessingTimeMs() + "ms). Avg confidence: " + ocrResultDto.getAverageConfidence() + "%", null);
+
+            if (webhookService != null) {
+                webhookService.notifyDocumentWebhook(doc, "document.ocr.completed", ocrResultDto, null);
+            }
 
             log.info("Document ID {} processed successfully in {} ({})", documentId, ocrResultDto.getProcessingDuration(), ocrResultDto.getProcessingDurationDetailed());
 
@@ -177,8 +196,12 @@ public class DocumentProcessingService {
             log.error("Failed to process document ID {}: {}", documentId, e.getMessage(), e);
             String safeErr = SecuritySanitizer.sanitizeErrorMessage(e.getMessage(), "Document OCR processing failed.");
             documentRepository.updateStatus(documentId, DocumentStatus.FAILED, safeErr);
+            doc.setStatus(DocumentStatus.FAILED);
             auditService.logEvent(documentId, "OCR_PROCESSING_FAILED", source, "FAILED",
                     "Processing error: " + safeErr, null);
+            if (webhookService != null) {
+                webhookService.notifyDocumentWebhook(doc, "document.ocr.failed", null, safeErr);
+            }
         }
     }
 }

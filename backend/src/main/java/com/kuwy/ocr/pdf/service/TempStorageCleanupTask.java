@@ -30,10 +30,57 @@ public class TempStorageCleanupTask {
     @Value("${kuwy.ocr.upload-dir:${user.home}/.kuwy-ocr/uploads}")
     private String baseUploadDir;
 
+    @Value("${app.retention.days:30}")
+    private int retentionDays;
+
     @Scheduled(fixedDelay = 1_800_000L, initialDelay = 120_000L)
     public void cleanupExpiredDirectories() {
         pruneSubdirectories(Paths.get(baseUploadDir, "direct-conversions"), DIRECT_CONVERSION_TTL);
         pruneSubdirectories(Paths.get(baseUploadDir, "pdf-jobs"), PDF_JOB_TTL);
+        if (retentionDays > 0) {
+            purgeExpiredKycFiles(retentionDays);
+        }
+    }
+
+    public java.util.Map<String, Object> purgeExpiredKycFiles(int olderThanDays) {
+        int safeDays = Math.max(1, olderThanDays);
+        Instant cutoff = Instant.now().minus(Duration.ofDays(safeDays));
+        Path rootDir = Paths.get(baseUploadDir);
+        int deletedFiles = 0;
+        long freedBytes = 0L;
+
+        if (Files.isDirectory(rootDir)) {
+            try (Stream<Path> children = Files.list(rootDir)) {
+                for (Path p : children.filter(Files::isRegularFile).toList()) {
+                    try {
+                        FileTime mtime = Files.getLastModifiedTime(p);
+                        if (mtime.toInstant().isBefore(cutoff)) {
+                            long sz = Files.size(p);
+                            if (Files.deleteIfExists(p)) {
+                                deletedFiles++;
+                                freedBytes += sz;
+                            }
+                        }
+                    } catch (IOException ignored) {
+                    }
+                }
+            } catch (IOException e) {
+                log.warn("Failed scanning upload dir {} for DPDP retention purge: {}", rootDir, e.getMessage());
+            }
+        }
+
+        pruneSubdirectories(Paths.get(baseUploadDir, "direct-conversions"), DIRECT_CONVERSION_TTL);
+        pruneSubdirectories(Paths.get(baseUploadDir, "pdf-jobs"), PDF_JOB_TTL);
+
+        java.util.Map<String, Object> summary = new java.util.LinkedHashMap<>();
+        summary.put("retentionDaysPolicy", safeDays);
+        summary.put("olderThanDays", safeDays);
+        summary.put("purgedFileCount", deletedFiles);
+        summary.put("purgedDocuments", deletedFiles);
+        summary.put("freedBytes", freedBytes);
+        summary.put("message", "DPDP retention purge completed: removed " + deletedFiles + " expired file(s) (" + freedBytes + " bytes freed) older than " + safeDays + " days.");
+        summary.put("executedAt", java.time.LocalDateTime.now().toString());
+        return summary;
     }
 
     private void pruneSubdirectories(Path parentDir, Duration maxAge) {

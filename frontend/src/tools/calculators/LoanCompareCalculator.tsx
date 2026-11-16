@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Landmark, GitCompare, Info } from 'lucide-react';
+import { exportCalculatorPdfReport } from '../../utils/exportCalculatorPdfReport';
 import './calculators.css';
 
 interface LoanConfig {
@@ -118,7 +119,7 @@ export const LoanCompareCalculator: React.FC = () => {
   return (
     <div style={{ maxWidth: 960, margin: '0 auto', padding: 16 }}>
       {/* Header */}
-      <div style={{ background: 'linear-gradient(135deg, #4f46e5, #3730a3)', borderRadius: 16, padding: '16px 20px', color: 'white', marginBottom: 16 }}>
+      <div style={{ background: 'linear-gradient(135deg, #4f46e5, #3730a3)', borderRadius: 16, padding: '16px 20px', color: 'white', marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <GitCompare size={20} />
           <div>
@@ -126,6 +127,41 @@ export const LoanCompareCalculator: React.FC = () => {
             <p style={{ margin: 0, fontSize: 11, opacity: 0.85 }}>Compare two loan offers side-by-side instantly</p>
           </div>
         </div>
+        {resA && resB && (
+          <button
+            type="button"
+            onClick={() =>
+              exportCalculatorPdfReport({
+                title: 'Loan Option Comparison Statement',
+                subtitle: 'Side-by-Side EMI, Total Interest & Total Repayment Comparison',
+                category: 'Kuwy Loan & Banking Calculators',
+                metrics: [
+                  { label: 'Option 1 Monthly EMI', value: fmt(resA.emi) },
+                  { label: 'Option 2 Monthly EMI', value: fmt(resB.emi) },
+                  { label: 'Option 1 Total Interest', value: fmt(resA.totalInterest) },
+                  { label: 'Net Interest Savings', value: fmt(Math.abs(resA.totalInterest - resB.totalInterest)), highlight: true },
+                ],
+                tables: [
+                  {
+                    heading: 'Loan Option 1 vs Loan Option 2',
+                    headers: ['Parameter', 'Loan Option 1', 'Loan Option 2'],
+                    rows: [
+                      ['Principal Amount', fmt(resA.principal), fmt(resB.principal)],
+                      ['Interest Rate (p.a.)', `${resA.rate}%`, `${resB.rate}%`],
+                      ['Tenure (Months)', resA.months, resB.months],
+                      ['Monthly EMI', fmt(resA.emi), fmt(resB.emi)],
+                      ['Total Interest Payable', fmt(resA.totalInterest), fmt(resB.totalInterest)],
+                      ['Total Repayment Outflow', fmt(resA.totalPayment), fmt(resB.totalPayment)],
+                    ],
+                  },
+                ],
+              })
+            }
+            style={{ background: '#ffffff', color: '#3730a3', border: 'none', borderRadius: 999, padding: '6px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+          >
+            Download PDF Report
+          </button>
+        )}
       </div>
 
       {/* Dual Inputs Grid */}

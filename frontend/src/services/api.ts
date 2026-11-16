@@ -10,7 +10,12 @@ import type {
   SignUpRequest,
   LoginRequest,
   UserProfile,
-  PdfJobResponse
+  PdfJobResponse,
+  KycPacketCheckResponse,
+  AdminUserItem,
+  ApiKeyItem,
+  AdminMetricsResponse,
+  PdfThumbnailsResponse
 } from '../types';
 
 export const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8085/api';
@@ -146,6 +151,58 @@ export const api = {
     }
   },
 
+  async verifyOtp(email: string, otp: string): Promise<{ verified: boolean; message: string }> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.post(`${rootUrl}/api/v1/auth/verify-otp`, { email, otp }, {
+      headers: getAuthHeaders()
+    });
+    const current = getStoredUser();
+    if (current && current.email.toLowerCase() === email.toLowerCase()) {
+      const token = getStoredToken();
+      if (token) {
+        setStoredToken(token, { ...current, emailVerified: true, devOtpPreview: null });
+      }
+    }
+    return response.data;
+  },
+
+  async resendOtp(email: string): Promise<{ sent: boolean; message: string; devOtpPreview?: string | null }> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.post(`${rootUrl}/api/v1/auth/resend-otp`, { email }, {
+      headers: getAuthHeaders()
+    });
+    return response.data;
+  },
+
+  async forgotPassword(email: string): Promise<{ sent: boolean; message: string; devResetCodePreview?: string | null }> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.post(`${rootUrl}/api/v1/auth/forgot-password`, { email });
+    return response.data;
+  },
+
+  async resetPassword(data: {
+    email: string;
+    code: string;
+    newPassword: string;
+    confirmPassword: string;
+  }): Promise<{ reset: boolean; message: string }> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.post(`${rootUrl}/api/v1/auth/reset-password`, data);
+    return response.data;
+  },
+
+  async changePassword(data: {
+    currentPassword: string;
+    newPassword: string;
+    confirmPassword: string;
+  }): Promise<{ updated: boolean; message: string }> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.post(`${rootUrl}/api/v1/auth/change-password`, data, {
+      headers: getAuthHeaders()
+    });
+    return response.data;
+  },
+
   // ============================================================================
   // Document OCR & KYC Extraction APIs
   // ============================================================================
@@ -209,6 +266,47 @@ export const api = {
     return response.data;
   },
 
+  async listMyDocuments(params?: {
+    query?: string;
+    documentType?: string;
+    status?: string;
+  }): Promise<DocumentItem[]> {
+    const response = await apiClient.get<DocumentItem[]>('/documents/my', { params });
+    return response.data;
+  },
+
+  async fetchDocumentPreviewPageBlobUrl(id: number, page: number = 1): Promise<string> {
+    const response = await apiClient.get(`/documents/${id}/preview-page`, {
+      params: { page },
+      responseType: 'blob'
+    });
+    const blob = new Blob([response.data], { type: 'image/png' });
+    return window.URL.createObjectURL(blob);
+  },
+
+  async downloadMaskedAadhaar(id: number, fileName: string): Promise<void> {
+    const response = await apiClient.get(`/documents/${id}/masked-download`, {
+      responseType: 'blob'
+    });
+    const blob = new Blob([response.data], { type: 'image/png' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    const baseName = fileName.replace(/\.[^.]+$/, '');
+    link.setAttribute('download', `${baseName}_masked_uidai.png`);
+    document.body.appendChild(link);
+    link.click();
+    link.parentNode?.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  },
+
+  async checkKycPacket(documentIds: number[]): Promise<KycPacketCheckResponse> {
+    const response = await apiClient.post<KycPacketCheckResponse>('/documents/kyc-packet-check', {
+      documentIds
+    });
+    return response.data;
+  },
+
   async getExtractedText(id: number): Promise<string> {
     const response = await apiClient.get<string>(`/documents/${id}/text`, {
       responseType: 'text'
@@ -224,9 +322,9 @@ export const api = {
     await apiClient.delete(`/documents/${id}`);
   },
 
-  async downloadResult(id: number, format: 'txt' | 'json', fileName: string): Promise<void> {
+  async downloadResult(id: number, format: 'txt' | 'json', fileName: string, compact?: boolean): Promise<void> {
     const response = await apiClient.get(`/documents/${id}/result/download`, {
-      params: { format },
+      params: { format, ...(compact !== undefined ? { compact } : {}) },
       responseType: 'blob'
     });
 
@@ -275,17 +373,22 @@ export const api = {
       files.forEach((f) => formData.append('files', f));
     }
 
-    const queryParams: Record<string, any> = {};
+    // Send parameters as multipart form fields (not URL query params) so large payloads
+    // like signatureDataUrl, textAnnotations JSON, redactionBoxes, and html never hit
+    // Tomcat's HTTP request-header size limit.
     if (params) {
       Object.entries(params).forEach(([k, v]) => {
         if (v !== undefined && v !== null && v !== '') {
-          queryParams[k] = v;
+          if (Array.isArray(v)) {
+            v.forEach((item) => formData.append(k, String(item)));
+          } else {
+            formData.append(k, String(v));
+          }
         }
       });
     }
 
     const response = await axios.post<PdfJobResponse>(targetUrl, formData, {
-      params: queryParams,
       headers: {
         ...getAuthHeaders(),
         'Content-Type': 'multipart/form-data'
@@ -330,6 +433,128 @@ export const api = {
     const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
     const response = await axios.get<PdfJobResponse[]>(`${rootUrl}/api/v1/history`, {
       params: { limit },
+      headers: getAuthHeaders()
+    });
+    return response.data;
+  },
+
+  async getMyPdfJobHistory(limit: number = 30): Promise<PdfJobResponse[]> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.get<PdfJobResponse[]>(`${rootUrl}/api/v1/history/my`, {
+      params: { limit },
+      headers: getAuthHeaders()
+    });
+    return response.data;
+  },
+
+  async previewPdfThumbnails(file: File, maxPages: number = 24): Promise<PdfThumbnailsResponse> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await axios.post<PdfThumbnailsResponse>(`${rootUrl}/api/v1/preview-thumbnails`, formData, {
+      params: { maxPages },
+      headers: {
+        ...getAuthHeaders(),
+        'Content-Type': 'multipart/form-data'
+      }
+    });
+    return response.data;
+  },
+
+  async checkPdfEncrypted(file: File): Promise<{ encrypted: boolean }> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await axios.post<{ encrypted: boolean }>(`${rootUrl}/api/v1/security/check-encrypted`, formData, {
+      headers: {
+        ...getAuthHeaders(),
+        'Content-Type': 'multipart/form-data'
+      }
+    });
+    return response.data;
+  },
+
+  // ============================================================================
+  // Admin Governance, API Keys & Compliance Metrics APIs
+  // ============================================================================
+
+  async listAdminUsers(): Promise<AdminUserItem[]> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.get<AdminUserItem[]>(`${rootUrl}/api/v1/admin/users`, {
+      headers: getAuthHeaders()
+    });
+    return response.data;
+  },
+
+  async toggleAdminUserStatus(userId: number, active: boolean): Promise<{ updated: boolean; isActive: boolean }> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.put(`${rootUrl}/api/v1/admin/users/${userId}/status`, { active }, {
+      headers: getAuthHeaders()
+    });
+    return response.data;
+  },
+
+  async updateAdminUserRole(userId: number, role: string): Promise<{ updated: boolean; role: string }> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.put(`${rootUrl}/api/v1/admin/users/${userId}/role`, { role }, {
+      headers: getAuthHeaders()
+    });
+    return response.data;
+  },
+
+  async revokeAdminUserSessions(userId: number): Promise<{ revokedCount: number; message: string }> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.post(`${rootUrl}/api/v1/admin/users/${userId}/revoke-sessions`, null, {
+      headers: getAuthHeaders()
+    });
+    return response.data;
+  },
+
+  async getAdminMetrics(): Promise<AdminMetricsResponse> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.get<AdminMetricsResponse>(`${rootUrl}/api/v1/admin/metrics`, {
+      headers: getAuthHeaders()
+    });
+    return response.data;
+  },
+
+  async triggerRetentionPurge(olderThanDays: number = 30): Promise<{
+    purgedDocuments: number;
+    freedBytes: number;
+    olderThanDays: number;
+    message: string;
+  }> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.post(`${rootUrl}/api/v1/admin/retention/purge`, { olderThanDays }, {
+      headers: getAuthHeaders()
+    });
+    return response.data;
+  },
+
+  async listApiKeys(): Promise<ApiKeyItem[]> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.get<ApiKeyItem[]>(`${rootUrl}/api/v1/api-keys`, {
+      headers: getAuthHeaders()
+    });
+    return response.data;
+  },
+
+  async createApiKey(data: {
+    keyName: string;
+    scopes?: string;
+    webhookUrl?: string;
+    expiresInDays?: number;
+  }): Promise<ApiKeyItem> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.post<ApiKeyItem>(`${rootUrl}/api/v1/api-keys`, data, {
+      headers: getAuthHeaders()
+    });
+    return response.data;
+  },
+
+  async revokeApiKey(keyId: number): Promise<{ revoked: boolean }> {
+    const rootUrl = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE;
+    const response = await axios.delete(`${rootUrl}/api/v1/api-keys/${keyId}`, {
       headers: getAuthHeaders()
     });
     return response.data;

@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Landmark, Info } from 'lucide-react';
+import { exportCalculatorPdfReport } from '../../utils/exportCalculatorPdfReport';
 import './calculators.css';
 
 // ═══ Loan Calculator — EMI, Interest & Amortization Schedule ═══
@@ -141,7 +142,7 @@ export const LoanCalculator: React.FC = () => {
 
   return (
     <div style={{ maxWidth: 860, margin: '0 auto', padding: 16 }}>
-      <div style={{ background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', borderRadius: 16, padding: '16px 20px', color: 'white', marginBottom: 16 }}>
+      <div style={{ background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', borderRadius: 16, padding: '16px 20px', color: 'white', marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <Landmark size={20} />
           <div>
@@ -149,6 +150,40 @@ export const LoanCalculator: React.FC = () => {
             <p style={{ margin: 0, fontSize: 11, opacity: 0.85 }}>EMI · Interest · Amortization Schedule</p>
           </div>
         </div>
+        {result && !(result as any).error && (
+          <button
+            type="button"
+            onClick={() =>
+              exportCalculatorPdfReport({
+                title: 'Loan Amortization & Repayment Schedule',
+                subtitle: `Principal: ${fmt(result.principal)} | Interest: ${result.rate}% p.a. | Tenure: ${result.months} Months`,
+                category: 'Kuwy Loan & Banking Calculators',
+                metrics: [
+                  { label: 'Monthly EMI', value: fmt(result.emi), highlight: true },
+                  { label: 'Principal Amount', value: fmt(result.principal) },
+                  { label: 'Total Interest', value: fmt(result.totalInterest) },
+                  { label: 'Total Amount Payable', value: fmt(result.totalPayment) },
+                ],
+                tables: [
+                  {
+                    heading: 'Yearly Amortization Schedule',
+                    headers: ['Year', 'Total EMI Paid', 'Principal Paid', 'Interest Paid', 'Closing Balance'],
+                    rows: result.yearly.map((r) => [
+                      `Year ${r.period}`,
+                      fmt(r.emi),
+                      fmt(r.principal),
+                      fmt(r.interest),
+                      fmt(r.balance),
+                    ]),
+                  },
+                ],
+              })
+            }
+            style={{ background: '#ffffff', color: '#1d4ed8', border: 'none', borderRadius: 999, padding: '6px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+          >
+            Download PDF Report
+          </button>
+        )}
       </div>
 
       <div style={{ background: 'white', borderRadius: 14, border: '1px solid #e2e8f0', padding: 18 }}>

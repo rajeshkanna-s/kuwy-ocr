@@ -18,6 +18,85 @@ public class DocumentValidator {
     private static final Pattern RC_STRICT = Pattern.compile("^[A-Z]{2}[0-9]{1,2}[A-Z]{0,3}[0-9]{4}$");
     private static final Pattern DATE_FORMAT = Pattern.compile("^(\\d{2}[/-]\\d{2}[/-]\\d{4}|\\d{4}[/-]\\d{2}[/-]\\d{2})$");
 
+    private static final java.util.Set<Character> VALID_PAN_HOLDER_TYPES = java.util.Set.of(
+            'P', 'C', 'H', 'F', 'A', 'T', 'B', 'L', 'J', 'G'
+    );
+
+    private static final java.util.Set<String> VALID_INDIAN_STATE_CODES = java.util.Set.of(
+            "AN", "AP", "AR", "AS", "BR", "CG", "CH", "DD", "DL", "DN",
+            "GA", "GJ", "HP", "HR", "JH", "JK", "KA", "KL", "LA", "LD",
+            "MH", "ML", "MN", "MP", "MZ", "NL", "OD", "OR", "PB", "PY",
+            "RJ", "SK", "TN", "TR", "TS", "TG", "UK", "UA", "UP", "WB", "BH"
+    );
+
+    // Verhoeff multiplication table d(j, k)
+    private static final int[][] VERHOEFF_D = {
+            {0, 1, 2, 3, 4, 5, 6, 7, 8, 9},
+            {1, 2, 3, 4, 0, 6, 7, 8, 9, 5},
+            {2, 3, 4, 0, 1, 7, 8, 9, 5, 6},
+            {3, 4, 0, 1, 2, 8, 9, 5, 6, 7},
+            {4, 0, 1, 2, 3, 9, 5, 6, 7, 8},
+            {5, 9, 8, 7, 6, 0, 4, 3, 2, 1},
+            {6, 5, 9, 8, 7, 1, 0, 4, 3, 2},
+            {7, 6, 5, 9, 8, 2, 1, 0, 4, 3},
+            {8, 7, 6, 5, 9, 3, 2, 1, 0, 4},
+            {9, 8, 7, 6, 5, 4, 3, 2, 1, 0}
+    };
+
+    // Verhoeff permutation table p(pos, num)
+    private static final int[][] VERHOEFF_P = {
+            {0, 1, 2, 3, 4, 5, 6, 7, 8, 9},
+            {1, 5, 7, 6, 2, 8, 3, 0, 9, 4},
+            {5, 8, 0, 3, 7, 9, 6, 1, 4, 2},
+            {8, 9, 1, 6, 0, 4, 3, 5, 2, 7},
+            {9, 4, 5, 3, 1, 2, 6, 8, 7, 0},
+            {4, 2, 8, 6, 5, 7, 3, 9, 0, 1},
+            {2, 7, 9, 3, 8, 0, 6, 4, 1, 5},
+            {7, 0, 4, 6, 9, 1, 3, 2, 5, 8}
+    };
+
+    /**
+     * Validates a 12-digit Aadhaar number using the UIDAI Verhoeff checksum algorithm
+     * and checks that the leading digit is 2-9.
+     */
+    public static boolean isValidVerhoeffAadhaar(String rawAadhaar) {
+        if (rawAadhaar == null) return false;
+        String digits = rawAadhaar.replaceAll("[\\s\\-]", "");
+        if (!digits.matches("^[2-9][0-9]{11}$")) {
+            return false;
+        }
+        int c = 0;
+        for (int i = 0; i < digits.length(); i++) {
+            int num = digits.charAt(digits.length() - 1 - i) - '0';
+            c = VERHOEFF_D[c][VERHOEFF_P[i % 8][num]];
+        }
+        return c == 0;
+    }
+
+    /**
+     * Checks whether a PAN string conforms to ITD structure including the 4th-character holder status code.
+     */
+    public static boolean isValidPanStructure(String rawPan) {
+        if (rawPan == null) return false;
+        String clean = rawPan.replaceAll("\\s+", "").toUpperCase();
+        if (!PAN_STRICT.matcher(clean).matches()) return false;
+        return VALID_PAN_HOLDER_TYPES.contains(clean.charAt(3));
+    }
+
+    /**
+     * Checks whether a DL or RC number starts with a valid 2-letter Indian State/UT RTO code (or BH series).
+     */
+    public static boolean hasValidIndianStateCode(String rawId) {
+        if (rawId == null) return false;
+        String clean = rawId.replaceAll("[\\s\\-_/]", "").toUpperCase();
+        if (clean.length() < 4) return false;
+        if (clean.matches("^[0-9]{2}BH[0-9]{4}[A-Z]{1,2}$")) {
+            return true;
+        }
+        String prefix = clean.substring(0, 2);
+        return VALID_INDIAN_STATE_CODES.contains(prefix);
+    }
+
     public ValidationResult validate(ExtractedFieldsDto fields, double averageConfidence) {
         List<String> warnings = new ArrayList<>();
         boolean requiresReview = false;
@@ -62,8 +141,12 @@ public class DocumentValidator {
     }
 
     private void validateAadhar(ExtractedFieldsDto f, List<String> w) {
-        if (f.getId() != null && !AADHAR_STRICT.matcher(f.getId().trim()).matches()) {
-            w.add("Aadhar number format may be incomplete: '" + f.getId() + "' (expected 12 digits).");
+        if (f.getId() != null) {
+            if (!AADHAR_STRICT.matcher(f.getId().trim()).matches()) {
+                w.add("Aadhar number format may be incomplete: '" + f.getId() + "' (expected 12 digits).");
+            } else if (!isValidVerhoeffAadhaar(f.getId())) {
+                w.add("Aadhaar number '" + f.getId() + "' failed UIDAI Verhoeff checksum or leading-digit validation.");
+            }
         }
         if (f.getName() == null || f.getName().isBlank()) {
             w.add("Cardholder name was not found.");
@@ -77,8 +160,13 @@ public class DocumentValidator {
     }
 
     private void validatePan(ExtractedFieldsDto f, List<String> w) {
-        if (f.getId() != null && !PAN_STRICT.matcher(f.getId().trim().toUpperCase()).matches()) {
-            w.add("PAN format may be invalid: '" + f.getId() + "' (expected 5 letters, 4 digits, 1 letter).");
+        if (f.getId() != null) {
+            String cleanPan = f.getId().trim().toUpperCase().replaceAll("\\s+", "");
+            if (!PAN_STRICT.matcher(cleanPan).matches()) {
+                w.add("PAN format may be invalid: '" + f.getId() + "' (expected 5 letters, 4 digits, 1 letter).");
+            } else if (!isValidPanStructure(cleanPan)) {
+                w.add("PAN 4th character '" + cleanPan.charAt(3) + "' is not a standard ITD holder status code (P, C, H, F, A, T, B, L, J, G).");
+            }
         }
         if (f.getName() == null || f.getName().isBlank()) {
             w.add("PAN cardholder name was not found.");
@@ -93,9 +181,11 @@ public class DocumentValidator {
 
     private void validateRc(ExtractedFieldsDto f, List<String> w) {
         if (f.getId() != null) {
-            String clean = f.getId().replaceAll("\\s+", "").toUpperCase();
-            if (!RC_STRICT.matcher(clean).matches()) {
+            String clean = f.getId().replaceAll("[\\s\\-]", "").toUpperCase();
+            if (!RC_STRICT.matcher(clean).matches() && !clean.matches("^[0-9]{2}BH[0-9]{4}[A-Z]{1,2}$")) {
                 w.add("Registration number '" + f.getId() + "' does not match standard state RTO syntax.");
+            } else if (!hasValidIndianStateCode(clean)) {
+                w.add("Registration number '" + f.getId() + "' does not start with a recognized Indian State/UT RTO code.");
             }
         }
         if (!f.getExtraFields().containsKey("chassisNumber")) {
@@ -131,6 +221,9 @@ public class DocumentValidator {
     }
 
     private void validateLicence(ExtractedFieldsDto f, List<String> w) {
+        if (f.getId() != null && !hasValidIndianStateCode(f.getId())) {
+            w.add("Driving Licence '" + f.getId() + "' does not begin with a recognized Indian State/UT code.");
+        }
         if (f.getName() == null || f.getName().isBlank()) {
             w.add("Driver name was not detected.");
         }

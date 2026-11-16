@@ -18,6 +18,12 @@ public class UserDto {
     private String mobile;
     private String role;
     private Boolean isActive;
+    private Boolean emailVerified;
+    private Integer activeSessionCount;
+    private Integer activeSessions;
+    private String otpDeliveryHint;
+    private String devOtpPreview;
+    private String devOtpHint;
     private LocalDateTime createdAt;
 }
 

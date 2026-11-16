@@ -57,6 +57,10 @@ export const BUSINESS_TAX_TOOLS: DashboardTool[] = [
 ];
 
 export const LOANS_EMI_TOOLS: DashboardTool[] = [
+    { id: 'used-vs-new-car-loan', icon: Car, title: 'Used vs New Vehicle Loan', desc: 'Compare Used vs New Car Loan EMI, APR spread, LTV & Total Cost of Ownership', color: 'bg-rose-600' },
+    { id: 'loan-prepayment-calculator', icon: ArrowDownRight, title: 'Loan Prepayment & Foreclosure', desc: 'Calculate part-prepayment or foreclosure interest savings & tenure reduction', color: 'bg-emerald-600' },
+    { id: 'flat-to-reducing-calculator', icon: Percent, title: 'Dealer Payout & Flat-to-Reducing', desc: 'Convert Flat Interest Rate to Effective Reducing IRR & compute Dealer Payout Yield', color: 'bg-indigo-600' },
+    { id: 'vehicle-idv-depreciation', icon: ClipboardCheck, title: 'Vehicle Depreciation & IDV', desc: 'IRDAI motor depreciation slabs, Insured Declared Value (IDV) & Used Loan LTV cap', color: 'bg-amber-600' },
     { id: 'loan-calculator', icon: Landmark, title: 'Loan Calculator', desc: 'Calculate EMI, interest & view payment breakdown', color: 'bg-blue-600' },
     { id: 'emi-calculator', icon: CreditCard, title: 'EMI Calculator', desc: 'Calculate monthly loan EMI, interest & total payment', color: 'bg-emerald-600' },
     { id: 'loan-compare', icon: GitCompare, title: 'Loan Compare Calculator', desc: 'Compare two loan offers side-by-side', color: 'bg-indigo-600' },

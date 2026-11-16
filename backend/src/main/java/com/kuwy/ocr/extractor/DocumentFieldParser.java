@@ -105,7 +105,9 @@ public class DocumentFieldParser {
         String spatialText = reconstructSpatialLines(pages);
         String effectiveText = buildEffectiveText(fullText, spatialText);
 
-        DocumentType type = (declaredType != null && declaredType != DocumentType.OTHERS)
+        DocumentType type = (declaredType != null
+                && declaredType != DocumentType.OTHERS
+                && declaredType != DocumentType.AUTO)
                 ? declaredType
                 : detectType(effectiveText);
 

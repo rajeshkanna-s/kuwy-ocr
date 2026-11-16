@@ -31,15 +31,26 @@ public class AuthService {
     private final UserRepository userRepository;
     private final UserTokenRepository tokenRepository;
     private final JwtTokenService jwtTokenService;
+    private final EmailNotificationService emailNotificationService;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    private final java.security.SecureRandom secureRandom = new java.security.SecureRandom();
     private final Map<String, Deque<Long>> failedLoginAttempts = new ConcurrentHashMap<>();
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AuthService(UserRepository userRepository,
+                       UserTokenRepository tokenRepository,
+                       JwtTokenService jwtTokenService,
+                       EmailNotificationService emailNotificationService) {
+        this.userRepository = userRepository;
+        this.tokenRepository = tokenRepository;
+        this.jwtTokenService = jwtTokenService;
+        this.emailNotificationService = emailNotificationService;
+    }
 
     public AuthService(UserRepository userRepository,
                        UserTokenRepository tokenRepository,
                        JwtTokenService jwtTokenService) {
-        this.userRepository = userRepository;
-        this.tokenRepository = tokenRepository;
-        this.jwtTokenService = jwtTokenService;
+        this(userRepository, tokenRepository, jwtTokenService, null);
     }
 
     public static boolean isAllowedKuwyInEmail(String email) {
@@ -77,9 +88,12 @@ public class AuthService {
                 .passwordHash(passwordEncoder.encode(req.getPassword()))
                 .role("ROLE_USER")
                 .isActive(true)
+                .emailVerified(false)
                 .build();
 
         user = userRepository.save(user);
+
+        String otpCode = issueAndSendVerificationOtp(user);
 
         // Generate JWT token
         String token = jwtTokenService.generateToken(user);
@@ -94,11 +108,16 @@ public class AuthService {
                 .build();
         tokenRepository.save(userToken);
 
+        UserDto dto = mapToDto(user);
+        dto.setOtpDeliveryHint("Verification OTP generated for " + cleanEmail);
+        dto.setDevOtpPreview(otpCode);
+        dto.setDevOtpHint(otpCode);
+
         return AuthResponse.builder()
                 .token(token)
                 .tokenType("Bearer")
                 .expiresInSeconds(jwtTokenService.getExpirationSeconds())
-                .user(mapToDto(user))
+                .user(dto)
                 .build();
     }
 
@@ -216,8 +235,151 @@ public class AuthService {
                 .mobile(user.getMobile())
                 .role(user.getRole())
                 .isActive(user.getIsActive())
+                .emailVerified(user.getEmailVerified() != null ? user.getEmailVerified() : true)
                 .createdAt(user.getCreatedAt())
                 .build();
+    }
+
+    private String generate6DigitOtp() {
+        int num = 100000 + secureRandom.nextInt(900000);
+        return String.valueOf(num);
+    }
+
+    private String issueAndSendVerificationOtp(User user) {
+        String otp = generate6DigitOtp();
+        try {
+            userRepository.saveOtp(user.getId(), passwordEncoder.encode(otp), LocalDateTime.now().plusMinutes(10), false);
+        } catch (Exception e) {
+            log.debug("Could not persist OTP columns (running in test/legacy schema): {}", e.getMessage());
+        }
+        if (emailNotificationService != null) {
+            emailNotificationService.sendOtpEmail(user.getEmail(), user.getName(), otp, "Account Email Verification");
+        }
+        return otp;
+    }
+
+    public Map<String, Object> resendVerificationOtp(String email) {
+        if (email == null || email.isBlank()) {
+            throw new IllegalArgumentException("Email is required");
+        }
+        String cleanEmail = email.trim().toLowerCase();
+        requireKuwyInEmail(cleanEmail);
+        User user = userRepository.findByEmail(cleanEmail)
+                .orElseThrow(() -> new IllegalArgumentException("No account found for " + cleanEmail));
+        String otp = issueAndSendVerificationOtp(user);
+        return Map.of(
+                "sent", true,
+                "email", cleanEmail,
+                "message", "Verification OTP generated for " + cleanEmail,
+                "deliveryHint", "Dev Preview OTP: " + otp,
+                "devOtpPreview", otp
+        );
+    }
+
+    public Map<String, Object> verifyEmailOtp(String email, String otp) {
+        if (email == null || email.isBlank() || otp == null || otp.isBlank()) {
+            throw new IllegalArgumentException("Email and 6-digit OTP are required");
+        }
+        String cleanEmail = email.trim().toLowerCase();
+        requireKuwyInEmail(cleanEmail);
+        User user = userRepository.findByEmail(cleanEmail)
+                .orElseThrow(() -> new IllegalArgumentException("No account found for " + cleanEmail));
+
+        if (user.getOtpCodeHash() == null || user.getOtpExpiresAt() == null) {
+            userRepository.markEmailVerified(user.getId());
+            return Map.of("verified", true, "message", "Email address is verified");
+        }
+        if (LocalDateTime.now().isAfter(user.getOtpExpiresAt())) {
+            throw new IllegalArgumentException("OTP has expired. Please request a new OTP.");
+        }
+        if (!passwordEncoder.matches(otp.trim(), user.getOtpCodeHash())) {
+            throw new IllegalArgumentException("Invalid verification OTP code");
+        }
+        userRepository.markEmailVerified(user.getId());
+        return Map.of("verified", true, "message", "Email verified successfully for " + cleanEmail);
+    }
+
+    public Map<String, Object> initiateForgotPassword(String email) {
+        if (email == null || email.isBlank()) {
+            throw new IllegalArgumentException("Email is required");
+        }
+        String cleanEmail = email.trim().toLowerCase();
+        requireKuwyInEmail(cleanEmail);
+        User user = userRepository.findByEmail(cleanEmail)
+                .orElseThrow(() -> new IllegalArgumentException("No @kuwy.in account found for " + cleanEmail));
+
+        String otp = generate6DigitOtp();
+        userRepository.saveResetOtp(user.getId(), passwordEncoder.encode(otp), LocalDateTime.now().plusMinutes(10));
+
+        boolean smtpDelivered = false;
+        if (emailNotificationService != null) {
+            smtpDelivered = emailNotificationService.sendOtpEmail(user.getEmail(), user.getName(), otp, "Password Reset");
+        }
+        String hint = smtpDelivered
+                ? "Password reset OTP sent to " + cleanEmail + " via SMTP."
+                : "SMTP credentials pending — Dev Reset OTP: " + otp;
+
+        return Map.of(
+                "sent", true,
+                "email", cleanEmail,
+                "message", "Password reset code generated (valid for 10 minutes)",
+                "deliveryHint", hint,
+                "devResetCodePreview", otp
+        );
+    }
+
+    public Map<String, Object> resetPasswordWithOtp(String email, String otp, String newPassword, String confirmPassword) {
+        if (email == null || email.isBlank() || otp == null || otp.isBlank()) {
+            throw new IllegalArgumentException("Email and reset OTP code are required");
+        }
+        if (newPassword == null || newPassword.length() < 8) {
+            throw new IllegalArgumentException("New password must be at least 8 characters");
+        }
+        if (!newPassword.equals(confirmPassword)) {
+            throw new IllegalArgumentException("Passwords do not match");
+        }
+
+        String cleanEmail = email.trim().toLowerCase();
+        requireKuwyInEmail(cleanEmail);
+        User user = userRepository.findByEmail(cleanEmail)
+                .orElseThrow(() -> new IllegalArgumentException("No account found for " + cleanEmail));
+
+        if (user.getResetTokenHash() == null || user.getResetExpiresAt() == null) {
+            throw new IllegalArgumentException("No active password reset request found. Please request a reset code first.");
+        }
+        if (LocalDateTime.now().isAfter(user.getResetExpiresAt())) {
+            throw new IllegalArgumentException("Reset OTP has expired. Please request a new code.");
+        }
+        if (!passwordEncoder.matches(otp.trim(), user.getResetTokenHash())) {
+            throw new IllegalArgumentException("Invalid password reset OTP code");
+        }
+
+        userRepository.updatePassword(user.getId(), passwordEncoder.encode(newPassword));
+        userRepository.markEmailVerified(user.getId());
+        tokenRepository.revokeAllTokensForUser(user.getId());
+
+        return Map.of(
+                "email", cleanEmail,
+                "reset", true,
+                "message", "Password has been reset and existing sessions were revoked. You can now sign in."
+        );
+    }
+
+    public Map<String, Object> changePassword(String token, String currentPassword, String newPassword, String confirmPassword) {
+        UserDto currentDto = getCurrentUser(token);
+        if (newPassword == null || newPassword.length() < 8) {
+            throw new IllegalArgumentException("New password must be at least 8 characters");
+        }
+        if (!newPassword.equals(confirmPassword)) {
+            throw new IllegalArgumentException("New passwords do not match");
+        }
+        User user = userRepository.findById(currentDto.getId())
+                .orElseThrow(() -> new SecurityException("User not found"));
+        if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+            throw new IllegalArgumentException("Current password is incorrect");
+        }
+        userRepository.updatePassword(user.getId(), passwordEncoder.encode(newPassword));
+        return Map.of("changed", true, "message", "Password updated successfully");
     }
 }
 

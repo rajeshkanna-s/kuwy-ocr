@@ -22,6 +22,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -172,11 +173,29 @@ public class PdfToolsController {
             @RequestParam(value = "text", defaultValue = "CONFIDENTIAL") String text,
             @RequestParam(value = "opacity", defaultValue = "0.35") float opacity,
             @RequestParam(value = "fontSize", defaultValue = "50") int fontSize,
+            @RequestParam(value = "xPercent", required = false) Float xPercent,
+            @RequestParam(value = "yPercent", required = false) Float yPercent,
+            @RequestParam(value = "angle", required = false) Float angle,
+            @RequestParam(value = "color", required = false) String color,
+            @RequestParam(value = "cropEnabled", required = false) Boolean cropEnabled,
+            @RequestParam(value = "top", required = false) Float cropTop,
+            @RequestParam(value = "bottom", required = false) Float cropBottom,
+            @RequestParam(value = "left", required = false) Float cropLeft,
+            @RequestParam(value = "right", required = false) Float cropRight,
             HttpServletRequest request) {
         PdfToolParams params = PdfToolParams.builder()
                 .watermarkText(text)
                 .watermarkOpacity(opacity)
                 .watermarkFontSize(fontSize)
+                .watermarkXPercent(xPercent)
+                .watermarkYPercent(yPercent)
+                .watermarkAngle(angle)
+                .watermarkColor(color)
+                .cropEnabled(cropEnabled)
+                .cropMarginTop(cropTop)
+                .cropMarginBottom(cropBottom)
+                .cropMarginLeft(cropLeft)
+                .cropMarginRight(cropRight)
                 .build();
         PdfJobResponse res = jobService.submitJob(PdfToolType.WATERMARK, List.of(file), params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
@@ -229,6 +248,15 @@ public class PdfToolsController {
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
     }
 
+    @PostMapping(value = "/security/check-encrypted", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Verify whether an uploaded PDF is password-protected / encrypted")
+    public ResponseEntity<Map<String, Object>> checkEncrypted(
+            @RequestParam("file") MultipartFile file,
+            HttpServletRequest request) {
+        authenticatedEmail(request);
+        return ResponseEntity.ok(jobService.checkPdfEncrypted(file));
+    }
+
     private List<MultipartFile> resolveFiles(MultipartFile file, List<MultipartFile> files) {
         if (files != null && !files.isEmpty()) {
             List<MultipartFile> valid = files.stream().filter(f -> f != null && !f.isEmpty()).toList();
@@ -279,7 +307,7 @@ public class PdfToolsController {
     }
 
     @PostMapping(value = "/edit/edit-pdf", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Operation(summary = "Add text, signatures, and annotations to PDF")
+    @Operation(summary = "Add text, signatures, and redaction blackout boxes to PDF")
     public ResponseEntity<PdfJobResponse> editPdf(
             @RequestParam(value = "file", required = false) MultipartFile file,
             @RequestParam(value = "files", required = false) List<MultipartFile> files,
@@ -289,6 +317,15 @@ public class PdfToolsController {
             @RequestParam(value = "y", required = false) Float y,
             @RequestParam(value = "fontSize", required = false) Integer fontSize,
             @RequestParam(value = "color", required = false) String color,
+            @RequestParam(value = "textAnnotations", required = false) String textAnnotations,
+            @RequestParam(value = "signatureDataUrl", required = false) String signatureDataUrl,
+            @RequestParam(value = "signaturePage", required = false) Integer signaturePage,
+            @RequestParam(value = "signatureX", required = false) Float signatureX,
+            @RequestParam(value = "signatureY", required = false) Float signatureY,
+            @RequestParam(value = "signatureWidth", required = false) Float signatureWidth,
+            @RequestParam(value = "signatureHeight", required = false) Float signatureHeight,
+            @RequestParam(value = "targetPage", required = false) Integer targetPage,
+            @RequestParam(value = "redactionBoxes", required = false) String redactionBoxes,
             HttpServletRequest request) {
         PdfToolParams params = PdfToolParams.builder()
                 .customText(text)
@@ -296,6 +333,15 @@ public class PdfToolsController {
                 .yPosition(y)
                 .customFontSize(fontSize)
                 .textColor(color)
+                .textAnnotations(textAnnotations)
+                .signatureDataUrl(signatureDataUrl)
+                .signaturePage(signaturePage)
+                .signatureX(signatureX)
+                .signatureY(signatureY)
+                .signatureWidth(signatureWidth)
+                .signatureHeight(signatureHeight)
+                .targetPage(targetPage)
+                .redactionBoxes(redactionBoxes)
                 .build();
         List<MultipartFile> inputFiles = new ArrayList<>(resolveFiles(file, files));
         if (signature != null && !signature.isEmpty()) {
@@ -303,6 +349,61 @@ public class PdfToolsController {
         }
         PdfJobResponse res = jobService.submitJob(PdfToolType.EDIT_PDF, inputFiles, params, resolveSource(request), authenticatedEmail(request));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
+    }
+
+    @PostMapping(value = "/pipeline/execute", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Execute a multi-step PDF workflow pipeline (Merge -> Compress -> Watermark -> Page Numbers -> AES Protect)")
+    public ResponseEntity<PdfJobResponse> executePipeline(
+            @RequestParam(value = "file", required = false) MultipartFile file,
+            @RequestParam(value = "files", required = false) List<MultipartFile> files,
+            @RequestParam(value = "pipelineSteps", defaultValue = "MERGE,COMPRESS,WATERMARK,PAGE_NUMBERS") String pipelineSteps,
+            @RequestParam(value = "compressionLevel", defaultValue = "MEDIUM") String compressionLevel,
+            @RequestParam(value = "compressionPercent", required = false) Integer compressionPercent,
+            @RequestParam(value = "watermarkText", defaultValue = "KUWY VERIFIED") String watermarkText,
+            @RequestParam(value = "watermarkOpacity", defaultValue = "0.28") Float watermarkOpacity,
+            @RequestParam(value = "watermarkFontSize", required = false) Integer watermarkFontSize,
+            @RequestParam(value = "watermarkXPercent", required = false) Float watermarkXPercent,
+            @RequestParam(value = "watermarkYPercent", required = false) Float watermarkYPercent,
+            @RequestParam(value = "watermarkAngle", required = false) Float watermarkAngle,
+            @RequestParam(value = "watermarkColor", required = false) String watermarkColor,
+            @RequestParam(value = "pageNumberPosition", defaultValue = "BOTTOM_RIGHT") String pageNumberPosition,
+            @RequestParam(value = "pageNumberFormat", defaultValue = "PAGE_X_OF_Y") String pageNumberFormat,
+            @RequestParam(value = "password", required = false) String password,
+            @RequestParam(value = "encryptionBits", defaultValue = "256") Integer encryptionBits,
+            @RequestParam(value = "pageOrder", required = false) String pageOrder,
+            @RequestParam(value = "degrees", required = false) Integer degrees,
+            HttpServletRequest request) {
+        PdfToolParams params = PdfToolParams.builder()
+                .pipelineSteps(pipelineSteps)
+                .compressionLevel(compressionLevel)
+                .compressionPercent(compressionPercent)
+                .watermarkText(watermarkText)
+                .watermarkOpacity(watermarkOpacity)
+                .watermarkFontSize(watermarkFontSize)
+                .watermarkXPercent(watermarkXPercent)
+                .watermarkYPercent(watermarkYPercent)
+                .watermarkAngle(watermarkAngle)
+                .watermarkColor(watermarkColor)
+                .pageNumberPosition(pageNumberPosition)
+                .pageNumberFormat(pageNumberFormat)
+                .password(password)
+                .encryptionBits(encryptionBits)
+                .pageOrder(pageOrder)
+                .degrees(degrees)
+                .build();
+        List<MultipartFile> inputFiles = resolveFiles(file, files);
+        PdfJobResponse res = jobService.submitJob(PdfToolType.PIPELINE, inputFiles, params, resolveSource(request), authenticatedEmail(request));
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(res);
+    }
+
+    @PostMapping(value = "/preview-thumbnails", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Render interactive visual page thumbnails for a PDF document")
+    public ResponseEntity<Map<String, Object>> previewThumbnails(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "maxPages", defaultValue = "24") int maxPages,
+            HttpServletRequest request) {
+        authenticatedEmail(request);
+        return ResponseEntity.ok(jobService.renderThumbnailsForUpload(file, maxPages));
     }
 
     @PostMapping(value = "/optimize/image-to-text", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -392,6 +493,17 @@ public class PdfToolsController {
                 SecuritySanitizer.clampLimit(limit, 1, 200),
                 authenticatedEmail(request),
                 isAdmin(request)));
+    }
+
+    @GetMapping("/history/my")
+    @Operation(summary = "Get recent PDF utility processing operations strictly owned by the authenticated user")
+    public ResponseEntity<List<PdfJobResponse>> getMyHistory(
+            @RequestParam(value = "limit", defaultValue = "30") int limit,
+            HttpServletRequest request) {
+        return ResponseEntity.ok(jobService.listRecentJobs(
+                SecuritySanitizer.clampLimit(limit, 1, 200),
+                authenticatedEmail(request),
+                false));
     }
 
     private String authenticatedEmail(HttpServletRequest request) {

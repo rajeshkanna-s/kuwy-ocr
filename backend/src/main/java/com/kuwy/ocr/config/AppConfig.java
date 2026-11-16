@@ -32,7 +32,7 @@ public class AppConfig implements WebMvcConfigurer {
         registry.addMapping("/**")
                 .allowedOriginPatterns(patterns)
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH")
-                .allowedHeaders("Authorization", "Content-Type", "X-Client-Source", "Accept", "Origin", "X-Requested-With")
+                .allowedHeaders("Authorization", "X-API-Key", "Content-Type", "X-Client-Source", "Accept", "Origin", "X-Requested-With")
                 .exposedHeaders("Content-Disposition", "Authorization", "X-Conversion-Time-Ms")
                 .allowCredentials(true);
     }
