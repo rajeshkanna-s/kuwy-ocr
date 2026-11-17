@@ -10,7 +10,6 @@ export const Navbar: React.FC = () => {
   const [showAllTools, setShowAllTools] = useState(false);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(getStoredUser());
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
-  const [adminMenuOpen, setAdminMenuOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [showChangePwdModal, setShowChangePwdModal] = useState(false);
@@ -53,7 +52,6 @@ export const Navbar: React.FC = () => {
   // Close menus on route change or click outside
   useEffect(() => {
     setShowAllTools(false);
-    setAdminMenuOpen(false);
     setUserDropdownOpen(false);
     setMobileNavOpen(false);
   }, [location.pathname]);
@@ -62,7 +60,6 @@ export const Navbar: React.FC = () => {
     const handleClickOutside = (e: MouseEvent) => {
       if (navRef.current && !navRef.current.contains(e.target as Node)) {
         setShowAllTools(false);
-        setAdminMenuOpen(false);
         setUserDropdownOpen(false);
         setMobileNavOpen(false);
       }
@@ -163,7 +160,6 @@ export const Navbar: React.FC = () => {
                     }`}
                   onClick={() => {
                     setShowAllTools(!showAllTools);
-                    setAdminMenuOpen(false);
                     setUserDropdownOpen(false);
                   }}
                 >
@@ -208,101 +204,6 @@ export const Navbar: React.FC = () => {
                 </kbd>
               </button>
 
-              {/* Admin Console Quick-Switch Dropdown (ROLE_ADMIN Only — Prevents Header Crowding) */}
-              {currentUser?.role === 'ROLE_ADMIN' && (
-                <div className="position-relative flex-shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAdminMenuOpen(!adminMenuOpen);
-                      setUserDropdownOpen(false);
-                      setShowAllTools(false);
-                    }}
-                    className={`btn btn-sm kuwy-action-pill ${['/documents', '/audit', '/admin/users', '/api-docs'].some((p) =>
-                      location.pathname.startsWith(p)
-                    )
-                        ? 'btn-danger text-white shadow-xs'
-                        : 'btn-outline-danger bg-white'
-                      }`}
-                  >
-                    <i className="bi bi-shield-lock-fill"></i>
-                    <span>Admin Console</span>
-                    <i
-                      className={`bi bi-chevron-${adminMenuOpen ? 'up' : 'down'}`}
-                      style={{ fontSize: '0.65rem' }}
-                    ></i>
-                  </button>
-
-                  {adminMenuOpen && (
-                    <div className="kuwy-floating-dropdown">
-                      <div className="d-flex align-items-center justify-content-between px-2 pb-2 mb-2 border-bottom">
-                        <span className="kuwy-dropdown-section-label p-0">Enterprise Admin Console</span>
-                        <span
-                          className="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill font-monospace"
-                          style={{ fontSize: '0.62rem' }}
-                        >
-                          ROLE_ADMIN
-                        </span>
-                      </div>
-                      <div className="kuwy-dropdown-list">
-                        <NavLink
-                          to="/admin/users"
-                          className={({ isActive }) => `kuwy-dropdown-item ${isActive ? 'active' : ''}`}
-                          onClick={() => setAdminMenuOpen(false)}
-                        >
-                          <div className="kuwy-dropdown-icon icon-red">
-                            <i className="bi bi-shield-lock-fill"></i>
-                          </div>
-                          <div className="kuwy-dropdown-item-text">
-                            <span className="kuwy-dropdown-item-title">Admin Users, API Keys &amp; Metrics</span>
-                            <span className="kuwy-dropdown-item-sub">Sessions, M2M keys &amp; DPDP purge</span>
-                          </div>
-                        </NavLink>
-                        <NavLink
-                          to="/documents"
-                          className={({ isActive }) => `kuwy-dropdown-item ${isActive ? 'active' : ''}`}
-                          onClick={() => setAdminMenuOpen(false)}
-                        >
-                          <div className="kuwy-dropdown-icon icon-blue">
-                            <i className="bi bi-folder2-open"></i>
-                          </div>
-                          <div className="kuwy-dropdown-item-text">
-                            <span className="kuwy-dropdown-item-title">Document Repository</span>
-                            <span className="kuwy-dropdown-item-sub">All OCR uploads &amp; KYC records</span>
-                          </div>
-                        </NavLink>
-                        <NavLink
-                          to="/audit"
-                          className={({ isActive }) => `kuwy-dropdown-item ${isActive ? 'active' : ''}`}
-                          onClick={() => setAdminMenuOpen(false)}
-                        >
-                          <div className="kuwy-dropdown-icon icon-amber">
-                            <i className="bi bi-activity"></i>
-                          </div>
-                          <div className="kuwy-dropdown-item-text">
-                            <span className="kuwy-dropdown-item-title">Audit &amp; Activity Track</span>
-                            <span className="kuwy-dropdown-item-sub">Security &amp; event timeline</span>
-                          </div>
-                        </NavLink>
-                        <NavLink
-                          to="/api-docs"
-                          className={({ isActive }) => `kuwy-dropdown-item ${isActive ? 'active' : ''}`}
-                          onClick={() => setAdminMenuOpen(false)}
-                        >
-                          <div className="kuwy-dropdown-icon icon-emerald">
-                            <i className="bi bi-code-slash"></i>
-                          </div>
-                          <div className="kuwy-dropdown-item-text">
-                            <span className="kuwy-dropdown-item-title">Developer API Docs</span>
-                            <span className="kuwy-dropdown-item-sub">REST endpoints &amp; Swagger spec</span>
-                          </div>
-                        </NavLink>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
               {/* Auth Buttons or User Profile Dropdown */}
               {currentUser ? (
                 <div className="position-relative flex-shrink-0">
@@ -311,7 +212,6 @@ export const Navbar: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setUserDropdownOpen(!userDropdownOpen);
-                      setAdminMenuOpen(false);
                       setShowAllTools(false);
                     }}
                   >
