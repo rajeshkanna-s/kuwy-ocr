@@ -26,6 +26,10 @@ public class OcrResultRepository {
         OcrResult result = new OcrResult();
         result.setId(rs.getLong("id"));
         result.setDocumentId(rs.getLong("document_id"));
+        try {
+            result.setUniqueId(rs.getString("unique_id"));
+        } catch (Exception ignored) {
+        }
         result.setFullText(rs.getString("full_text"));
         result.setResultJson(rs.getString("result_json"));
         result.setTotalPages(rs.getInt("total_pages"));
@@ -47,27 +51,28 @@ public class OcrResultRepository {
         deleteByDocumentId(result.getDocumentId());
 
         String sql = """
-            INSERT INTO ocr_results (document_id, full_text, result_json, total_pages,
+            INSERT INTO ocr_results (document_id, unique_id, full_text, result_json, total_pages,
                                     average_confidence, requires_review, warnings_json, extracted_fields_json, processing_time_ms)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """;
         KeyHolder keyHolder = new GeneratedKeyHolder();
 
         jdbcTemplate.update(connection -> {
             PreparedStatement ps = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
             ps.setLong(1, result.getDocumentId());
-            ps.setString(2, result.getFullText());
-            ps.setString(3, result.getResultJson());
-            ps.setInt(4, result.getTotalPages() != null ? result.getTotalPages() : 1);
+            ps.setString(2, result.getUniqueId());
+            ps.setString(3, result.getFullText());
+            ps.setString(4, result.getResultJson());
+            ps.setInt(5, result.getTotalPages() != null ? result.getTotalPages() : 1);
             if (result.getAverageConfidence() != null) {
-                ps.setDouble(5, result.getAverageConfidence());
+                ps.setDouble(6, result.getAverageConfidence());
             } else {
-                ps.setNull(5, java.sql.Types.DOUBLE);
+                ps.setNull(6, java.sql.Types.DOUBLE);
             }
-            ps.setBoolean(6, result.getRequiresReview() != null && result.getRequiresReview());
-            ps.setString(7, result.getWarningsJson());
-            ps.setString(8, result.getExtractedFieldsJson());
-            ps.setLong(9, result.getProcessingTimeMs() != null ? result.getProcessingTimeMs() : 0L);
+            ps.setBoolean(7, result.getRequiresReview() != null && result.getRequiresReview());
+            ps.setString(8, result.getWarningsJson());
+            ps.setString(9, result.getExtractedFieldsJson());
+            ps.setLong(10, result.getProcessingTimeMs() != null ? result.getProcessingTimeMs() : 0L);
             return ps;
         }, keyHolder);
 
@@ -81,6 +86,12 @@ public class OcrResultRepository {
     public Optional<OcrResult> findByDocumentId(Long documentId) {
         String sql = "SELECT * FROM ocr_results WHERE document_id = ? ORDER BY created_at DESC LIMIT 1";
         List<OcrResult> list = jdbcTemplate.query(sql, rowMapper, documentId);
+        return list.isEmpty() ? Optional.empty() : Optional.of(list.get(0));
+    }
+
+    public Optional<OcrResult> findByUniqueId(String uniqueId) {
+        String sql = "SELECT * FROM ocr_results WHERE unique_id = ? ORDER BY created_at DESC LIMIT 1";
+        List<OcrResult> list = jdbcTemplate.query(sql, rowMapper, uniqueId);
         return list.isEmpty() ? Optional.empty() : Optional.of(list.get(0));
     }
 

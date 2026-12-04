@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 
 public class DocumentResponse {
     private Long id;
+    private String uniqueId;
     private String originalFileName;
     private String fileType;
     private DocumentType documentType = DocumentType.OTHERS;
@@ -29,6 +30,14 @@ public class DocumentResponse {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public String getUniqueId() {
+        return uniqueId;
+    }
+
+    public void setUniqueId(String uniqueId) {
+        this.uniqueId = uniqueId;
     }
 
     public String getOriginalFileName() {

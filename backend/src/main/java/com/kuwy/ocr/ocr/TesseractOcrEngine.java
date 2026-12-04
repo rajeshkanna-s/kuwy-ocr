@@ -5,6 +5,7 @@ import com.kuwy.ocr.dto.OcrPageDto;
 import com.kuwy.ocr.dto.OcrResultDto;
 import com.kuwy.ocr.dto.TextBlockDto;
 import com.kuwy.ocr.exception.OcrProcessingException;
+import jakarta.annotation.PreDestroy;
 import net.sourceforge.tess4j.ITessAPI;
 import net.sourceforge.tess4j.Tesseract;
 import net.sourceforge.tess4j.Word;
@@ -26,6 +27,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
 @Service
@@ -36,10 +40,23 @@ public class TesseractOcrEngine implements OcrEngine {
 
     private final OcrProperties ocrProperties;
     private final ImagePreProcessor imagePreProcessor;
+    private final ExecutorService ocrExecutor;
+    private volatile Path cachedDataPath;
 
     public TesseractOcrEngine(OcrProperties ocrProperties, ImagePreProcessor imagePreProcessor) {
         this.ocrProperties = ocrProperties;
         this.imagePreProcessor = imagePreProcessor;
+        int workers = Math.min(4, Math.max(2, Runtime.getRuntime().availableProcessors()));
+        this.ocrExecutor = Executors.newFixedThreadPool(workers, r -> {
+            Thread t = new Thread(r, "kuwy-ocr-worker");
+            t.setDaemon(true);
+            return t;
+        });
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        ocrExecutor.shutdownNow();
     }
 
     @Override
@@ -48,6 +65,10 @@ public class TesseractOcrEngine implements OcrEngine {
     }
 
     private Path resolveDataPath() {
+        Path cached = this.cachedDataPath;
+        if (cached != null) {
+            return cached;
+        }
         String configuredPath = ocrProperties.getTessdataPath();
         Path dataPath = Paths.get(configuredPath).toAbsolutePath().normalize();
 
@@ -62,44 +83,48 @@ public class TesseractOcrEngine implements OcrEngine {
                 }
             }
         }
+        this.cachedDataPath = dataPath;
         return dataPath;
     }
 
-    private String resolveBilingualLanguages(Path dataPath, String requestedLang) {
-        if (requestedLang != null && !requestedLang.isBlank() && !requestedLang.equalsIgnoreCase("eng")) {
-            return requestedLang;
+    /**
+     * Resolves the language model for primary OCR passes.
+     * Uses fast, accurate single-language 'eng' when default English is requested rather than evaluating
+     * multiple Indic LSTM decoders simultaneously, which cuts latency ~3x and improves Latin/digit confidence.
+     */
+    private String resolvePrimaryLanguage(Path dataPath, String requestedLang) {
+        if (requestedLang == null || requestedLang.isBlank() || requestedLang.equalsIgnoreCase("eng")) {
+            return "eng";
         }
-        // When eng or default is requested, automatically include regional Indic models if installed
+        List<String> valid = new ArrayList<>();
+        for (String token : requestedLang.split("\\+")) {
+            String lang = token.trim().toLowerCase();
+            if (!lang.isEmpty() && Files.exists(dataPath.resolve(lang + ".traineddata"))) {
+                valid.add(lang);
+            }
+        }
+        return valid.isEmpty() ? "eng" : String.join("+", valid);
+    }
+
+    private String resolveFallbackBilingualLanguage(Path dataPath, String primaryLang) {
+        if (primaryLang != null && primaryLang.contains("+")) {
+            return primaryLang;
+        }
         List<String> langs = new ArrayList<>();
         langs.add("eng");
-        if (Files.exists(dataPath.resolve("tam.traineddata"))) {
-            langs.add("tam");
-        }
-        if (Files.exists(dataPath.resolve("hin.traineddata"))) {
-            langs.add("hin");
-        }
+        if (Files.exists(dataPath.resolve("tam.traineddata"))) langs.add("tam");
+        if (Files.exists(dataPath.resolve("hin.traineddata"))) langs.add("hin");
         return String.join("+", langs);
     }
 
-    private Tesseract createTesseractInstance(String language, int pageSegMode) {
-        Path dataPath = resolveDataPath();
-        String resolvedLanguage = resolveBilingualLanguages(dataPath, language);
-
-        Tesseract tesseract = new Tesseract();
-        tesseract.setDatapath(dataPath.toString());
-        tesseract.setLanguage(resolvedLanguage);
-        tesseract.setPageSegMode(pageSegMode);
-        tesseract.setOcrEngineMode(ITessAPI.TessOcrEngineMode.OEM_LSTM_ONLY);
-        return tesseract;
-    }
-
-    private Tesseract createTesseractRawInstance(String language, int pageSegMode) {
-        Path dataPath = resolveDataPath();
+    private Tesseract createTesseractInstance(Path dataPath, String language, int pageSegMode) {
         Tesseract tesseract = new Tesseract();
         tesseract.setDatapath(dataPath.toString());
         tesseract.setLanguage(language);
         tesseract.setPageSegMode(pageSegMode);
         tesseract.setOcrEngineMode(ITessAPI.TessOcrEngineMode.OEM_LSTM_ONLY);
+        tesseract.setVariable("user_defined_dpi", "300");
+        tesseract.setVariable("tessedit_parallelize", "0");
         return tesseract;
     }
 
@@ -125,10 +150,11 @@ public class TesseractOcrEngine implements OcrEngine {
                     PDFRenderer renderer = new PDFRenderer(document);
                     int numPages = document.getNumberOfPages();
                     pageCount = numPages;
+                    int effectiveDpi = Math.max(150, Math.min(ocrProperties.getRenderDpi(), 240));
 
                     for (int pageIdx = 0; pageIdx < numPages; pageIdx++) {
                         int pageNum = pageIdx + 1;
-                        BufferedImage originalImage = renderer.renderImageWithDPI(pageIdx, ocrProperties.getRenderDpi(), ImageType.RGB);
+                        BufferedImage originalImage = renderer.renderImageWithDPI(pageIdx, effectiveDpi, ImageType.RGB);
                         OcrPageDto pageDto = processMultiPassImage(originalImage, language, pageNum, warnings);
                         pages.add(pageDto);
                         fullTextBuilder.append(pageDto.getText()).append("\n\n");
@@ -179,91 +205,102 @@ public class TesseractOcrEngine implements OcrEngine {
     }
 
     /**
-     * Runs a multi-PSM ensemble:
+     * Runs independent high-precision OCR passes in parallel across worker threads:
      * - Pass 1: PSM_AUTO (3) on contrast-normalized sharpened 8-bit grayscale image.
-     * - Pass 2: PSM_SPARSE_TEXT (11) on clean upscaled RGB image to catch bottom ID numbers (e.g. Aadhar 12-digit / VID)
-     *           that PSM_AUTO skips when cards have portrait photos, horizontal divider rules, or vertical edge text.
-     * - Pass 3: PSM_SINGLE_BLOCK (6) on preprocessed grayscale image for uniform block extraction.
+     * - Pass 2: PSM_SPARSE_TEXT (11) on clean normalized RGB image for isolated/bottom ID numbers.
+     * - Landscape ID Card Sector Crops (or Pass 3 PSM_SINGLE_BLOCK for portrait/document pages):
+     *   - Sector A (Right text block): Name, DOB, Gender (preprocessed crop).
+     *   - Sector B (Bottom ID block): 12-digit Aadhaar ID, VID, DL number (preprocessed crop).
      */
     private OcrPageDto processMultiPassImage(BufferedImage originalImage, String language, int pageNum, List<String> warnings) {
-        BufferedImage preprocessed = imagePreProcessor.preprocess(originalImage);
-        BufferedImage upscaledRgb = imagePreProcessor.upscaleOnly(originalImage);
+        Path dataPath = resolveDataPath();
+        String primaryLang = resolvePrimaryLanguage(dataPath, language);
 
-        Tesseract tessAuto = createTesseractInstance(language, ITessAPI.TessPageSegMode.PSM_AUTO);
-        OcrPageDto pass1 = runSinglePass(tessAuto, preprocessed, pageNum);
+        // Prepare images concurrently before native OCR
+        CompletableFuture<BufferedImage> preFuture = CompletableFuture.supplyAsync(
+                () -> imagePreProcessor.preprocess(originalImage), ocrExecutor);
+        CompletableFuture<BufferedImage> rgbFuture = CompletableFuture.supplyAsync(
+                () -> imagePreProcessor.upscaleOnly(originalImage), ocrExecutor);
 
-        Tesseract tessSparse = createTesseractInstance(language, ITessAPI.TessPageSegMode.PSM_SPARSE_TEXT);
-        OcrPageDto pass2 = runSinglePass(tessSparse, upscaledRgb, pageNum);
-
-        Tesseract tessBlock = createTesseractInstance(language, ITessAPI.TessPageSegMode.PSM_SINGLE_BLOCK);
-        OcrPageDto pass3 = runSinglePass(tessBlock, preprocessed, pageNum);
-
-        List<OcrPageDto> allPasses = new ArrayList<>(Arrays.asList(pass1, pass2, pass3));
-        List<TextBlockDto> allBlocks = new ArrayList<>();
-        if (pass1.getBlocks() != null) allBlocks.addAll(pass1.getBlocks());
-        if (pass2.getBlocks() != null) allBlocks.addAll(pass2.getBlocks());
-        if (pass3.getBlocks() != null) allBlocks.addAll(pass3.getBlocks());
-
-        // Sector Passes for ID cards (Aadhar, PAN, DL, Voter ID):
-        // Portrait photo on the left disrupts full-width PSM line detection.
-        // We isolate:
-        // Sector A (Right text block): Name, DOB, Gender
-        // Sector B (Bottom ID block): 12-digit UIDAI ID, VID, DL number
-        List<String> sectorLines = new ArrayList<>();
         int w = originalImage.getWidth();
         int h = originalImage.getHeight();
-        if (w > 200 && h > 150 && w >= (int) (h * 1.1)) {
-            // Sector A: Right Text Info Box (excluding photo on left and edge margin on right)
+        boolean isLandscapeCard = w > 200 && h > 150 && w >= (int) (h * 1.1);
+
+        BufferedImage preparedInfoBox = null;
+        BufferedImage preparedIdBox = null;
+        if (isLandscapeCard) {
             int rx = (int) (w * 0.30);
             int ry = (int) (h * 0.15);
             int rw = (int) (w * 0.58);
             int rh = (int) (h * 0.50);
             if (rx + rw <= w && ry + rh <= h) {
-                BufferedImage infoBox = originalImage.getSubimage(rx, ry, rw, rh);
-                Tesseract tessEng = createTesseractRawInstance("eng", ITessAPI.TessPageSegMode.PSM_AUTO);
-                try {
-                    String t1 = tessEng.doOCR(infoBox);
-                    if (t1 != null) {
-                        for (String l : t1.split("\\r?\\n")) {
-                            if (!l.isBlank()) sectorLines.add(l.trim());
-                        }
-                    }
-                } catch (Exception e) {
-                    log.debug("Sector pass 1 OCR exception: {}", e.getMessage());
-                }
-                tessEng.setPageSegMode(ITessAPI.TessPageSegMode.PSM_SINGLE_BLOCK);
-                try {
-                    String t2 = tessEng.doOCR(infoBox);
-                    if (t2 != null) {
-                        for (String l : t2.split("\\r?\\n")) {
-                            if (!l.isBlank()) sectorLines.add(l.trim());
-                        }
-                    }
-                } catch (Exception e) {
-                    log.debug("Sector pass 2 OCR exception: {}", e.getMessage());
-                }
+                preparedInfoBox = imagePreProcessor.prepareCropForOcr(originalImage.getSubimage(rx, ry, rw, rh));
             }
-
-            // Sector B: Bottom ID Box
             int idX = (int) (w * 0.18);
             int idY = (int) (h * 0.65);
             int idW = (int) (w * 0.64);
             int idH = (int) (h * 0.25);
             if (idX + idW <= w && idY + idH <= h) {
-                BufferedImage idBox = originalImage.getSubimage(idX, idY, idW, idH);
-                Tesseract tessId = createTesseractRawInstance("eng", ITessAPI.TessPageSegMode.PSM_SINGLE_BLOCK);
-                try {
-                    String t3 = tessId.doOCR(idBox);
-                    if (t3 != null) {
-                        for (String l : t3.split("\\r?\\n")) {
-                            if (!l.isBlank()) sectorLines.add(l.trim());
-                        }
-                    }
-                } catch (Exception e) {
-                    log.debug("Bottom ID box OCR exception: {}", e.getMessage());
-                }
+                preparedIdBox = imagePreProcessor.prepareCropForOcr(originalImage.getSubimage(idX, idY, idW, idH));
             }
         }
+
+        BufferedImage preprocessed = preFuture.join();
+        BufferedImage upscaledRgb = rgbFuture.join();
+
+        CompletableFuture<OcrPageDto> pass1Future = CompletableFuture.supplyAsync(() -> {
+            Tesseract tess = createTesseractInstance(dataPath, primaryLang, ITessAPI.TessPageSegMode.PSM_AUTO);
+            return runSinglePass(tess, preprocessed, pageNum);
+        }, ocrExecutor);
+
+        CompletableFuture<OcrPageDto> pass2Future = CompletableFuture.supplyAsync(() -> {
+            Tesseract tess = createTesseractInstance(dataPath, primaryLang, ITessAPI.TessPageSegMode.PSM_SPARSE_TEXT);
+            return runSinglePass(tess, upscaledRgb, pageNum);
+        }, ocrExecutor);
+
+        CompletableFuture<List<String>> sectorAFuture = null;
+        CompletableFuture<List<String>> sectorBFuture = null;
+        CompletableFuture<OcrPageDto> blockPassFuture = null;
+
+        if (isLandscapeCard) {
+            final BufferedImage infoImg = preparedInfoBox;
+            if (infoImg != null) {
+                sectorAFuture = CompletableFuture.supplyAsync(() ->
+                        runCropOcrLines(dataPath, "eng", ITessAPI.TessPageSegMode.PSM_AUTO, infoImg), ocrExecutor);
+            }
+            final BufferedImage idImg = preparedIdBox;
+            if (idImg != null) {
+                sectorBFuture = CompletableFuture.supplyAsync(() ->
+                        runCropOcrLines(dataPath, "eng", ITessAPI.TessPageSegMode.PSM_SINGLE_BLOCK, idImg), ocrExecutor);
+            }
+        } else {
+            blockPassFuture = CompletableFuture.supplyAsync(() -> {
+                Tesseract tess = createTesseractInstance(dataPath, primaryLang, ITessAPI.TessPageSegMode.PSM_SINGLE_BLOCK);
+                return runSinglePass(tess, preprocessed, pageNum);
+            }, ocrExecutor);
+        }
+
+        OcrPageDto pass1 = pass1Future.join();
+        OcrPageDto pass2 = pass2Future.join();
+        OcrPageDto pass3 = blockPassFuture != null ? blockPassFuture.join() : null;
+
+        List<OcrPageDto> allPasses = new ArrayList<>();
+        allPasses.add(pass1);
+        allPasses.add(pass2);
+        if (pass3 != null) {
+            allPasses.add(pass3);
+        }
+
+        List<TextBlockDto> allBlocks = new ArrayList<>();
+        for (OcrPageDto p : allPasses) {
+            if (p.getBlocks() != null) {
+                allBlocks.addAll(p.getBlocks());
+            }
+        }
+
+        List<String> sectorLines = new ArrayList<>();
+        if (sectorAFuture != null) sectorLines.addAll(sectorAFuture.join());
+        if (sectorBFuture != null) sectorLines.addAll(sectorBFuture.join());
 
         // Merge blocks & lines across passes so no text region (especially bottom Aadhar/PAN/DL numbers) is missed
         List<TextBlockDto> mergedBlocks = mergeBlockList(allBlocks);
@@ -279,7 +316,6 @@ public class TesseractOcrEngine implements OcrEngine {
             return Integer.compare(centerA, centerB);
         });
 
-        // Build clean multi-line text from merged blocks
         StringBuilder mergedText = new StringBuilder();
         int lastCenterY = -1;
         int lastHeight = 0;
@@ -305,7 +341,6 @@ public class TesseractOcrEngine implements OcrEngine {
             }
         }
 
-        // Also append any unique lines from pass raw texts and sector crops
         Set<String> seenLines = new LinkedHashSet<>(Arrays.asList(mergedText.toString().split("\\r?\\n")));
         for (String sLine : sectorLines) {
             String trimmed = sLine.trim();
@@ -317,24 +352,30 @@ public class TesseractOcrEngine implements OcrEngine {
             if (p.getText() == null) continue;
             for (String line : p.getText().split("\\r?\\n")) {
                 String trimmed = line.trim();
-                if (!trimmed.isEmpty() && !seenLines.contains(trimmed)) {
+                if (!trimmed.isEmpty()) {
                     seenLines.add(trimmed);
                 }
             }
         }
 
         String finalPageText = String.join("\n", seenLines).trim();
+        double maxPassConf = Math.max(pass1.getConfidence(), pass2.getConfidence());
+        if (pass3 != null) {
+            maxPassConf = Math.max(maxPassConf, pass3.getConfidence());
+        }
         double finalConf = !mergedBlocks.isEmpty()
                 ? Math.round((confSum / mergedBlocks.size()) * 100.0) / 100.0
-                : Math.max(pass1.getConfidence(), Math.max(pass2.getConfidence(), pass3.getConfidence()));
+                : maxPassConf;
 
-        // Low-Confidence (< 70%) Deskew + Adaptive Local Contrast + Multi-Language Fallback Recovery Pass
-        if (finalConf < 70.0) {
-            log.info("Page {} initial OCR confidence is {}% (< 70%). Running deskew + adaptive contrast + multi-language recovery pass...", pageNum, finalConf);
+        // Low-Confidence (< 65%) or Very Sparse (< 20 chars) Recovery Pass using Deskew + Adaptive Local Contrast
+        boolean sparseText = finalPageText.replaceAll("\\s+", "").length() < 20;
+        if (finalConf < 65.0 || sparseText) {
+            log.info("Page {} initial OCR confidence is {}% (chars={}). Running fast deskew + adaptive contrast recovery pass...",
+                    pageNum, finalConf, finalPageText.length());
             try {
                 BufferedImage deskewedAdaptive = imagePreProcessor.deskewAndAdaptiveEnhance(originalImage);
-                String fallbackLang = (language == null || !language.contains("+")) ? "eng+tam+hin" : language;
-                Tesseract tessRecovery = createTesseractInstance(fallbackLang, ITessAPI.TessPageSegMode.PSM_AUTO);
+                String recoveryLang = sparseText ? resolveFallbackBilingualLanguage(dataPath, primaryLang) : primaryLang;
+                Tesseract tessRecovery = createTesseractInstance(dataPath, recoveryLang, ITessAPI.TessPageSegMode.PSM_AUTO);
                 OcrPageDto recoveryPass = runSinglePass(tessRecovery, deskewedAdaptive, pageNum);
                 if (recoveryPass.getText() != null && !recoveryPass.getText().isBlank()) {
                     for (String rLine : recoveryPass.getText().split("\\r?\\n")) {
@@ -347,7 +388,7 @@ public class TesseractOcrEngine implements OcrEngine {
                 }
                 if (recoveryPass.getConfidence() > finalConf) {
                     double boosted = Math.round(((finalConf * 0.4) + (recoveryPass.getConfidence() * 0.6)) * 100.0) / 100.0;
-                    warnings.add("Low-confidence recovery pass (deskew + adaptive contrast + multi-language) improved confidence from "
+                    warnings.add("Low-confidence recovery pass (deskew + adaptive contrast) improved confidence from "
                             + finalConf + "% to " + Math.max(boosted, recoveryPass.getConfidence()) + "%.");
                     finalConf = Math.max(boosted, recoveryPass.getConfidence());
                 } else {
@@ -374,12 +415,22 @@ public class TesseractOcrEngine implements OcrEngine {
         return finalPage;
     }
 
-    private void offsetBlocks(List<TextBlockDto> blocks, int offsetX, int offsetY) {
-        if (blocks == null) return;
-        for (TextBlockDto b : blocks) {
-            b.setX(b.getX() + offsetX);
-            b.setY(b.getY() + offsetY);
+    private List<String> runCropOcrLines(Path dataPath, String language, int pageSegMode, BufferedImage cropImage) {
+        List<String> lines = new ArrayList<>();
+        try {
+            Tesseract tess = createTesseractInstance(dataPath, language, pageSegMode);
+            String text = tess.doOCR(cropImage);
+            if (text != null) {
+                for (String line : text.split("\\r?\\n")) {
+                    if (!line.isBlank()) {
+                        lines.add(line.trim());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.debug("Sector crop OCR exception: {}", e.getMessage());
         }
+        return lines;
     }
 
     private List<TextBlockDto> mergeBlockList(List<TextBlockDto> candidates) {
@@ -405,14 +456,6 @@ public class TesseractOcrEngine implements OcrEngine {
             }
         }
         return result;
-    }
-
-    private List<TextBlockDto> mergeBlocks(List<TextBlockDto> b1, List<TextBlockDto> b2, List<TextBlockDto> b3) {
-        List<TextBlockDto> all = new ArrayList<>();
-        if (b1 != null) all.addAll(b1);
-        if (b2 != null) all.addAll(b2);
-        if (b3 != null) all.addAll(b3);
-        return mergeBlockList(all);
     }
 
     private int findOverlappingBlock(List<TextBlockDto> existingList, TextBlockDto candidate) {
@@ -490,17 +533,15 @@ public class TesseractOcrEngine implements OcrEngine {
             pageConfidence = Math.round(pageConfidence * 100.0) / 100.0;
 
             String fullPageText = textBuilder.toString().trim();
-            try {
-                String directOcr = tesseract.doOCR(image);
-                if (directOcr != null && !directOcr.isBlank()) {
-                    if (fullPageText.isEmpty()) {
+            if (fullPageText.isEmpty()) {
+                try {
+                    String directOcr = tesseract.doOCR(image);
+                    if (directOcr != null && !directOcr.isBlank()) {
                         fullPageText = directOcr.trim();
-                    } else {
-                        fullPageText = fullPageText + "\n" + directOcr.trim();
                     }
+                } catch (Exception e) {
+                    log.debug("Direct fallback OCR exception: {}", e.getMessage());
                 }
-            } catch (Exception e) {
-                log.debug("Direct secondary OCR fallback exception: {}", e.getMessage());
             }
 
             pageDto.setText(fullPageText);

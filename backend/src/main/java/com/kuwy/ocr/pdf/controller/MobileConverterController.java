@@ -4,9 +4,12 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.kuwy.ocr.dto.UnifiedOcrResponse;
 import com.kuwy.ocr.pdf.service.DirectConverterService;
 import com.kuwy.ocr.pdf.service.DirectConverterService.DirectConversionResult;
+import com.kuwy.ocr.pdf.service.PdfFileValidationHelper;
 import com.kuwy.ocr.security.SecuritySanitizer;
+import com.kuwy.ocr.service.DocumentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -37,10 +40,14 @@ public class MobileConverterController {
     private static final Set<String> ALLOWED_HASH_ALGORITHMS = Set.of("MD5", "SHA-1", "SHA-256", "SHA-384", "SHA-512");
 
     private final DirectConverterService directConverter;
+    private final DocumentService documentService;
     private final ObjectMapper objectMapper;
 
-    public MobileConverterController(DirectConverterService directConverter, ObjectMapper objectMapper) {
+    public MobileConverterController(DirectConverterService directConverter,
+                                     DocumentService documentService,
+                                     ObjectMapper objectMapper) {
         this.directConverter = directConverter;
+        this.documentService = documentService;
         this.objectMapper = objectMapper;
     }
 
@@ -228,52 +235,27 @@ public class MobileConverterController {
         return toFileResponse(directConverter.editPdf(file, text, x, y, fontSize, color, signature));
     }
 
-    @PostMapping(value = "/convert/direct/image-to-text", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Operation(summary = "Extract text from images using OCR (JSON or plain text)")
-    public ResponseEntity<?> imageToText(
+    @PostMapping(value = "/convert/direct/image-to-text", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Extract text & structured KYC fields from images using OCR (JSON only)")
+    public ResponseEntity<UnifiedOcrResponse> imageToText(
             @RequestParam(value = "files", required = false) List<MultipartFile> files,
             @RequestParam(value = "file", required = false) MultipartFile file,
-            @RequestParam(value = "language", defaultValue = "eng") String language,
-            @RequestParam(value = "format", defaultValue = "json") String responseFormat) throws Exception {
+            @RequestParam(value = "documentType", defaultValue = "AUTO") String documentType,
+            @RequestParam(value = "language", defaultValue = "eng") String language) throws Exception {
         List<MultipartFile> input = normalizeFiles(file, files);
-        DirectConversionResult res = directConverter.imageToText(input, language);
-
-        if ("text".equalsIgnoreCase(responseFormat)) {
-            return toFileResponse(res);
-        }
-
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("success", true);
-        body.put("tool", "IMAGE_TO_TEXT");
-        body.put("language", language);
-        body.put("characterCount", res.textContent() != null ? res.textContent().length() : 0);
-        body.put("extractedText", res.textContent());
-        body.put("durationMs", res.durationMs());
-
-        return ResponseEntity.ok(body);
+        return ResponseEntity.ok(documentService.extractDirectStatelessOcr(
+                input, PdfFileValidationHelper.ExpectedKind.IMAGE, documentType, language));
     }
 
-    @PostMapping(value = "/convert/direct/ocr", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Operation(summary = "Extract searchable text from PDF using OCR (JSON or text)")
-    public ResponseEntity<?> ocrPdf(
+    @PostMapping(value = "/convert/direct/ocr", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Extract text & structured KYC fields from PDF using OCR (JSON only)")
+    public ResponseEntity<UnifiedOcrResponse> ocrPdf(
             @RequestParam("file") MultipartFile file,
-            @RequestParam(value = "language", defaultValue = "eng") String language,
-            @RequestParam(value = "format", defaultValue = "json") String responseFormat) throws Exception {
-        DirectConversionResult res = directConverter.ocrPdf(file, language);
-
-        if ("text".equalsIgnoreCase(responseFormat)) {
-            return toFileResponse(res);
-        }
-
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("success", true);
-        body.put("tool", "OCR_PDF");
-        body.put("language", language);
-        body.put("characterCount", res.textContent() != null ? res.textContent().length() : 0);
-        body.put("extractedText", res.textContent());
-        body.put("durationMs", res.durationMs());
-
-        return ResponseEntity.ok(body);
+            @RequestParam(value = "documentType", defaultValue = "AUTO") String documentType,
+            @RequestParam(value = "language", defaultValue = "eng") String language) throws Exception {
+        List<MultipartFile> input = (file != null && !file.isEmpty()) ? List.of(file) : List.of();
+        return ResponseEntity.ok(documentService.extractDirectStatelessOcr(
+                input, PdfFileValidationHelper.ExpectedKind.PDF, documentType, language));
     }
 
     /* =========================================================================
@@ -453,8 +435,8 @@ public class MobileConverterController {
                 Map.of("id", "watermark-pdf", "name", "Watermark PDF", "method", "POST", "endpoint", "/api/v1/convert/direct/watermark", "contentType", "multipart/form-data", "fileField", "file", "accepts", ".pdf", "output", "application/pdf"),
                 Map.of("id", "page-numbers", "name", "Add Page Numbers", "method", "POST", "endpoint", "/api/v1/convert/direct/page-numbers", "contentType", "multipart/form-data", "fileField", "file", "accepts", ".pdf", "output", "application/pdf"),
                 Map.of("id", "edit-pdf", "name", "Edit PDF", "method", "POST", "endpoint", "/api/v1/convert/direct/edit-pdf", "contentType", "multipart/form-data", "fileField", "file", "accepts", ".pdf", "output", "application/pdf"),
-                Map.of("id", "image-to-text", "name", "Image to Text (OCR)", "method", "POST", "endpoint", "/api/v1/convert/direct/image-to-text", "contentType", "multipart/form-data", "fileField", "files", "accepts", ".jpg, .png", "output", "application/json, text/plain"),
-                Map.of("id", "ocr-pdf", "name", "OCR PDF", "method", "POST", "endpoint", "/api/v1/convert/direct/ocr", "contentType", "multipart/form-data", "fileField", "file", "accepts", ".pdf", "output", "application/json, text/plain"),
+                Map.of("id", "image-to-text", "name", "Image to Text (OCR)", "method", "POST", "endpoint", "/api/v1/convert/direct/image-to-text", "contentType", "multipart/form-data", "fileField", "files", "accepts", ".jpg, .png", "output", "application/json"),
+                Map.of("id", "ocr-pdf", "name", "OCR PDF", "method", "POST", "endpoint", "/api/v1/convert/direct/ocr", "contentType", "multipart/form-data", "fileField", "file", "accepts", ".pdf", "output", "application/json"),
                 Map.of("id", "json-to-csv", "name", "JSON to CSV", "method", "POST", "endpoint", "/api/v1/converters/json-to-csv", "contentType", "application/json", "output", "application/json"),
                 Map.of("id", "csv-to-json", "name", "CSV to JSON", "method", "POST", "endpoint", "/api/v1/converters/csv-to-json", "contentType", "application/json", "output", "application/json"),
                 Map.of("id", "base64-encode", "name", "Base64 Encode", "method", "POST", "endpoint", "/api/v1/converters/base64-encode", "contentType", "application/json", "output", "application/json"),

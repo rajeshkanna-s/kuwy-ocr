@@ -70,6 +70,7 @@ export interface ExtractedFields {
 
 export interface DocumentItem {
   id: number;
+  uniqueId?: string | null;
   originalFileName: string;
   fileType: string;
   documentType: DocumentType;
@@ -87,13 +88,23 @@ export interface DocumentItem {
 }
 
 export interface DocumentUploadResponse {
+  success: boolean;
   id: number;
+  documentId: number;
+  uniqueId?: string | null;
   fileName: string;
   fileType: string;
   documentType: DocumentType;
-  fileSize: number;
+  language: string;
   status: DocumentStatus;
-  message: string;
+  totalPages: number;
+  confidence: number;
+  requiresReview: boolean;
+  warnings: string[];
+  processingTimeMs: number;
+  processingDuration: string;
+  extractedFields?: ExtractedFields | null;
+  extractedText: string;
   createdAt: string;
 }
 

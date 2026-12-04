@@ -28,11 +28,11 @@ export const App: React.FC = () => {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignUpPage />} />
 
-            {/* Admin-Only Documentation Route */}
+            {/* Developer & Document OCR API Documentation (All authenticated users) */}
             <Route
               path="/api-docs"
               element={
-                <ProtectedRoute requireAdmin>
+                <ProtectedRoute>
                   <ApiDocsPage />
                 </ProtectedRoute>
               }

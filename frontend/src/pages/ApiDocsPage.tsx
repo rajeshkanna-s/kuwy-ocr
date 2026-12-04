@@ -132,7 +132,7 @@ export const ApiDocsPage: React.FC = () => {
               </span>
             </div>
             <p className="text-secondary small mb-3" style={{ lineHeight: '1.55', maxWidth: '1000px' }}>
-              <strong>Yes — once you obtain a Bearer Token via Login, you can use that exact same Bearer Token to hit EVERY API across Kuwy.</strong> You do not need separate tokens for different endpoints. The token authorizes your client for all <strong>20 Converter APIs</strong>, all <strong>9 Document OCR APIs</strong>, and all <strong>5 Data Utilities</strong>.
+              <strong>Yes — once you obtain a Bearer Token via Login, you can use that exact same Bearer Token to hit EVERY API across Kuwy.</strong> You do not need separate tokens for different endpoints. The token authorizes your client for all <strong>25 Converter APIs</strong> and all <strong>Document OCR &amp; Unique ID Lookup APIs</strong>.
             </p>
 
             {/* 3 Step Visual Token Flow */}
@@ -184,7 +184,7 @@ export const ApiDocsPage: React.FC = () => {
             }`}
           onClick={() => setActiveTab('converters')}
         >
-          <i className="bi bi-arrow-repeat fs-6 text-primary"></i>
+          <i className={`bi bi-arrow-repeat fs-6 ${activeTab === 'converters' ? 'text-info' : 'text-primary'}`}></i>
           <span>1. Converter Tools APIs</span>
           <span className={`badge rounded-pill px-2 ${activeTab === 'converters' ? 'bg-primary text-white' : 'bg-light text-muted border'}`}>25 Tools</span>
         </button>
@@ -196,7 +196,7 @@ export const ApiDocsPage: React.FC = () => {
         >
           <i className="bi bi-file-earmark-person fs-6 text-success"></i>
           <span>2. Document OCR APIs</span>
-          <span className={`badge rounded-pill px-2 ${activeTab === 'ocr' ? 'bg-success text-white' : 'bg-light text-muted border'}`}>9 Docs</span>
+          <span className={`badge rounded-pill px-2 ${activeTab === 'ocr' ? 'bg-success text-white' : 'bg-light text-muted border'}`}>4 Steps • 5 APIs</span>
         </button>
 
         <button
@@ -300,7 +300,7 @@ export const ApiDocsPage: React.FC = () => {
 
             {/* macOS Developer Terminal Console */}
             <div className="p-3 p-md-4" style={{ backgroundColor: '#0f172a', borderBottomLeftRadius: '16px', borderBottomRightRadius: '16px' }}>
-              <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 pb-2 border-bottom" style={{ borderColor: '#1e293b' }}>
+              <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 pb-2 border-bottom" style={{ borderColor: '#334155' }}>
                 {/* macOS Window Controls + Title */}
                 <div className="d-flex align-items-center gap-2">
                   <div className="d-flex align-items-center gap-1.5 me-2">
@@ -308,65 +308,64 @@ export const ApiDocsPage: React.FC = () => {
                     <span className="rounded-circle d-inline-block" style={{ width: '11px', height: '11px', backgroundColor: '#f59e0b' }}></span>
                     <span className="rounded-circle d-inline-block" style={{ width: '11px', height: '11px', backgroundColor: '#10b981' }}></span>
                   </div>
-                  <span className="text-slate-300 font-monospace small fw-semibold" style={{ fontSize: '0.78rem' }}>
-                    <i className="bi bi-terminal-fill text-slate-400 me-1.5"></i> Developer Console • Code Snippet
+                  <span className="font-monospace small fw-semibold" style={{ fontSize: '0.78rem', color: '#e2e8f0' }}>
+                    <i className="bi bi-terminal-fill me-1.5" style={{ color: '#94a3b8' }}></i> Developer Console • Code Snippet
                   </span>
                 </div>
 
                 {/* Language Pill Selector */}
-                <div className="d-flex align-items-center gap-1 flex-wrap">
-                  <button
-                    className={`btn btn-xs rounded-pill px-3 py-1 fw-bold transition-all ${mobileLang === 'curl' ? 'bg-primary text-white shadow-sm' : 'text-slate-400'}`}
-                    style={{ fontSize: '0.74rem', border: mobileLang === 'curl' ? 'none' : '1px solid #334155' }}
-                    onClick={() => setMobileLang('curl')}
-                  >
-                    <i className="bi bi-terminal me-1"></i> cURL (Default)
-                  </button>
-                  <button
-                    className={`btn btn-xs rounded-pill px-3 py-1 fw-bold transition-all ${mobileLang === 'swift' ? 'bg-primary text-white shadow-sm' : 'text-slate-400'}`}
-                    style={{ fontSize: '0.74rem', border: mobileLang === 'swift' ? 'none' : '1px solid #334155' }}
-                    onClick={() => setMobileLang('swift')}
-                  >
-                    <i className="bi bi-apple me-1"></i> Swift (iOS)
-                  </button>
-                  <button
-                    className={`btn btn-xs rounded-pill px-3 py-1 fw-bold transition-all ${mobileLang === 'kotlin' ? 'bg-primary text-white shadow-sm' : 'text-slate-400'}`}
-                    style={{ fontSize: '0.74rem', border: mobileLang === 'kotlin' ? 'none' : '1px solid #334155' }}
-                    onClick={() => setMobileLang('kotlin')}
-                  >
-                    <i className="bi bi-android2 me-1"></i> Kotlin (Android)
-                  </button>
-                  <button
-                    className={`btn btn-xs rounded-pill px-3 py-1 fw-bold transition-all ${mobileLang === 'flutter' ? 'bg-primary text-white shadow-sm' : 'text-slate-400'}`}
-                    style={{ fontSize: '0.74rem', border: mobileLang === 'flutter' ? 'none' : '1px solid #334155' }}
-                    onClick={() => setMobileLang('flutter')}
-                  >
-                    <i className="bi bi-layers me-1"></i> Flutter
-                  </button>
-                  <button
-                    className={`btn btn-xs rounded-pill px-3 py-1 fw-bold transition-all ${mobileLang === 'reactnative' ? 'bg-primary text-white shadow-sm' : 'text-slate-400'}`}
-                    style={{ fontSize: '0.74rem', border: mobileLang === 'reactnative' ? 'none' : '1px solid #334155' }}
-                    onClick={() => setMobileLang('reactnative')}
-                  >
-                    <i className="bi bi-code-square me-1"></i> React Native
-                  </button>
+                <div className="d-flex align-items-center gap-2 flex-wrap">
+                  {([
+                    { id: 'curl', label: 'cURL (Default)', icon: 'bi-terminal' },
+                    { id: 'swift', label: 'Swift (iOS)', icon: 'bi-apple' },
+                    { id: 'kotlin', label: 'Kotlin (Android)', icon: 'bi-android2' },
+                    { id: 'flutter', label: 'Flutter', icon: 'bi-layers' },
+                    { id: 'reactnative', label: 'React Native', icon: 'bi-code-square' },
+                  ] as const).map((langOpt) => {
+                    const isActive = mobileLang === langOpt.id;
+                    return (
+                      <button
+                        key={langOpt.id}
+                        type="button"
+                        className="rounded-pill px-3 py-1 fw-bold transition-all d-inline-flex align-items-center gap-1"
+                        style={{
+                          fontSize: '0.74rem',
+                          backgroundColor: isActive ? '#2563eb' : '#1e293b',
+                          color: isActive ? '#ffffff' : '#e2e8f0',
+                          border: isActive ? '1px solid #3b82f6' : '1px solid #475569',
+                          cursor: 'pointer',
+                        }}
+                        onClick={() => setMobileLang(langOpt.id)}
+                      >
+                        <i className={`bi ${langOpt.icon}`}></i>
+                        <span>{langOpt.label}</span>
+                      </button>
+                    );
+                  })}
 
                   <button
-                    className="btn btn-xs btn-outline-light py-1 px-2.5 ms-2 rounded-pill fw-semibold"
-                    style={{ fontSize: '0.72rem' }}
+                    type="button"
+                    className="py-1 px-3 ms-1 rounded-pill fw-semibold d-inline-flex align-items-center gap-1"
+                    style={{
+                      fontSize: '0.72rem',
+                      backgroundColor: '#1e293b',
+                      color: '#f8fafc',
+                      border: '1px solid #94a3b8',
+                      cursor: 'pointer',
+                    }}
                     onClick={() => {
                       const code = getMobileCodeSnippet(mobileLang);
                       handleCopy(`mobileSnippet_${mobileLang}`, code);
                     }}
                   >
-                    <i className={`bi ${copiedId === `mobileSnippet_${mobileLang}` ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
-                    {copiedId === `mobileSnippet_${mobileLang}` ? 'Copied Snippet!' : 'Copy Snippet'}
+                    <i className={`bi ${copiedId === `mobileSnippet_${mobileLang}` ? 'bi-check-lg text-success' : 'bi-clipboard'}`}></i>
+                    <span>{copiedId === `mobileSnippet_${mobileLang}` ? 'Copied Snippet!' : 'Copy Snippet'}</span>
                   </button>
                 </div>
               </div>
 
               {/* Console Code View */}
-              <pre className="p-3 rounded-3 font-monospace small mb-0 text-slate-200" style={{ fontSize: '0.77rem', backgroundColor: '#020617', maxHeight: '320px', overflowY: 'auto', border: '1px solid #1e293b', lineHeight: '1.6' }}>
+              <pre className="p-3 rounded-3 font-monospace small mb-0" style={{ fontSize: '0.77rem', backgroundColor: '#020617', color: '#e2e8f0', maxHeight: '320px', overflowY: 'auto', border: '1px solid #1e293b', lineHeight: '1.6' }}>
                 {getMobileCodeSnippet(mobileLang)}
               </pre>
             </div>
@@ -644,242 +643,648 @@ Content-Type: application/json
       )}
 
       {/* ======================================================================
-          SECTION 2: DOCUMENT OCR & KYC APIS (COMPLETELY SEPARATE)
+          SECTION 2: DOCUMENT OCR & KYC APIS (STEP-BY-STEP LINED SEQUENCE)
           ====================================================================== */}
       {activeTab === 'ocr' && (
         <div>
-          {/* OCR Overview & Step-by-Step Instructions - Professional Enterprise Design */}
+          {/* OCR Overview & Clear 4-Step Sequence Banner */}
           <div className="card border shadow-sm mb-4 bg-white" style={{ borderRadius: '16px', borderColor: '#e2e8f0' }}>
             <div className="p-4">
               <div className="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
                 <div>
                   <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
                     <span className="badge rounded-pill px-3 py-1 font-monospace fw-bold" style={{ backgroundColor: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', fontSize: '0.72rem' }}>
-                      HIGH-PRECISION INTELLIGENT EXTRACTION
+                      STEP-BY-STEP DOCUMENT OCR GUIDE
                     </span>
-                    <span className="badge rounded-pill px-3 py-1 font-monospace" style={{ backgroundColor: '#f8fafc', color: '#475569', border: '1px solid #e2e8f0', fontSize: '0.72rem' }}>
-                      KYC & IDENTITY VERIFICATION
+                    <span className="badge rounded-pill px-3 py-1 font-monospace" style={{ backgroundColor: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', fontSize: '0.72rem' }}>
+                      AUTH FIRST • THEN CURL ➔ INPUT ➔ OUTPUT
                     </span>
                   </div>
                   <h3 className="fw-bolder text-dark mb-1" style={{ letterSpacing: '-0.02em' }}>
-                    Document OCR & Identity KYC Extraction API
+                    Document OCR &amp; Identity KYC Extraction API
                   </h3>
-                  <p className="text-secondary small mb-0" style={{ maxWidth: '850px', lineHeight: '1.6' }}>
-                    Extract structured identity metadata from single or multi-page Indian identity and business documents including <strong>Aadhaar Card</strong>, <strong>PAN Card</strong>, <strong>Driving Licence</strong>, <strong>Voter ID</strong>, <strong>Passport</strong>, <strong>RC Copy</strong>, <strong>Invoice / Bill</strong>, and <strong>Delivery Order (DO Copy)</strong>.
+                  <p className="text-secondary small mb-0" style={{ maxWidth: '880px', lineHeight: '1.6' }}>
+                    Extract structured identity metadata from <strong>Aadhaar Card</strong>, <strong>PAN Card</strong>, <strong>Driving Licence</strong>, <strong>Voter ID</strong>, <strong>Passport</strong>, <strong>RC Copy</strong>, <strong>Invoice / Bill</strong>, and <strong>Delivery Order (DO Copy)</strong> (or pass <code>AUTO</code> for automatic detection). <strong>Follow the exact steps in order below.</strong>
                   </p>
                 </div>
 
                 <div className="p-3 rounded-3 border bg-light text-end shadow-xs" style={{ borderColor: '#e2e8f0' }}>
-                  <span className="small text-muted d-block mb-1 fw-semibold" style={{ fontSize: '0.75rem' }}>Authentication:</span>
+                  <span className="small text-muted d-block mb-1 fw-semibold" style={{ fontSize: '0.75rem' }}>Mandatory Auth Header:</span>
                   <div className="d-flex align-items-center justify-content-end gap-1 mb-1">
                     <span className="badge bg-success-subtle text-success border border-success-subtle rounded px-2 py-0.5 font-monospace" style={{ fontSize: '0.75rem' }}>
                       Authorization: Bearer &lt;token&gt;
                     </span>
                   </div>
-                  <span className="text-muted small" style={{ fontSize: '0.72rem' }}>Secures all OCR & KYC pipelines</span>
+                  <span className="text-muted small" style={{ fontSize: '0.72rem' }}>
+                    {liveToken ? 'Live token active in cURLs below' : 'Generate token in Step 1 below'}
+                  </span>
                 </div>
               </div>
 
-              {/* 4 Steps Flow - Clean Numbered Cards */}
+              {/* Clear 4-Step Interactive API Overview */}
               <div className="row g-3">
-                <div className="col-md-3">
-                  <div className="p-3 rounded-3 border h-100 bg-white" style={{ borderColor: '#e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
+                <div className="col-md-6 col-xl-3">
+                  <button
+                    type="button"
+                    onClick={() => document.getElementById('ocr-step-1')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    className="w-100 text-start p-3 rounded-3 border h-100 bg-white"
+                    style={{ borderColor: '#bfdbfe', backgroundColor: '#f8fafc', cursor: 'pointer' }}
+                  >
                     <div className="d-flex align-items-center gap-2 mb-2">
-                      <span className="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-bold shadow-xs" style={{ width: '24px', height: '24px', fontSize: '0.78rem', backgroundColor: '#059669' }}>1</span>
-                      <span className="fw-bold text-dark small">Choose Doc Type</span>
+                      <span className="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-bold shadow-xs flex-shrink-0" style={{ width: '24px', height: '24px', fontSize: '0.78rem', backgroundColor: '#2563eb' }}>1</span>
+                      <span className="fw-bold text-dark small">Hit Auth API First</span>
                     </div>
-                    <p className="text-secondary small mb-0" style={{ fontSize: '0.78rem', lineHeight: '1.5' }}>
-                      Specify <code>documentType</code>: AADHAR_CARD, PAN_CARD, LICENCE_COPY, VOTER_ID, PASSPORT, RC_COPY, INVOICE_BILL, DO_COPY.
+                    <div className="mb-1">
+                      <code className="small fw-semibold text-primary">POST /api/v1/auth/login</code>
+                    </div>
+                    <p className="text-secondary small mb-0" style={{ fontSize: '0.76rem', lineHeight: '1.45' }}>
+                      Get your JWT <strong>Bearer Token</strong> first. Required on every OCR call below.
                     </p>
-                  </div>
+                  </button>
                 </div>
 
-                <div className="col-md-3">
-                  <div className="p-3 rounded-3 border h-100 bg-white" style={{ borderColor: '#e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
+                <div className="col-md-6 col-xl-3">
+                  <button
+                    type="button"
+                    onClick={() => document.getElementById('ocr-step-2')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    className="w-100 text-start p-3 rounded-3 border h-100 bg-white"
+                    style={{ borderColor: '#bbf7d0', backgroundColor: '#f0fdf4', cursor: 'pointer' }}
+                  >
                     <div className="d-flex align-items-center gap-2 mb-2">
-                      <span className="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-bold shadow-xs" style={{ width: '24px', height: '24px', fontSize: '0.78rem', backgroundColor: '#0284c7' }}>2</span>
-                      <span className="fw-bold text-dark small">Choose Language</span>
+                      <span className="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-bold shadow-xs flex-shrink-0" style={{ width: '24px', height: '24px', fontSize: '0.78rem', backgroundColor: '#059669' }}>2</span>
+                      <span className="fw-bold text-dark small">Run OCR (1 Call + Unique ID)</span>
                     </div>
-                    <p className="text-secondary small mb-0" style={{ fontSize: '0.78rem', lineHeight: '1.5' }}>
-                      Set <code>language</code>: <code>eng</code> (English), <code>tam</code> (Tamil), or <code>hin</code> (Hindi) for high OCR fidelity.
+                    <div className="mb-1">
+                      <code className="small fw-semibold text-success">POST /api/documents</code>
+                    </div>
+                    <p className="text-secondary small mb-0" style={{ fontSize: '0.76rem', lineHeight: '1.45' }}>
+                      Creates &amp; stores a new <code>uniqueId</code> and returns full OCR JSON immediately.
                     </p>
-                  </div>
+                  </button>
                 </div>
 
-                <div className="col-md-3">
-                  <div className="p-3 rounded-3 border h-100 bg-white" style={{ borderColor: '#e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
+                <div className="col-md-6 col-xl-3">
+                  <button
+                    type="button"
+                    onClick={() => document.getElementById('ocr-step-3')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    className="w-100 text-start p-3 rounded-3 border h-100 bg-white"
+                    style={{ borderColor: '#ddd6fe', backgroundColor: '#faf5ff', cursor: 'pointer' }}
+                  >
                     <div className="d-flex align-items-center gap-2 mb-2">
-                      <span className="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-bold shadow-xs" style={{ width: '24px', height: '24px', fontSize: '0.78rem', backgroundColor: '#2563eb' }}>3</span>
-                      <span className="fw-bold text-dark small">Upload File</span>
+                      <span className="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-bold shadow-xs flex-shrink-0" style={{ width: '24px', height: '24px', fontSize: '0.78rem', backgroundColor: '#7c3aed' }}>3</span>
+                      <span className="fw-bold text-dark small">Fetch by Unique ID</span>
                     </div>
-                    <p className="text-secondary small mb-0" style={{ fontSize: '0.78rem', lineHeight: '1.5' }}>
-                      Send binary image or PDF (JPEG, PNG, PDF up to 50MB) using multipart form field <code>file</code>.
+                    <div className="mb-1">
+                      <code className="small fw-semibold" style={{ color: '#6d28d9' }}>GET /api/documents/unique/&#123;uniqueId&#125;</code>
+                    </div>
+                    <p className="text-secondary small mb-0" style={{ fontSize: '0.76rem', lineHeight: '1.45' }}>
+                      Re-fetch the exact same OCR JSON anytime using the saved <code>uniqueId</code>.
                     </p>
-                  </div>
+                  </button>
                 </div>
 
-                <div className="col-md-3">
-                  <div className="p-3 rounded-3 border h-100 bg-white" style={{ borderColor: '#e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
+                <div className="col-md-6 col-xl-3">
+                  <button
+                    type="button"
+                    onClick={() => document.getElementById('ocr-step-4')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    className="w-100 text-start p-3 rounded-3 border h-100 bg-white"
+                    style={{ borderColor: '#e2e8f0', backgroundColor: '#ffffff', cursor: 'pointer' }}
+                  >
                     <div className="d-flex align-items-center gap-2 mb-2">
-                      <span className="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-bold shadow-xs" style={{ width: '24px', height: '24px', fontSize: '0.78rem', backgroundColor: '#7c3aed' }}>4</span>
-                      <span className="fw-bold text-dark small">Receive KYC JSON</span>
+                      <span className="d-inline-flex align-items-center justify-content-center rounded-circle text-white fw-bold shadow-xs flex-shrink-0" style={{ width: '24px', height: '24px', fontSize: '0.78rem', backgroundColor: '#475569' }}>4</span>
+                      <span className="fw-bold text-dark small">Stateless Direct OCR</span>
                     </div>
-                    <p className="text-secondary small mb-0" style={{ fontSize: '0.78rem', lineHeight: '1.5' }}>
-                      Instant JSON response with normalized key-value fields, document ID, and confidence metrics.
+                    <div className="mb-1">
+                      <code className="small fw-semibold text-danger">/api/v1/convert/direct/ocr</code>
+                    </div>
+                    <p className="text-secondary small mb-0" style={{ fontSize: '0.76rem', lineHeight: '1.45' }}>
+                      Run image/PDF OCR without DB persistence (returns same JSON schema).
                     </p>
-                  </div>
+                  </button>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Primary OCR Endpoint: POST /api/documents */}
-          <div className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-            <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-              <div className="d-flex align-items-center gap-2">
+          {/* ==================================================================
+              STEP 1: FIRST HIT AUTH API TO GET AUTH TOKEN
+              ================================================================== */}
+          <div id="ocr-step-1" className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '14px', border: '2px solid #bfdbfe', backgroundColor: '#ffffff', scrollMarginTop: '90px' }}>
+            <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2 pb-3 border-bottom">
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                <span className="badge bg-primary px-2.5 py-1 fw-bold" style={{ fontSize: '0.75rem' }}>STEP 1 — DO THIS FIRST</span>
                 <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
-                <span className="fw-bold font-monospace text-dark fs-5">/api/documents</span>
-                <span className="text-muted small ms-2">— Upload & Extract Identity Document</span>
+                <span className="fw-bold font-monospace text-dark fs-5">/api/v1/auth/login</span>
+                <span className="text-muted small">— Hit Auth API to Get Your Bearer Auth Token</span>
               </div>
-              <span className="badge bg-dark text-white font-monospace small"><i className="bi bi-shield-lock-fill me-1 text-warning"></i>Bearer Token (Required)</span>
+              <span className="badge bg-light text-dark border font-monospace small">No Header Needed for Login</span>
             </div>
 
-            <div className="row g-3 mb-3">
-              {/* Input Specification */}
-              <div className="col-lg-6">
-                <span className="small fw-bold text-muted text-uppercase d-block mb-1" style={{ fontSize: '0.72rem' }}>
-                  Input Multipart Form Fields
-                </span>
-                <pre className="p-3 bg-light rounded-3 border font-monospace small mb-0" style={{ fontSize: '0.75rem' }}>
-                  {`Content-Type: multipart/form-data
-
-Headers:
-  Authorization: Bearer <YOUR_JWT_TOKEN>
-
-Form Fields:
-  file: [Binary File: JPEG, PNG, PDF up to 50MB]
-  documentType: "AADHAR_CARD" | "PAN_CARD" | "LICENCE_COPY" | "VOTER_ID" | "PASSPORT" | "RC_COPY" | "INVOICE_BILL" | "DO_COPY" | "OTHERS"
-  language: "eng" | "tam" | "hin"`}
-                </pre>
-              </div>
-
-              {/* Output Specification */}
-              <div className="col-lg-6">
-                <span className="small fw-bold text-success text-uppercase d-block mb-1" style={{ fontSize: '0.72rem' }}>
-                  Success Output JSON (200 OK)
-                </span>
-                <pre className="p-3 bg-light rounded-3 border font-monospace small mb-0" style={{ fontSize: '0.75rem' }}>
-                  {`{
-  "id": 1042,
-  "fileName": "sample_aadhaar.jpg",
-  "documentType": "AADHAR_CARD",
-  "status": "COMPLETED",
-  "extractedFields": {
-    "id": "9876 5432 1098",
-    "name": "Karthik Subramanian",
-    "dob": "14/08/1988",
-    "gender": "Male",
-    "address": "42 Anna Nagar, Chennai, Tamil Nadu 600040"
-  },
-  "rawText": "GOVERNMENT OF INDIA ... 9876 5432 1098 ...",
-  "confidence": 0.96,
-  "processingTimeMs": 842
-}`}
-                </pre>
-              </div>
-            </div>
-
-            {/* Failure Output Specification */}
-            <div className="mb-3">
-              <span className="small fw-bold text-danger text-uppercase d-block mb-1" style={{ fontSize: '0.72rem' }}>
-                Failure Example: 400 Bad Request (Missing File or Unreadable Image)
+            <div className="alert alert-primary py-2 px-3 small mb-3 d-flex align-items-center gap-2" style={{ backgroundColor: '#eff6ff', borderColor: '#bfdbfe', color: '#1e3a8a' }}>
+              <i className="bi bi-info-circle-fill fs-6 flex-shrink-0"></i>
+              <span>
+                <strong>Start Here:</strong> First hit the Auth API below with your registered <code>@kuwy.in</code> email &amp; password to obtain your JWT <code>token</code>. Then pass <code>Authorization: Bearer &lt;token&gt;</code> in Step 2, Step 3, and Step 4.
               </span>
-              <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.75rem' }}>
-                {`HTTP/1.1 400 Bad Request
-Content-Type: application/json
+            </div>
 
+            {/* Inline Quick Token Generator for Instant OCR Testing */}
+            <div className="p-3 rounded-3 mb-4 border bg-light" style={{ borderColor: '#cbd5e1' }}>
+              <div className="row g-2 align-items-end">
+                <div className="col-md-4">
+                  <label className="form-label text-dark fw-semibold mb-1" style={{ fontSize: '0.75rem' }}>Quick Test Login — Email (@kuwy.in):</label>
+                  <input
+                    type="email"
+                    className="form-control form-control-sm bg-white"
+                    placeholder="user@kuwy.in"
+                    value={authEmail}
+                    onChange={(e) => setAuthEmail(e.target.value)}
+                  />
+                </div>
+                <div className="col-md-4">
+                  <label className="form-label text-dark fw-semibold mb-1" style={{ fontSize: '0.75rem' }}>Password:</label>
+                  <input
+                    type="password"
+                    className="form-control form-control-sm bg-white"
+                    placeholder="Enter password"
+                    value={authPassword}
+                    onChange={(e) => setAuthPassword(e.target.value)}
+                  />
+                </div>
+                <div className="col-md-4 d-flex gap-2">
+                  <button
+                    className="btn btn-sm btn-primary fw-bold flex-grow-1"
+                    onClick={handleGenerateLiveToken}
+                    disabled={tokenLoading}
+                  >
+                    <i className="bi bi-key-fill me-1"></i>
+                    {tokenLoading ? 'Getting Token...' : 'Get Auth Token Now'}
+                  </button>
+                  {liveToken && (
+                    <button
+                      className="btn btn-sm btn-outline-success fw-bold text-nowrap"
+                      onClick={() => handleCopy('ocrStep1Token', liveToken)}
+                    >
+                      <i className={`bi ${copiedId === 'ocrStep1Token' ? 'bi-check-lg' : 'bi-clipboard'} me-1`}></i>
+                      {copiedId === 'ocrStep1Token' ? 'Copied!' : 'Copy Token'}
+                    </button>
+                  )}
+                </div>
+              </div>
+              {tokenError && (
+                <div className="alert alert-danger py-1 px-2 small mt-2 mb-0" style={{ fontSize: '0.75rem' }}>
+                  {tokenError}
+                </div>
+              )}
+              {liveToken && !tokenError && (
+                <div className="mt-2 small text-success fw-semibold d-flex align-items-center gap-1" style={{ fontSize: '0.74rem' }}>
+                  <i className="bi bi-check-circle-fill"></i>
+                  <span>Active Bearer Token loaded! All cURL examples below now use your live token automatically.</span>
+                </div>
+              )}
+            </div>
+
+            {/* Lined 1: cURL */}
+            <div className="mb-3">
+              <div className="d-flex justify-content-between align-items-center mb-1">
+                <span className="small fw-bold text-dark text-uppercase d-flex align-items-center gap-2" style={{ fontSize: '0.74rem' }}>
+                  <span className="badge bg-dark rounded-pill">1</span> cURL Command (Get Auth Token)
+                </span>
+                <button
+                  className="btn btn-sm btn-outline-danger fw-bold py-1 px-2.5"
+                  style={{ fontSize: '0.74rem' }}
+                  onClick={() => handleCopy('ocrAuthCurl', `curl -X POST "http://localhost:8085/api/v1/auth/login" \\
+  -H "Content-Type: application/json" \\
+  -d '{"email":"<YOUR_EMAIL>@kuwy.in","password":"<YOUR_PASSWORD>"}'`)}
+                >
+                  <i className={`bi ${copiedId === 'ocrAuthCurl' ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
+                  {copiedId === 'ocrAuthCurl' ? 'Copied cURL!' : 'Copy cURL'}
+                </button>
+              </div>
+              <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem', overflowX: 'auto' }}>
+                {`curl -X POST "http://localhost:8085/api/v1/auth/login" \\
+  -H "Content-Type: application/json" \\
+  -d '{"email":"<YOUR_EMAIL>@kuwy.in","password":"<YOUR_PASSWORD>"}'`}
+              </pre>
+            </div>
+
+            {/* Lined 2: Input Format */}
+            <div className="mb-3">
+              <span className="small fw-bold text-dark text-uppercase d-flex align-items-center gap-2 mb-1" style={{ fontSize: '0.74rem' }}>
+                <span className="badge bg-secondary rounded-pill">2</span> Input Format (JSON Request Body)
+              </span>
+              <pre className="p-3 bg-light rounded-3 border font-monospace small mb-0" style={{ fontSize: '0.75rem' }}>
+                {`Method: POST
+URL:    http://localhost:8085/api/v1/auth/login
+Header: Content-Type: application/json
+
+Body (JSON):
 {
-  "status": 400,
-  "error": "Bad Request",
-  "message": "File part 'file' is required and cannot be empty.",
-  "path": "/api/documents",
-  "timestamp": "2026-11-12T18:48:30"
+  "email": "user@kuwy.in",        // Required: must be an active @kuwy.in account
+  "password": "YourPassword@123"  // Required
 }`}
               </pre>
             </div>
 
-            {/* Ready to Run cURL */}
+            {/* Lined 3: Outputs */}
             <div>
+              <span className="small fw-bold text-dark text-uppercase d-flex align-items-center gap-2 mb-2" style={{ fontSize: '0.74rem' }}>
+                <span className="badge bg-success rounded-pill">3</span> Outputs (Copy the <code>token</code> field from 200 OK)
+              </span>
+              <div className="row g-3">
+                <div className="col-lg-6">
+                  <span className="small fw-bold text-success text-uppercase d-block mb-1" style={{ fontSize: '0.7rem' }}>
+                    Success Output (200 OK)
+                  </span>
+                  <pre className="p-3 bg-light rounded-3 border font-monospace small mb-0 h-100" style={{ fontSize: '0.74rem' }}>
+                    {`{
+  "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9...",
+  "tokenType": "Bearer",
+  "expiresInSeconds": 86400,
+  "user": {
+    "id": 1,
+    "name": "Kuwy User",
+    "email": "user@kuwy.in",
+    "role": "ROLE_USER"
+  }
+}`}
+                  </pre>
+                </div>
+                <div className="col-lg-6">
+                  <span className="small fw-bold text-danger text-uppercase d-block mb-1" style={{ fontSize: '0.7rem' }}>
+                    Failure Output (401 Unauthorized)
+                  </span>
+                  <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0 h-100" style={{ fontSize: '0.74rem' }}>
+                    {`HTTP/1.1 401 Unauthorized
+Content-Type: application/json
+
+{
+  "status": 401,
+  "error": "Unauthorized",
+  "message": "Invalid email or password."
+}`}
+                  </pre>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ==================================================================
+              STEP 2: DOCUMENT OCR & KYC EXTRACTION (1-CALL UNIFIED JSON)
+              ================================================================== */}
+          <div id="ocr-step-2" className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '14px', border: '1px solid #e2e8f0', scrollMarginTop: '90px' }}>
+            <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2 pb-3 border-bottom">
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                <span className="badge bg-success px-2 py-1 fw-bold" style={{ fontSize: '0.75rem' }}>STEP 2 — DOCUMENT OCR (1-CALL JSON)</span>
+                <span className="badge bg-success px-2 py-1 font-monospace fw-bold">POST</span>
+                <span className="fw-bold font-monospace text-dark fs-5">/api/documents</span>
+                <span className="text-muted small">— Extract Document OCR &amp; Structured KYC JSON Immediately</span>
+              </div>
+              <span className="badge bg-dark text-white font-monospace small"><i className="bi bi-shield-lock-fill me-1 text-warning"></i>Bearer Token Required • JSON Only</span>
+            </div>
+
+            <p className="text-secondary small mb-3">
+              Executes OCR and KYC field extraction <strong>synchronously in a single call</strong>, stores the record and a new generated <code>uniqueId</code> in the database, and immediately returns extracted fields + text. Save <code>uniqueId</code> from the response if you ever want to re-fetch the same document&apos;s OCR JSON later in <strong>Step 3</strong>.
+            </p>
+
+            {/* Lined 1: cURL First */}
+            <div className="mb-3">
               <div className="d-flex justify-content-between align-items-center mb-1">
-                <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.72rem' }}>Ready-to-Run cURL Command (Default)</span>
+                <span className="small fw-bold text-dark text-uppercase d-flex align-items-center gap-2" style={{ fontSize: '0.74rem' }}>
+                  <span className="badge bg-dark rounded-pill">1</span> cURL Command (Pass Token from Step 1)
+                </span>
                 <button
-                  className="btn btn-sm btn-outline-danger fw-bold"
+                  className="btn btn-sm btn-outline-danger fw-bold py-1 px-2.5"
+                  style={{ fontSize: '0.74rem' }}
                   onClick={() => handleCopy('ocrCurl', `curl -X POST "http://localhost:8085/api/documents" \\
   -H "Authorization: Bearer ${activeToken}" \\
   -F "file=@/path/to/aadhaar_card.jpg" \\
-  -F "documentType=AADHAR_CARD" \\
+  -F "documentType=AUTO" \\
   -F "language=eng"`)}
                 >
                   <i className={`bi ${copiedId === 'ocrCurl' ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
                   {copiedId === 'ocrCurl' ? 'Copied cURL!' : 'Copy cURL'}
                 </button>
               </div>
-              <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem' }}>
+              <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem', overflowX: 'auto' }}>
                 {`curl -X POST "http://localhost:8085/api/documents" \\
   -H "Authorization: Bearer ${activeToken}" \\
   -F "file=@/path/to/aadhaar_card.jpg" \\
-  -F "documentType=AADHAR_CARD" \\
+  -F "documentType=AUTO" \\
   -F "language=eng"`}
               </pre>
             </div>
+
+            {/* Lined 2: Input Format */}
+            <div className="mb-3">
+              <span className="small fw-bold text-dark text-uppercase d-flex align-items-center gap-2 mb-1" style={{ fontSize: '0.74rem' }}>
+                <span className="badge bg-secondary rounded-pill">2</span> Input Format (Headers &amp; Multipart Form Fields)
+              </span>
+              <pre className="p-3 bg-light rounded-3 border font-monospace small mb-0" style={{ fontSize: '0.75rem', whiteSpace: 'pre-wrap' }}>
+                {`Method:       POST
+URL:          http://localhost:8085/api/documents
+Content-Type: multipart/form-data
+
+Required Header:
+  Authorization: Bearer <YOUR_JWT_TOKEN>   (obtained from Step 1)
+
+Form Fields (-F):
+  file         (Required): Binary file (.jpg, .jpeg, .png, .pdf, .txt, .doc, .docx — up to 50MB)
+  documentType (Optional): "AUTO" (default, auto-detects KYC type) | "AADHAR_CARD" | "PAN_CARD" |
+                           "LICENCE_COPY" | "VOTER_ID" | "PASSPORT" | "RC_COPY" | "INVOICE_BILL" | "DO_COPY" | "OTHERS"
+  language     (Optional): "eng" (default) | "tam" | "hin"
+  webhookUrl   (Optional): HTTPS/HTTP URL to receive callback notification`}
+              </pre>
+            </div>
+
+            {/* Lined 3: Outputs */}
+            <div>
+              <span className="small fw-bold text-dark text-uppercase d-flex align-items-center gap-2 mb-2" style={{ fontSize: '0.74rem' }}>
+                <span className="badge bg-success rounded-pill">3</span> Outputs (Unified OCR JSON — Same Structure Across All OCR APIs)
+              </span>
+              <div className="row g-3">
+                <div className="col-lg-7">
+                  <span className="small fw-bold text-success text-uppercase d-block mb-1" style={{ fontSize: '0.7rem' }}>
+                    Success Output JSON (200 OK — Complete OCR Details)
+                  </span>
+                  <pre className="p-3 bg-light rounded-3 border font-monospace small mb-0 h-100" style={{ fontSize: '0.73rem' }}>
+                    {`{
+  "success": true,
+  "id": 1042,
+  "documentId": 1042,
+  "uniqueId": "8f3c2e1a-7b4d-4c9a-9e12-5a6b7c8d9e0f",
+  "fileName": "aadhaar_card.jpg",
+  "fileType": "image/jpeg",
+  "documentType": "AADHAR_CARD",
+  "language": "eng",
+  "status": "COMPLETED",
+  "totalPages": 1,
+  "confidence": 96.4,
+  "requiresReview": false,
+  "warnings": [],
+  "processingTimeMs": 1240,
+  "processingDuration": "1.24s",
+  "extractedFields": {
+    "id": "9876 5432 1098",
+    "name": "Karthik Subramanian",
+    "dob": "14/08/1988",
+    "gender": "Male",
+    "address": "42 Anna Nagar, Chennai, Tamil Nadu 600040",
+    "documentType": "AADHAR_CARD"
+  },
+  "extractedText": "GOVERNMENT OF INDIA ... 9876 5432 1098 ...",
+  "createdAt": "2026-11-18T14:55:10"
+}`}
+                  </pre>
+                </div>
+                <div className="col-lg-5">
+                  <span className="small fw-bold text-danger text-uppercase d-block mb-1" style={{ fontSize: '0.7rem' }}>
+                    Failure Output (400 / 401 / 422 JSON)
+                  </span>
+                  <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0 h-100" style={{ fontSize: '0.73rem' }}>
+                    {`// 400 Bad Request (Missing/invalid file)
+{
+  "status": 400,
+  "error": "Bad Request",
+  "message": "File part 'file' is required and cannot be empty.",
+  "path": "/api/documents"
+}
+
+// 401 Unauthorized (Missing/expired Bearer token)
+{
+  "status": 401,
+  "error": "Unauthorized",
+  "message": "Full authentication is required. Please obtain a Bearer token from POST /api/v1/auth/login."
+}
+
+// 422 Unprocessable Entity (OCR error)
+{
+  "status": 422,
+  "error": "OCR Error",
+  "message": "Document OCR processing failed."
+}`}
+                  </pre>
+                </div>
+              </div>
+            </div>
           </div>
 
-          {/* Secondary Direct OCR Endpoints */}
+          {/* ==================================================================
+              STEP 3: GET SAME DOCUMENT OCR DETAILS BY UNIQUE ID
+              ================================================================== */}
+          <div id="ocr-step-3" className="card border-0 shadow-sm p-4 mb-4" style={{ borderRadius: '14px', border: '2px solid #ddd6fe', backgroundColor: '#ffffff', scrollMarginTop: '90px' }}>
+            <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2 pb-3 border-bottom">
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                <span className="badge px-2 py-1 fw-bold text-white" style={{ fontSize: '0.75rem', backgroundColor: '#7c3aed' }}>STEP 3 — FETCH BY UNIQUE ID</span>
+                <span className="badge bg-primary px-2 py-1 font-monospace fw-bold">GET</span>
+                <span className="fw-bold font-monospace text-dark fs-5">/api/documents/unique/&#123;uniqueId&#125;</span>
+                <span className="text-muted small">— Retrieve Saved OCR Details Using Unique ID</span>
+              </div>
+              <span className="badge bg-dark text-white font-monospace small"><i className="bi bi-shield-lock-fill me-1 text-warning"></i>Bearer Token Required • Exact Same JSON</span>
+            </div>
+
+            <p className="text-secondary small mb-3">
+              Every call to <code>POST /api/documents</code> generates and stores a new <code>uniqueId</code> (UUID) in the database and returns it in the JSON response. Whenever you want to fetch that same document&apos;s OCR details again later, call this endpoint with its <code>uniqueId</code> — it returns the <strong>exact same JSON format</strong> as <code>POST /api/documents</code>.
+            </p>
+
+            {/* Lined 1: cURL */}
+            <div className="mb-3">
+              <div className="d-flex justify-content-between align-items-center mb-1">
+                <span className="small fw-bold text-dark text-uppercase d-flex align-items-center gap-2" style={{ fontSize: '0.74rem' }}>
+                  <span className="badge bg-dark rounded-pill">1</span> cURL Command (Pass uniqueId from Step 2)
+                </span>
+                <button
+                  className="btn btn-sm btn-outline-danger fw-bold py-1 px-2.5"
+                  style={{ fontSize: '0.74rem' }}
+                  onClick={() => handleCopy('ocrUniqueCurl', `curl -X GET "http://localhost:8085/api/documents/unique/8f3c2e1a-7b4d-4c9a-9e12-5a6b7c8d9e0f" \\
+  -H "Authorization: Bearer ${activeToken}"`)}
+                >
+                  <i className={`bi ${copiedId === 'ocrUniqueCurl' ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
+                  {copiedId === 'ocrUniqueCurl' ? 'Copied cURL!' : 'Copy cURL'}
+                </button>
+              </div>
+              <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0" style={{ fontSize: '0.78rem', overflowX: 'auto' }}>
+                {`curl -X GET "http://localhost:8085/api/documents/unique/<UNIQUE_ID>" \\
+  -H "Authorization: Bearer ${activeToken}"`}
+              </pre>
+            </div>
+
+            {/* Lined 2: Input Format */}
+            <div className="mb-3">
+              <span className="small fw-bold text-dark text-uppercase d-flex align-items-center gap-2 mb-1" style={{ fontSize: '0.74rem' }}>
+                <span className="badge bg-secondary rounded-pill">2</span> Input Format (Headers &amp; Path Parameter)
+              </span>
+              <pre className="p-3 bg-light rounded-3 border font-monospace small mb-0" style={{ fontSize: '0.75rem', whiteSpace: 'pre-wrap' }}>
+                {`Method: POST → upload gives uniqueId  |  GET → fetch anytime using uniqueId
+URL:    http://localhost:8085/api/documents/unique/{uniqueId}
+
+Required Header:
+  Authorization: Bearer <YOUR_JWT_TOKEN>   (or X-API-Key: kwy_...)
+
+Path Parameter:
+  uniqueId (Required): UUID returned in the "uniqueId" field of POST /api/documents`}
+              </pre>
+            </div>
+
+            {/* Lined 3: Outputs */}
+            <div>
+              <span className="small fw-bold text-dark text-uppercase d-flex align-items-center gap-2 mb-2" style={{ fontSize: '0.74rem' }}>
+                <span className="badge bg-success rounded-pill">3</span> Outputs (Exact Same Unified OCR JSON as POST /api/documents)
+              </span>
+              <div className="row g-3">
+                <div className="col-lg-7">
+                  <span className="small fw-bold text-success text-uppercase d-block mb-1" style={{ fontSize: '0.7rem' }}>
+                    Success Output JSON (200 OK — Identical Schema)
+                  </span>
+                  <pre className="p-3 bg-light rounded-3 border font-monospace small mb-0 h-100" style={{ fontSize: '0.73rem' }}>
+                    {`{
+  "success": true,
+  "id": 1042,
+  "documentId": 1042,
+  "uniqueId": "8f3c2e1a-7b4d-4c9a-9e12-5a6b7c8d9e0f",
+  "fileName": "aadhaar_card.jpg",
+  "fileType": "image/jpeg",
+  "documentType": "AADHAR_CARD",
+  "language": "eng",
+  "status": "COMPLETED",
+  "totalPages": 1,
+  "confidence": 96.4,
+  "requiresReview": false,
+  "warnings": [],
+  "processingTimeMs": 1240,
+  "processingDuration": "1.24s",
+  "extractedFields": {
+    "id": "9876 5432 1098",
+    "name": "Karthik Subramanian",
+    "dob": "14/08/1988",
+    "gender": "Male",
+    "address": "42 Anna Nagar, Chennai, Tamil Nadu 600040",
+    "documentType": "AADHAR_CARD"
+  },
+  "extractedText": "GOVERNMENT OF INDIA ... 9876 5432 1098 ...",
+  "createdAt": "2026-11-18T14:55:10"
+}`}
+                  </pre>
+                </div>
+                <div className="col-lg-5">
+                  <span className="small fw-bold text-danger text-uppercase d-block mb-1" style={{ fontSize: '0.7rem' }}>
+                    Failure Output (401 / 404 JSON)
+                  </span>
+                  <pre className="p-3 bg-dark text-white rounded-3 font-monospace small mb-0 h-100" style={{ fontSize: '0.73rem' }}>
+                    {`// 404 Not Found (Unknown uniqueId or different account)
+{
+  "status": 404,
+  "error": "Not Found",
+  "message": "Document not found with unique ID: <UNIQUE_ID>",
+  "path": "/api/documents/unique/<UNIQUE_ID>"
+}
+
+// 401 Unauthorized (Missing/expired Bearer token)
+{
+  "status": 401,
+  "error": "Unauthorized",
+  "message": "Full authentication is required. Please obtain a Bearer token from POST /api/v1/auth/login."
+}`}
+                  </pre>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ==================================================================
+              STEP 4: DIRECT STATELESS OCR APIS (EXACT SAME UNIFIED JSON RESPONSE)
+              ================================================================== */}
+          <div id="ocr-step-4" className="mb-3 d-flex align-items-center gap-2 flex-wrap" style={{ scrollMarginTop: '90px' }}>
+            <span className="badge bg-secondary px-2 py-1 fw-bold" style={{ fontSize: '0.72rem' }}>STEP 4 (ALTERNATIVE) — STATELESS DIRECT OCR APIS</span>
+            <span className="text-muted small">Do not save records to the database — return the <strong>exact same Unified OCR JSON</strong> (with <code>id: null</code>, <code>uniqueId: null</code>).</span>
+          </div>
+
           <div className="row g-4">
             {/* Image to Text OCR */}
             <div className="col-lg-6">
               <div className="card h-100 border-0 shadow-sm p-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-                <div className="d-flex align-items-center gap-2 mb-2">
-                  <span className="badge bg-danger px-2 py-1 font-monospace fw-bold">POST</span>
-                  <span className="fw-bold font-monospace text-dark">/api/v1/convert/direct/image-to-text</span>
+                <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                  <div className="d-flex align-items-center gap-2">
+                    <span className="badge bg-danger px-2 py-1 font-monospace fw-bold">POST</span>
+                    <span className="fw-bold font-monospace text-dark">/api/v1/convert/direct/image-to-text</span>
+                  </div>
+                  <span className="badge bg-success-subtle text-success border border-success-subtle font-monospace" style={{ fontSize: '0.68rem' }}>JSON Only</span>
                 </div>
-                <h5 className="fw-bold text-dark mb-1">Direct Image-to-Text OCR</h5>
-                <p className="text-secondary small mb-3">Extracts text from phone photos, receipts, or raw images without database storage.</p>
+                <h5 className="fw-bold text-dark mb-1">Direct Image OCR</h5>
+                <p className="text-secondary small mb-3">Extracts text &amp; KYC fields from images without saving to DB, returning the same unified JSON.</p>
 
-                <div className="mb-2">
-                  <span className="small fw-bold text-muted text-uppercase d-block" style={{ fontSize: '0.68rem' }}>Success Output (200 OK)</span>
-                  <pre className="p-2 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.72rem' }}>
-                    {`Content-Type: text/plain
-
-INVOICE #4092
-Total Amount: Rs. 14,500.00
-Date: 12-Nov-2026`}
-                  </pre>
-                </div>
-
-                <div className="mb-2">
-                  <span className="small fw-bold text-danger text-uppercase d-block" style={{ fontSize: '0.68rem' }}>Failure Output (400 Bad Request)</span>
-                  <pre className="p-2 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.72rem' }}>
-                    {`{"status": 400, "error": "Bad Request", "message": "At least one image is required for OCR."}`}
-                  </pre>
-                </div>
-
-                <div className="mt-2">
+                {/* 1. cURL */}
+                <div className="mb-3">
                   <div className="d-flex justify-content-between align-items-center mb-1">
-                    <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.68rem' }}>cURL Command</span>
+                    <span className="small fw-bold text-dark text-uppercase" style={{ fontSize: '0.68rem' }}>
+                      <span className="badge bg-dark rounded-pill me-1">1</span> cURL Command
+                    </span>
                     <button
                       className="btn btn-xs btn-outline-danger py-1 px-2 fw-semibold"
                       style={{ fontSize: '0.7rem' }}
-                      onClick={() => handleCopy('imgTxtCurl', `curl -X POST "http://localhost:8085/api/v1/convert/direct/image-to-text?language=eng" -H "Authorization: Bearer ${activeToken}" -F "files=@receipt.jpg"`)}
+                      onClick={() => handleCopy('imgTxtCurl', `curl -X POST "http://localhost:8085/api/v1/convert/direct/image-to-text?documentType=AUTO&language=eng" \\
+  -H "Authorization: Bearer ${activeToken}" \\
+  -F "files=@receipt.jpg"`)}
                     >
-                      <i className="bi bi-clipboard me-1"></i> Copy
+                      <i className={`bi ${copiedId === 'imgTxtCurl' ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
+                      {copiedId === 'imgTxtCurl' ? 'Copied!' : 'Copy'}
                     </button>
                   </div>
-                  <pre className="p-2 bg-dark text-white rounded font-monospace small mb-0" style={{ fontSize: '0.74rem' }}>
-                    {`curl -X POST "http://localhost:8085/api/v1/convert/direct/image-to-text?language=eng" \\
-  -H "X-API-KEY: ${activeToken}" \\
+                  <pre className="p-2.5 bg-dark text-white rounded font-monospace small mb-0" style={{ fontSize: '0.74rem', overflowX: 'auto' }}>
+                    {`curl -X POST "http://localhost:8085/api/v1/convert/direct/image-to-text?documentType=AUTO&language=eng" \\
+  -H "Authorization: Bearer ${activeToken}" \\
   -F "files=@receipt.jpg"`}
                   </pre>
+                </div>
+
+                {/* 2. Input Format */}
+                <div className="mb-3">
+                  <span className="small fw-bold text-dark text-uppercase d-block mb-1" style={{ fontSize: '0.68rem' }}>
+                    <span className="badge bg-secondary rounded-pill me-1">2</span> Input Format
+                  </span>
+                  <pre className="p-2.5 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.72rem', whiteSpace: 'pre-wrap' }}>
+                    {`Header:       Authorization: Bearer <YOUR_JWT_TOKEN>
+Content-Type: multipart/form-data
+Form Field:   files (or file) = [Image: .jpg, .jpeg, .png, .webp]
+Query Params: documentType=AUTO|AADHAR_CARD|PAN_CARD|..., language=eng|tam|hin`}
+                  </pre>
+                </div>
+
+                {/* 3. Outputs */}
+                <div>
+                  <span className="small fw-bold text-dark text-uppercase d-block mb-1" style={{ fontSize: '0.68rem' }}>
+                    <span className="badge bg-success rounded-pill me-1">3</span> Outputs (Identical Unified OCR JSON)
+                  </span>
+                  <div className="mb-2">
+                    <span className="small fw-bold text-success text-uppercase d-block" style={{ fontSize: '0.66rem' }}>Success Output (200 OK — JSON)</span>
+                    <pre className="p-2 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.71rem' }}>
+                      {`{
+  "success": true,
+  "id": null,
+  "documentId": null,
+  "uniqueId": null,
+  "fileName": "receipt.jpg",
+  "fileType": "image/jpeg",
+  "documentType": "INVOICE_BILL",
+  "language": "eng",
+  "status": "COMPLETED",
+  "totalPages": 1,
+  "confidence": 94.2,
+  "requiresReview": false,
+  "warnings": [],
+  "processingTimeMs": 384,
+  "processingDuration": "384ms",
+  "extractedFields": { "documentType": "INVOICE_BILL", ... },
+  "extractedText": "INVOICE #4092\\nTotal Amount: Rs. 14,500.00",
+  "createdAt": "2026-11-18T14:55:10"
+}`}
+                    </pre>
+                  </div>
+                  <div>
+                    <span className="small fw-bold text-danger text-uppercase d-block" style={{ fontSize: '0.66rem' }}>Failure Output (400 / 401)</span>
+                    <pre className="p-2 bg-dark text-white rounded font-monospace small mb-0" style={{ fontSize: '0.72rem' }}>
+                      {`{"status": 400, "error": "Bad Request", "message": "At least one image file is required for OCR."}`}
+                    </pre>
+                  </div>
                 </div>
               </div>
             </div>
@@ -887,46 +1292,89 @@ Date: 12-Nov-2026`}
             {/* Scanned PDF OCR */}
             <div className="col-lg-6">
               <div className="card h-100 border-0 shadow-sm p-4" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-                <div className="d-flex align-items-center gap-2 mb-2">
-                  <span className="badge bg-danger px-2 py-1 font-monospace fw-bold">POST</span>
-                  <span className="fw-bold font-monospace text-dark">/api/v1/convert/direct/ocr</span>
+                <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                  <div className="d-flex align-items-center gap-2">
+                    <span className="badge bg-danger px-2 py-1 font-monospace fw-bold">POST</span>
+                    <span className="fw-bold font-monospace text-dark">/api/v1/convert/direct/ocr</span>
+                  </div>
+                  <span className="badge bg-success-subtle text-success border border-success-subtle font-monospace" style={{ fontSize: '0.68rem' }}>JSON Only</span>
                 </div>
-                <h5 className="fw-bold text-dark mb-1">Direct Scanned PDF OCR</h5>
-                <p className="text-secondary small mb-3">Runs OCR page-by-page on scanned raster PDF files and extracts all readable text.</p>
+                <h5 className="fw-bold text-dark mb-1">Direct PDF OCR</h5>
+                <p className="text-secondary small mb-3">Extracts text &amp; KYC fields from text or scanned PDFs without saving to DB, returning the same unified JSON.</p>
 
-                <div className="mb-2">
-                  <span className="small fw-bold text-muted text-uppercase d-block" style={{ fontSize: '0.68rem' }}>Success Output (200 OK)</span>
-                  <pre className="p-2 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.72rem' }}>
-                    {`Content-Type: text/plain
-
-Page 1 Text Content...
-Page 2 Text Content...`}
-                  </pre>
-                </div>
-
-                <div className="mb-2">
-                  <span className="small fw-bold text-danger text-uppercase d-block" style={{ fontSize: '0.68rem' }}>Failure Output (400 Bad Request)</span>
-                  <pre className="p-2 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.72rem' }}>
-                    {`{"status": 400, "error": "Bad Request", "message": "PDF file is required and cannot be empty."}`}
-                  </pre>
-                </div>
-
-                <div className="mt-2">
+                {/* 1. cURL */}
+                <div className="mb-3">
                   <div className="d-flex justify-content-between align-items-center mb-1">
-                    <span className="small fw-bold text-muted text-uppercase" style={{ fontSize: '0.68rem' }}>cURL Command</span>
+                    <span className="small fw-bold text-dark text-uppercase" style={{ fontSize: '0.68rem' }}>
+                      <span className="badge bg-dark rounded-pill me-1">1</span> cURL Command
+                    </span>
                     <button
                       className="btn btn-xs btn-outline-danger py-1 px-2 fw-semibold"
                       style={{ fontSize: '0.7rem' }}
-                      onClick={() => handleCopy('scannedPdfOcrCurl', `curl -X POST "http://localhost:8085/api/v1/convert/direct/ocr?language=eng" -H "X-API-KEY: ${activeToken}" -F "file=@scanned.pdf"`)}
+                      onClick={() => handleCopy('scannedPdfOcrCurl', `curl -X POST "http://localhost:8085/api/v1/convert/direct/ocr?documentType=AUTO&language=eng" \\
+  -H "Authorization: Bearer ${activeToken}" \\
+  -F "file=@scanned.pdf"`)}
                     >
-                      <i className="bi bi-clipboard me-1"></i> Copy
+                      <i className={`bi ${copiedId === 'scannedPdfOcrCurl' ? 'bi-check-lg text-success' : 'bi-clipboard'} me-1`}></i>
+                      {copiedId === 'scannedPdfOcrCurl' ? 'Copied!' : 'Copy'}
                     </button>
                   </div>
-                  <pre className="p-2 bg-dark text-white rounded font-monospace small mb-0" style={{ fontSize: '0.74rem' }}>
-                    {`curl -X POST "http://localhost:8085/api/v1/convert/direct/ocr?language=eng" \\
-  -H "X-API-KEY: ${activeToken}" \\
+                  <pre className="p-2.5 bg-dark text-white rounded font-monospace small mb-0" style={{ fontSize: '0.74rem', overflowX: 'auto' }}>
+                    {`curl -X POST "http://localhost:8085/api/v1/convert/direct/ocr?documentType=AUTO&language=eng" \\
+  -H "Authorization: Bearer ${activeToken}" \\
   -F "file=@scanned.pdf"`}
                   </pre>
+                </div>
+
+                {/* 2. Input Format */}
+                <div className="mb-3">
+                  <span className="small fw-bold text-dark text-uppercase d-block mb-1" style={{ fontSize: '0.68rem' }}>
+                    <span className="badge bg-secondary rounded-pill me-1">2</span> Input Format
+                  </span>
+                  <pre className="p-2.5 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.72rem', whiteSpace: 'pre-wrap' }}>
+                    {`Header:       Authorization: Bearer <YOUR_JWT_TOKEN>
+Content-Type: multipart/form-data
+Form Field:   file = [Binary PDF File: .pdf]
+Query Params: documentType=AUTO|AADHAR_CARD|PAN_CARD|..., language=eng|tam|hin`}
+                  </pre>
+                </div>
+
+                {/* 3. Outputs */}
+                <div>
+                  <span className="small fw-bold text-dark text-uppercase d-block mb-1" style={{ fontSize: '0.68rem' }}>
+                    <span className="badge bg-success rounded-pill me-1">3</span> Outputs (Identical Unified OCR JSON)
+                  </span>
+                  <div className="mb-2">
+                    <span className="small fw-bold text-success text-uppercase d-block" style={{ fontSize: '0.66rem' }}>Success Output (200 OK — JSON)</span>
+                    <pre className="p-2 bg-light rounded border font-monospace small mb-0" style={{ fontSize: '0.71rem' }}>
+                      {`{
+  "success": true,
+  "id": null,
+  "documentId": null,
+  "uniqueId": null,
+  "fileName": "scanned.pdf",
+  "fileType": "application/pdf",
+  "documentType": "PAN_CARD",
+  "language": "eng",
+  "status": "COMPLETED",
+  "totalPages": 1,
+  "confidence": 97.8,
+  "requiresReview": false,
+  "warnings": [],
+  "processingTimeMs": 1120,
+  "processingDuration": "1.12s",
+  "extractedFields": { "id": "ABCPD1234F", "documentType": "PAN_CARD", ... },
+  "extractedText": "INCOME TAX DEPARTMENT ... ABCPD1234F",
+  "createdAt": "2026-11-18T14:55:10"
+}`}
+                    </pre>
+                  </div>
+                  <div>
+                    <span className="small fw-bold text-danger text-uppercase d-block" style={{ fontSize: '0.66rem' }}>Failure Output (400 / 401)</span>
+                    <pre className="p-2 bg-dark text-white rounded font-monospace small mb-0" style={{ fontSize: '0.72rem' }}>
+                      {`{"status": 400, "error": "Bad Request", "message": "PDF file is required and cannot be empty."}`}
+                    </pre>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1149,34 +1597,38 @@ curl -X POST "http://localhost:8085/api/v1/convert/direct/word-to-pdf" \\
   -F "file=@sample.docx" \\
   -o converted.pdf
 
-# 2. Extract Document OCR Identity (Using Bearer Token)
+# 2. Extract Document OCR Identity in 1 Call (Returns uniqueId + Full OCR JSON)
 curl -X POST "http://localhost:8085/api/documents" \\
   -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@aadhaar_card.jpg" \\
   -F "documentType=AADHAR_CARD" \\
   -F "language=eng"
 
-# 3. Combine multiple images into a single PDF
+# 3. Fetch Same Document OCR Details Using uniqueId (Returns Exact Same JSON)
+curl -X GET "http://localhost:8085/api/documents/unique/<UNIQUE_ID>" \\
+  -H "Authorization: Bearer <YOUR_JWT_TOKEN>"
+
+# 4. Combine multiple images into a single PDF
 curl -X POST "http://localhost:8085/api/v1/convert/direct/image-to-pdf" \\
   -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "files=@photo1.jpg" \\
   -F "files=@photo2.png" \\
   -o combined.pdf
 
-# 4. Compress PDF file size
+# 5. Compress PDF file size
 curl -X POST "http://localhost:8085/api/v1/convert/direct/compress-pdf?targetSizeKb=500" \\
   -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "file=@large.pdf" \\
   -o compressed.pdf
 
-# 5. Merge multiple PDFs into one
+# 6. Merge multiple PDFs into one
 curl -X POST "http://localhost:8085/api/v1/convert/direct/merge" \\
   -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "files=@part1.pdf" \\
   -F "files=@part2.pdf" \\
   -o merged.pdf
 
-# 6. Extract text via OCR
+# 7. Extract text via direct OCR (Unified JSON)
 curl -X POST "http://localhost:8085/api/v1/convert/direct/image-to-text?language=eng" \\
   -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\
   -F "files=@receipt.jpg"

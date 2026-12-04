@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 public class Document {
     private Long id;
+    private String uniqueId;
     private String originalFileName;
     private String storedFileName;
     private String fileType;
@@ -50,6 +51,14 @@ public class Document {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public String getUniqueId() {
+        return uniqueId;
+    }
+
+    public void setUniqueId(String uniqueId) {
+        this.uniqueId = uniqueId;
     }
 
     public String getOriginalFileName() {

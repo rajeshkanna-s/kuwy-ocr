@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 public class OcrResult {
     private Long id;
     private Long documentId;
+    private String uniqueId;
     private String fullText;
     private String resultJson;
     private Integer totalPages = 1;
@@ -47,6 +48,14 @@ public class OcrResult {
 
     public void setDocumentId(Long documentId) {
         this.documentId = documentId;
+    }
+
+    public String getUniqueId() {
+        return uniqueId;
+    }
+
+    public void setUniqueId(String uniqueId) {
+        this.uniqueId = uniqueId;
     }
 
     public String getFullText() {

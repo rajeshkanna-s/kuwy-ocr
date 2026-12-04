@@ -294,19 +294,6 @@ export const Navbar: React.FC = () => {
                                 <span className="kuwy-dropdown-item-sub">Security &amp; event timeline</span>
                               </div>
                             </NavLink>
-                            <NavLink
-                              to="/api-docs"
-                              className={({ isActive }) => `kuwy-dropdown-item ${isActive ? 'active' : ''}`}
-                              onClick={() => setUserDropdownOpen(false)}
-                            >
-                              <div className="kuwy-dropdown-icon icon-emerald">
-                                <i className="bi bi-code-slash"></i>
-                              </div>
-                              <div className="kuwy-dropdown-item-text">
-                                <span className="kuwy-dropdown-item-title">Developer API Docs</span>
-                                <span className="kuwy-dropdown-item-sub">REST endpoints &amp; Swagger spec</span>
-                              </div>
-                            </NavLink>
                           </div>
                           <div className="kuwy-dropdown-divider"></div>
                         </>
@@ -325,6 +312,19 @@ export const Navbar: React.FC = () => {
                           <div className="kuwy-dropdown-item-text">
                             <span className="kuwy-dropdown-item-title">My Uploads &amp; PDF Jobs</span>
                             <span className="kuwy-dropdown-item-sub">Personal OCR &amp; PDF job history</span>
+                          </div>
+                        </NavLink>
+                        <NavLink
+                          to="/api-docs"
+                          className={({ isActive }) => `kuwy-dropdown-item ${isActive ? 'active' : ''}`}
+                          onClick={() => setUserDropdownOpen(false)}
+                        >
+                          <div className="kuwy-dropdown-icon icon-emerald">
+                            <i className="bi bi-code-slash"></i>
+                          </div>
+                          <div className="kuwy-dropdown-item-text">
+                            <span className="kuwy-dropdown-item-title">Developer API Docs</span>
+                            <span className="kuwy-dropdown-item-sub">REST endpoints &amp; Swagger spec</span>
                           </div>
                         </NavLink>
                         <button

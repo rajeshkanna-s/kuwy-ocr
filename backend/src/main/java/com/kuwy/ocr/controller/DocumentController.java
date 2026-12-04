@@ -3,8 +3,8 @@ package com.kuwy.ocr.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kuwy.ocr.dto.DocumentResponse;
 import com.kuwy.ocr.dto.DocumentStatusResponse;
-import com.kuwy.ocr.dto.DocumentUploadResponse;
 import com.kuwy.ocr.dto.OcrResultDto;
+import com.kuwy.ocr.dto.UnifiedOcrResponse;
 import com.kuwy.ocr.security.SecuritySanitizer;
 import com.kuwy.ocr.service.DocumentService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -16,7 +16,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -52,9 +51,9 @@ public class DocumentController {
         return SecuritySanitizer.sanitizeClientSource(request.getHeader("X-Client-Source"), "API");
     }
 
-    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Operation(summary = "Upload a document for OCR and text extraction (supports optional async webhookUrl callback)")
-    public ResponseEntity<DocumentUploadResponse> uploadDocument(
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Upload a document and immediately return extracted OCR text & structured KYC JSON")
+    public ResponseEntity<UnifiedOcrResponse> uploadDocument(
             @Parameter(description = "Document file (.jpg, .png, .pdf, .txt, .doc, .docx)")
             @RequestParam("file") MultipartFile file,
             @Parameter(description = "Document type: AUTO, AADHAR_CARD, PAN_CARD, RC_COPY, VOTER_ID, PASSPORT, LICENCE_COPY, INVOICE_BILL, DO_COPY, OTHERS")
@@ -67,8 +66,8 @@ public class DocumentController {
             HttpServletRequest request) {
 
         String source = resolveSource(request, sourceHeader);
-        DocumentUploadResponse response = documentService.uploadDocument(file, documentType, language, webhookUrl, source, request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        UnifiedOcrResponse response = documentService.uploadDocument(file, documentType, language, webhookUrl, source, request);
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping
@@ -173,6 +172,17 @@ public class DocumentController {
 
         String source = resolveSource(request, sourceHeader);
         return ResponseEntity.ok(documentService.updateExtractedFields(id, fields, source, request));
+    }
+
+    @GetMapping(value = "/unique/{uniqueId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Retrieve previously extracted OCR details in unified JSON format using the document uniqueId")
+    public ResponseEntity<UnifiedOcrResponse> getOcrByUniqueId(
+            @PathVariable("uniqueId") String uniqueId,
+            @RequestHeader(value = "X-Client-Source", required = false) String sourceHeader,
+            HttpServletRequest request) {
+
+        String source = resolveSource(request, sourceHeader);
+        return ResponseEntity.ok(documentService.getUnifiedOcrResultByUniqueId(uniqueId, source, request));
     }
 
     @GetMapping("/{id}")

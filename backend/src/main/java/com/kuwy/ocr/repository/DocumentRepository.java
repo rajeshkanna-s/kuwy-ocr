@@ -13,6 +13,7 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Repository
 public class DocumentRepository {
@@ -26,6 +27,10 @@ public class DocumentRepository {
     private final RowMapper<Document> rowMapper = (rs, rowNum) -> {
         Document doc = new Document();
         doc.setId(rs.getLong("id"));
+        try {
+            doc.setUniqueId(rs.getString("unique_id"));
+        } catch (Exception ignored) {
+        }
         doc.setOriginalFileName(rs.getString("original_file_name"));
         doc.setStoredFileName(rs.getString("stored_file_name"));
         doc.setFileType(rs.getString("file_type"));
@@ -57,29 +62,33 @@ public class DocumentRepository {
     };
 
     public Document save(Document doc) {
+        if (doc.getUniqueId() == null || doc.getUniqueId().isBlank()) {
+            doc.setUniqueId(UUID.randomUUID().toString());
+        }
         String sql = """
-            INSERT INTO documents (original_file_name, stored_file_name, file_type, document_type, file_size,
+            INSERT INTO documents (unique_id, original_file_name, stored_file_name, file_type, document_type, file_size,
                                    storage_path, status, language, owner_email, error_message, extraction_count,
                                    api_access_count, frontend_access_count)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """;
         KeyHolder keyHolder = new GeneratedKeyHolder();
 
         jdbcTemplate.update(connection -> {
             PreparedStatement ps = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
-            ps.setString(1, doc.getOriginalFileName());
-            ps.setString(2, doc.getStoredFileName());
-            ps.setString(3, doc.getFileType());
-            ps.setString(4, doc.getDocumentType() != null ? doc.getDocumentType().name() : com.kuwy.ocr.model.DocumentType.OTHERS.name());
-            ps.setLong(5, doc.getFileSize());
-            ps.setString(6, doc.getStoragePath());
-            ps.setString(7, doc.getStatus() != null ? doc.getStatus().name() : DocumentStatus.UPLOADED.name());
-            ps.setString(8, doc.getLanguage() != null ? doc.getLanguage() : "eng");
-            ps.setString(9, doc.getOwnerEmail());
-            ps.setString(10, doc.getErrorMessage());
-            ps.setInt(11, doc.getExtractionCount() != null ? doc.getExtractionCount() : 0);
-            ps.setInt(12, doc.getApiAccessCount() != null ? doc.getApiAccessCount() : 0);
-            ps.setInt(13, doc.getFrontendAccessCount() != null ? doc.getFrontendAccessCount() : 0);
+            ps.setString(1, doc.getUniqueId());
+            ps.setString(2, doc.getOriginalFileName());
+            ps.setString(3, doc.getStoredFileName());
+            ps.setString(4, doc.getFileType());
+            ps.setString(5, doc.getDocumentType() != null ? doc.getDocumentType().name() : com.kuwy.ocr.model.DocumentType.OTHERS.name());
+            ps.setLong(6, doc.getFileSize());
+            ps.setString(7, doc.getStoragePath());
+            ps.setString(8, doc.getStatus() != null ? doc.getStatus().name() : DocumentStatus.UPLOADED.name());
+            ps.setString(9, doc.getLanguage() != null ? doc.getLanguage() : "eng");
+            ps.setString(10, doc.getOwnerEmail());
+            ps.setString(11, doc.getErrorMessage());
+            ps.setInt(12, doc.getExtractionCount() != null ? doc.getExtractionCount() : 0);
+            ps.setInt(13, doc.getApiAccessCount() != null ? doc.getApiAccessCount() : 0);
+            ps.setInt(14, doc.getFrontendAccessCount() != null ? doc.getFrontendAccessCount() : 0);
             return ps;
         }, keyHolder);
 
@@ -140,6 +149,19 @@ public class DocumentRepository {
         return list.isEmpty() ? Optional.empty() : Optional.of(list.get(0));
     }
 
+    public Optional<Document> findByUniqueId(String uniqueId) {
+        String sql = "SELECT * FROM documents WHERE unique_id = ?";
+        List<Document> list = jdbcTemplate.query(sql, rowMapper, uniqueId);
+        return list.isEmpty() ? Optional.empty() : Optional.of(list.get(0));
+    }
+
+    public Optional<Document> findByUniqueIdForOwner(String uniqueId, String ownerEmail, boolean admin) {
+        if (admin) return findByUniqueId(uniqueId);
+        String sql = "SELECT * FROM documents WHERE unique_id = ? AND owner_email = ?";
+        List<Document> list = jdbcTemplate.query(sql, rowMapper, uniqueId, ownerEmail);
+        return list.isEmpty() ? Optional.empty() : Optional.of(list.get(0));
+    }
+
     public List<Document> findAll() {
         String sql = "SELECT * FROM documents ORDER BY created_at DESC";
         return jdbcTemplate.query(sql, rowMapper);
@@ -154,8 +176,9 @@ public class DocumentRepository {
         java.util.List<Object> params = new java.util.ArrayList<>();
 
         if (query != null && !query.isBlank()) {
-            sql.append(" AND (d.original_file_name LIKE ? ESCAPE '!' OR r.full_text LIKE ? ESCAPE '!' OR r.extracted_fields_json LIKE ? ESCAPE '!')");
+            sql.append(" AND (d.original_file_name LIKE ? ESCAPE '!' OR d.unique_id LIKE ? ESCAPE '!' OR r.full_text LIKE ? ESCAPE '!' OR r.extracted_fields_json LIKE ? ESCAPE '!')");
             String q = toLikePattern(query);
+            params.add(q);
             params.add(q);
             params.add(q);
             params.add(q);
@@ -184,8 +207,9 @@ public class DocumentRepository {
         java.util.List<Object> params = new java.util.ArrayList<>();
         params.add(ownerEmail);
         if (query != null && !query.isBlank()) {
-            sql.append(" AND (d.original_file_name LIKE ? ESCAPE '!' OR r.full_text LIKE ? ESCAPE '!' OR r.extracted_fields_json LIKE ? ESCAPE '!')");
+            sql.append(" AND (d.original_file_name LIKE ? ESCAPE '!' OR d.unique_id LIKE ? ESCAPE '!' OR r.full_text LIKE ? ESCAPE '!' OR r.extracted_fields_json LIKE ? ESCAPE '!')");
             String q = toLikePattern(query);
+            params.add(q);
             params.add(q);
             params.add(q);
             params.add(q);

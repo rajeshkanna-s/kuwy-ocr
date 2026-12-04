@@ -238,6 +238,11 @@ export const api = {
     return response.data;
   },
 
+  async getOcrByUniqueId(uniqueId: string): Promise<DocumentUploadResponse> {
+    const response = await apiClient.get<DocumentUploadResponse>(`/documents/unique/${encodeURIComponent(uniqueId)}`);
+    return response.data;
+  },
+
   async getDocumentStatus(id: number): Promise<DocumentStatusResponse> {
     const response = await apiClient.get<DocumentStatusResponse>(`/documents/${id}/status`);
     return response.data;

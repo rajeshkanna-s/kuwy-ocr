@@ -4,26 +4,31 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kuwy.ocr.dto.DocumentResponse;
 import com.kuwy.ocr.dto.DocumentStatusResponse;
-import com.kuwy.ocr.dto.DocumentUploadResponse;
 import com.kuwy.ocr.dto.OcrPageDto;
 import com.kuwy.ocr.dto.OcrResultDto;
 import com.kuwy.ocr.dto.TextBlockDto;
+import com.kuwy.ocr.dto.UnifiedOcrResponse;
 import com.kuwy.ocr.exception.ResourceNotFoundException;
 import com.kuwy.ocr.model.Document;
 import com.kuwy.ocr.model.DocumentStatus;
 import com.kuwy.ocr.model.DocumentType;
 import com.kuwy.ocr.model.OcrPage;
 import com.kuwy.ocr.model.OcrResult;
+import com.kuwy.ocr.pdf.service.PdfFileValidationHelper;
 import com.kuwy.ocr.repository.DocumentRepository;
 import com.kuwy.ocr.repository.OcrPageRepository;
 import com.kuwy.ocr.repository.OcrResultRepository;
 import jakarta.servlet.http.HttpServletRequest;
+import org.apache.tika.Tika;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
@@ -33,6 +38,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -70,25 +76,30 @@ public class DocumentService {
         this.objectMapper = objectMapper;
     }
 
-    public DocumentUploadResponse uploadDocument(MultipartFile file, String documentTypeStr, String language, String source, HttpServletRequest request) {
+    private static final Tika TIKA = new Tika();
+
+    public UnifiedOcrResponse uploadDocument(MultipartFile file, String documentTypeStr, String language, String source, HttpServletRequest request) {
         return uploadDocument(file, documentTypeStr, language, null, source, request);
     }
 
-    public DocumentUploadResponse uploadDocument(MultipartFile file, String documentTypeStr, String language, String webhookUrl, String source, HttpServletRequest request) {
+    public UnifiedOcrResponse uploadDocument(MultipartFile file, String documentTypeStr, String language, String webhookUrl, String source, HttpServletRequest request) {
         // Store file safely
         Path storedPath = storageService.store(file);
         String mimeType = storageService.detectMimeType(storedPath);
 
-        DocumentType docType = com.kuwy.ocr.model.DocumentType.fromString(documentTypeStr);
+        DocumentType docType = (documentTypeStr == null || documentTypeStr.isBlank())
+                ? DocumentType.AUTO
+                : DocumentType.fromString(documentTypeStr);
 
         Document doc = new Document();
+        doc.setUniqueId(UUID.randomUUID().toString());
         doc.setOriginalFileName(file.getOriginalFilename());
         doc.setStoredFileName(storedPath.getFileName().toString());
         doc.setFileType(mimeType);
         doc.setDocumentType(docType);
         doc.setFileSize(file.getSize());
         doc.setStoragePath(storedPath.toString());
-        doc.setStatus(DocumentStatus.QUEUED);
+        doc.setStatus(DocumentStatus.PROCESSING);
         doc.setLanguage(language != null && !language.isBlank() ? language : "eng");
         doc.setOwnerEmail(authenticatedEmail(request));
         if (webhookUrl != null && !webhookUrl.isBlank()) {
@@ -105,19 +116,81 @@ public class DocumentService {
         auditService.logEvent(savedDoc.getId(), "DOCUMENT_UPLOADED", source, "SUCCESS",
                 "Uploaded file: " + file.getOriginalFilename() + " (" + file.getSize() + " bytes) as " + docType.getDisplayName(), request);
 
-        // Trigger asynchronous processing
-        processingService.processDocumentAsync(savedDoc.getId(), source);
+        // Execute OCR synchronously so the caller immediately receives extracted OCR details in 1 call
+        OcrResultDto ocrResult = processingService.processDocumentSync(savedDoc.getId(), source);
+        if (ocrResult != null && (ocrResult.getUniqueId() == null || ocrResult.getUniqueId().isBlank())) {
+            ocrResult.setUniqueId(savedDoc.getUniqueId());
+        }
+        return toUnifiedOcrResponse(ocrResult);
+    }
 
-        return new DocumentUploadResponse(
-                savedDoc.getId(),
-                savedDoc.getOriginalFileName(),
-                savedDoc.getFileType(),
-                savedDoc.getDocumentType(),
-                savedDoc.getFileSize(),
-                savedDoc.getStatus().name(),
-                "Document uploaded and queued for processing",
-                savedDoc.getCreatedAt()
-        );
+    /**
+     * Stateless synchronous OCR extraction + KYC field parsing for direct OCR endpoints,
+     * returning the exact same unified JSON shape without persisting a repository row.
+     */
+    public UnifiedOcrResponse extractDirectStatelessOcr(
+            List<MultipartFile> files,
+            PdfFileValidationHelper.ExpectedKind expectedKind,
+            String documentTypeStr,
+            String language) throws IOException {
+        if (files == null || files.isEmpty()) {
+            throw new IllegalArgumentException(expectedKind == PdfFileValidationHelper.ExpectedKind.PDF
+                    ? "PDF file is required and cannot be empty."
+                    : "At least one image file is required for OCR.");
+        }
+        String defaultExt = (expectedKind == PdfFileValidationHelper.ExpectedKind.PDF) ? ".pdf" : ".png";
+        DocumentType requestedType = (documentTypeStr == null || documentTypeStr.isBlank())
+                ? DocumentType.AUTO
+                : DocumentType.fromString(documentTypeStr);
+
+        Path tempDir = Files.createTempDirectory("kuwy_direct_ocr_");
+        try {
+            List<File> validatedFiles = new ArrayList<>();
+            List<String> originalNames = new ArrayList<>();
+            List<String> mimeTypes = new ArrayList<>();
+            for (int i = 0; i < files.size(); i++) {
+                MultipartFile mf = files.get(i);
+                if (mf == null || mf.isEmpty()) continue;
+                PdfFileValidationHelper.ValidatedStoredFile v = PdfFileValidationHelper.saveAndValidate(
+                        mf, tempDir, i, defaultExt, expectedKind, TIKA);
+                validatedFiles.add(v.path().toFile());
+                originalNames.add(v.originalName());
+                mimeTypes.add(v.detectedMime());
+            }
+            if (validatedFiles.isEmpty()) {
+                throw new IllegalArgumentException(expectedKind == PdfFileValidationHelper.ExpectedKind.PDF
+                        ? "PDF file is required and cannot be empty."
+                        : "At least one image file is required for OCR.");
+            }
+            OcrResultDto dto = processingService.extractAndParseStateless(
+                    validatedFiles, originalNames, mimeTypes, language, requestedType);
+            return toUnifiedOcrResponse(dto);
+        } finally {
+            PdfFileValidationHelper.deleteRecursivelyQuietly(tempDir);
+        }
+    }
+
+    public static UnifiedOcrResponse toUnifiedOcrResponse(OcrResultDto dto) {
+        return UnifiedOcrResponse.builder()
+                .success(true)
+                .id(dto.getDocumentId())
+                .documentId(dto.getDocumentId())
+                .uniqueId(dto.getUniqueId())
+                .fileName(dto.getFileName())
+                .fileType(dto.getFileType())
+                .documentType(dto.getDocumentType() != null ? dto.getDocumentType() : DocumentType.OTHERS)
+                .language(dto.getLanguage() != null ? dto.getLanguage() : "eng")
+                .status(dto.getStatus() != null ? dto.getStatus() : DocumentStatus.COMPLETED.name())
+                .totalPages(dto.getTotalPages())
+                .confidence(dto.getAverageConfidence())
+                .requiresReview(dto.isRequiresReview())
+                .warnings(dto.getWarnings() != null ? dto.getWarnings() : List.of())
+                .processingTimeMs(dto.getProcessingTimeMs())
+                .processingDuration(dto.getProcessingDuration())
+                .extractedFields(dto.getExtractedFields())
+                .extractedText(dto.getFullText() != null ? dto.getFullText() : "")
+                .createdAt(dto.getCreatedAt() != null ? dto.getCreatedAt() : LocalDateTime.now())
+                .build();
     }
 
     public List<DocumentResponse> listDocuments(String query, String documentType, String status, String source, HttpServletRequest request) {
@@ -236,9 +309,40 @@ public class DocumentService {
             auditService.logEvent(id, "GET_OCR_RESULT", source, "SUCCESS", "Retrieved OCR result JSON via API", request);
         }
 
+        return assembleOcrResultDto(doc, result);
+    }
+
+    /**
+     * Fetches a previously processed document's OCR result by its globally unique reference ID,
+     * returning the exact same unified JSON schema as {@code POST /api/documents}.
+     */
+    public UnifiedOcrResponse getUnifiedOcrResultByUniqueId(String uniqueId, String source, HttpServletRequest request) {
+        if (uniqueId == null || uniqueId.isBlank()) {
+            throw new IllegalArgumentException("Unique ID is required.");
+        }
+        String cleanUniqueId = uniqueId.trim();
+        Document doc = documentRepository.findByUniqueIdForOwner(cleanUniqueId, authenticatedEmail(request), isAdmin(request))
+                .orElseThrow(() -> new ResourceNotFoundException("Document not found with unique ID: " + cleanUniqueId));
+
+        OcrResult result = ocrResultRepository.findByDocumentId(doc.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("OCR result not yet available for unique ID: " + cleanUniqueId));
+
+        if (!"FRONTEND".equalsIgnoreCase(source)) {
+            auditService.logEvent(doc.getId(), "GET_OCR_BY_UNIQUE_ID", source, "SUCCESS",
+                    "Retrieved unified OCR result JSON using unique ID: " + cleanUniqueId, request);
+        }
+
+        OcrResultDto dto = assembleOcrResultDto(doc, result);
+        return toUnifiedOcrResponse(dto);
+    }
+
+    private OcrResultDto assembleOcrResultDto(Document doc, OcrResult result) {
+        Long id = doc.getId();
         try {
             if (result.getResultJson() != null && !result.getResultJson().isBlank()) {
                 OcrResultDto dto = objectMapper.readValue(result.getResultJson(), OcrResultDto.class);
+                dto.setDocumentId(id);
+                dto.setUniqueId(doc.getUniqueId());
                 return enrichExtractedFieldsIfMissing(id, doc, dto);
             }
         } catch (Exception e) {
@@ -248,6 +352,7 @@ public class DocumentService {
         // Fallback assembly if resultJson wasn't parsed directly
         OcrResultDto dto = new OcrResultDto();
         dto.setDocumentId(id);
+        dto.setUniqueId(doc.getUniqueId());
         dto.setFileName(doc.getOriginalFileName());
         dto.setFileType(doc.getFileType());
         dto.setDocumentType(doc.getDocumentType());
@@ -258,7 +363,7 @@ public class DocumentService {
         dto.setAverageConfidence(result.getAverageConfidence() != null ? result.getAverageConfidence() : 0.0);
         dto.setRequiresReview(result.getRequiresReview());
         dto.setProcessingTimeMs(result.getProcessingTimeMs());
-        dto.setCreatedAt(result.getCreatedAt());
+        dto.setCreatedAt(doc.getCreatedAt() != null ? doc.getCreatedAt() : result.getCreatedAt());
 
         if (result.getExtractedFieldsJson() != null) {
             try {
@@ -898,6 +1003,7 @@ public class DocumentService {
     private DocumentResponse mapToDocumentResponse(Document d) {
         DocumentResponse res = new DocumentResponse();
         res.setId(d.getId());
+        res.setUniqueId(d.getUniqueId());
         res.setOriginalFileName(d.getOriginalFileName());
         res.setFileType(d.getFileType());
         res.setDocumentType(d.getDocumentType());

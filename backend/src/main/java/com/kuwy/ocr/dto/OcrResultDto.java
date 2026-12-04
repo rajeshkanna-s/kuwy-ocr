@@ -7,6 +7,7 @@ import java.util.List;
 
 public class OcrResultDto {
     private Long documentId;
+    private String uniqueId;
     private String fileName;
     private String fileType;
     private DocumentType documentType = DocumentType.OTHERS;
@@ -33,6 +34,14 @@ public class OcrResultDto {
 
     public void setDocumentId(Long documentId) {
         this.documentId = documentId;
+    }
+
+    public String getUniqueId() {
+        return uniqueId;
+    }
+
+    public void setUniqueId(String uniqueId) {
+        this.uniqueId = uniqueId;
     }
 
     public String getFileName() {
